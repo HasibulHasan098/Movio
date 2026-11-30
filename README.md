@@ -119,6 +119,10 @@ $env:MOVIO_LOG = "movio.log"                                        # write a de
 - [cheerio](https://cheerio.js.org) and [crypto-js](https://github.com/brix/crypto-js) are bundled for provider scripts; icons come from the Movio web app's icon set.
 - Source providers are third-party projects and are not affiliated with Movio.
 
+## Author
+
+Made and maintained by [Hasibul Hasan](https://github.com/HasibulHasan098), the main contributor.
+
 ## Disclaimer
 
 Movio is a media discovery and playback interface. It does not host, upload or store any content, and it ships with no media. Availability, accuracy and legality of third-party sources are outside the project's control.

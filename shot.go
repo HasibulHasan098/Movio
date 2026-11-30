@@ -5,6 +5,7 @@ import (
 	"gioui.org/app"
 	"gioui.org/f32"
 	"gioui.org/io/input"
+	"gioui.org/io/key"
 	"gioui.org/io/pointer"
 	"image"
 	"image/png"
@@ -94,6 +95,12 @@ func runShot(a *App, out string) {
 			frame()
 			frame()
 		}
+	}
+	if t := os.Getenv("MOVIO_TYPE"); t != "" {
+		router.Queue(key.EditEvent{Range: key.Range{Start: 0, End: 0}, Text: t})
+		frame()
+		frame()
+		fmt.Println("search text:", a.search.Text(), "cur:", a.cur.kind, a.cur.query)
 	}
 	frame()
 	img := image.NewRGBA(image.Rect(0, 0, W, H))

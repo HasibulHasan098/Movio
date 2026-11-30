@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"gioui.org/io/event"
+	"gioui.org/io/key"
 	"gioui.org/io/pointer"
 	"image"
 	"sort"
@@ -350,6 +351,15 @@ func (a *App) layoutApp(gtx C) D {
 	a.toastLayout(gtx)
 	a.maybeTour()
 	a.layoutModal(gtx)
+	for {
+		ev, ok := gtx.Event(key.Filter{Name: "K", Required: key.ModCtrl})
+		if !ok {
+			break
+		}
+		if ke, is := ev.(key.Event); is && ke.State == key.Press {
+			gtx.Execute(key.FocusCmd{Tag: &a.search})
+		}
+	}
 	if a.needAnim {
 		a.needAnim = false
 		gtx.Execute(op.InvalidateCmd{At: time.Now().Add(60 * time.Millisecond)})
@@ -426,21 +436,41 @@ func (a *App) nav(gtx C, r route) {
 				})
 			}),
 			layout.Rigid(func(gtx C) D {
-				sw := dp(gtx, 210)
+				sw := dp(gtx, 250)
 				if !wide {
-					sw = dp(gtx, 160)
+					sw = dp(gtx, 190)
 				}
 				gtx.Constraints.Max.X, gtx.Constraints.Min.X = sw, sw
-				return wrap(gtx, cS1, dp(gtx, 16), func(gtx C) D {
-					return inset(gtx, 14, 0, 14, 0, func(gtx C) D {
-						gtx.Constraints.Min.Y = dp(gtx, 32)
-						return layout.W.Layout(gtx, func(gtx C) D {
-							gtx.Constraints.Min.Y = dp(gtx, 32)
+				clear := a.clk("searchclear")
+				if clear.Clicked(gtx) {
+					a.search.SetText("")
+					a.searchQ = ""
+					a.searchAt = time.Time{}
+				}
+				return wrap(gtx, cS1, dp(gtx, 17), func(gtx C) D {
+					gtx.Constraints.Min.Y = dp(gtx, 34)
+					return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+						layout.Rigid(func(gtx C) D {
 							return layout.Center.Layout(gtx, func(gtx C) D {
-								return material_editor(a, &a.search, "Search movies, series, anime…").Layout(gtx)
+								return inset(gtx, 12, 0, 0, 0, func(gtx C) D { return a.icon(gtx, "", 14, cMut) })
 							})
-						})
-					})
+						}),
+						layout.Flexed(1, func(gtx C) D {
+							return inset(gtx, 8, 0, 4, 0, func(gtx C) D {
+								return layout.W.Layout(gtx, func(gtx C) D {
+									gtx.Constraints.Min.Y = dp(gtx, 34)
+									return layout.Center.Layout(gtx, func(gtx C) D {
+										return material_editor(a, &a.search, "Search titles…").Layout(gtx)
+									})
+								})
+							})
+						}),
+						layout.Rigid(func(gtx C) D {
+							if a.search.Text() == "" {
+								return D{Size: image.Pt(dp(gtx, 10), 1)}
+							}
+							return a.iconBtn(gtx, clear, "close", 12, cMut, 30)
+						}))
 				})
 			}),
 			layout.Rigid(func(gtx C) D {
@@ -488,7 +518,7 @@ func (a *App) nav(gtx C, r route) {
 		if time.Now().After(a.searchAt) {
 			q := a.searchQ
 			a.searchAt = time.Time{}
-			a.go_(route{kind: "browse", typ: "all", query: q})
+			a.openSearch(q)
 		} else {
 			gtx.Execute(op.InvalidateCmd{At: a.searchAt})
 		}
@@ -512,7 +542,7 @@ func (a *App) submitSearch(q string) {
 		a.go_(route{kind: "title", typ: best.Type, id: best.ID})
 		return
 	}
-	a.go_(route{kind: "browse", typ: "all", query: q})
+	a.openSearch(q)
 }
 
 // ---------- cards ----------
@@ -797,4 +827,20 @@ func (a *App) skeletonRow(gtx C, i int) D {
 				return layout.Flex{}.Layout(gtx, kids...)
 			})
 		}))
+}
+
+// openSearch shows results; typing again while already on results replaces them (no history spam).
+func (a *App) openSearch(q string) {
+	a.mu.Lock()
+	cur := a.cur
+	a.mu.Unlock()
+	r := route{kind: "browse", typ: "all", query: q}
+	if cur.kind == "browse" && cur.query != "" {
+		a.mu.Lock()
+		a.cur = r
+		a.mu.Unlock()
+		a.enter(r)
+		return
+	}
+	a.go_(r)
 }
