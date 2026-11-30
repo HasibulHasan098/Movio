@@ -1,0 +1,358 @@
+package main
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+)
+
+type Mini struct {
+	ID     string `json:"id"`
+	Type   string `json:"type"`
+	Name   string `json:"name"`
+	Year   string `json:"year,omitempty"`
+	Rating string `json:"rating,omitempty"`
+}
+
+func (m Mini) Meta() Meta {
+	return Meta{ID: m.ID, Type: m.Type, Name: m.Name, Year: m.Year, Rating: m.Rating}
+}
+
+type Progress struct {
+	Mini    Mini    `json:"mini"`
+	Season  int     `json:"s,omitempty"`
+	Episode int     `json:"e,omitempty"`
+	T       float64 `json:"t"`
+	D       float64 `json:"d"`
+	At      int64   `json:"at"`
+}
+
+type Addon struct {
+	Name string `json:"name"`
+	URL  string `json:"url"`
+	Kind string `json:"kind,omitempty"` // "nuvio" or "" (Stremio)
+}
+
+// Same default sources as the web app (sources.js).
+var defaultSources = []Addon{
+	{"Yoru's Repo", "https://raw.githubusercontent.com/yoruix/nuvio-providers/refs/heads/main/manifest.json", "nuvio"},
+	{"All-in-One-Nuvio", "https://raw.githubusercontent.com/D3adlyRocket/All-in-One-Nuvio/refs/heads/main/manifest.json", "nuvio"},
+}
+
+// ProfileData is everything saved per profile (like the web's per-profile localStorage).
+type ProfileData struct {
+	Watchlist []Mini              `json:"watchlist"`
+	Progress  map[string]Progress `json:"progress"`
+	Playlists map[string][]Mini   `json:"playlists"`
+}
+
+type Store struct {
+	mu                sync.Mutex
+	Profiles          []string                `json:"profiles"`
+	Profile           string                  `json:"profile"`
+	Size              string                  `json:"size"` // compact | balanced | flagship
+	Quality           string                  `json:"quality"`
+	TMDB              string                  `json:"tmdbKey"`
+	Setup             bool                    `json:"setup"`
+	SourcesCustomised bool                    `json:"sourcesCustomised"`
+	Addons            []Addon                 `json:"addons"`
+	Data              map[string]*ProfileData `json:"data"`
+}
+
+var store = &Store{
+	Profiles: []string{"Main"}, Profile: "Main", Size: "balanced", Quality: "Auto",
+	Addons: append([]Addon(nil), defaultSources...),
+	Data:   map[string]*ProfileData{},
+}
+
+func storePath() string { return filepath.Join(dataDir(), "data.json") }
+
+func (s *Store) Load() {
+	if b, err := os.ReadFile(storePath()); err == nil {
+		json.Unmarshal(b, s)
+	}
+	if len(s.Profiles) == 0 {
+		s.Profiles = []string{"Main"}
+	}
+	if s.Profile == "" {
+		s.Profile = s.Profiles[0]
+	}
+	if s.Data == nil {
+		s.Data = map[string]*ProfileData{}
+	}
+	if s.Size == "" {
+		s.Size = "balanced"
+	}
+	if s.Quality == "" {
+		s.Quality = "Auto"
+	}
+	// the early build shipped Torrentio by default; the web ships only the two Nuvio repos
+	if !s.SourcesCustomised {
+		var keep []Addon
+		for _, ad := range s.Addons {
+			if ad.URL != "https://torrentio.strem.fun" {
+				keep = append(keep, ad)
+			}
+		}
+		s.Addons = keep
+	}
+	// like the web: make sure the default sources exist
+	for _, d := range defaultSources {
+		found := false
+		for i := range s.Addons {
+			if s.Addons[i].URL == d.URL {
+				found = true
+				s.Addons[i].Kind = d.Kind
+			}
+		}
+		if !found && !s.SourcesCustomised {
+			s.Addons = append(s.Addons, d)
+		}
+	}
+}
+
+func (s *Store) save() {
+	b, _ := json.Marshal(s)
+	os.WriteFile(storePath(), b, 0o644)
+}
+
+// pd returns the active profile's data (caller holds s.mu).
+func (s *Store) pd() *ProfileData {
+	d := s.Data[s.Profile]
+	if d == nil {
+		d = &ProfileData{}
+		s.Data[s.Profile] = d
+	}
+	if d.Progress == nil {
+		d.Progress = map[string]Progress{}
+	}
+	if d.Playlists == nil {
+		d.Playlists = map[string][]Mini{}
+	}
+	return d
+}
+
+func (s *Store) CardWidth() int {
+	switch s.Size {
+	case "compact":
+		return 120
+	case "flagship":
+		return 190
+	}
+	return 150
+}
+
+func (s *Store) Watchlist() []Mini {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]Mini(nil), s.pd().Watchlist...)
+}
+
+func (s *Store) InList(id string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, m := range s.pd().Watchlist {
+		if m.ID == id {
+			return true
+		}
+	}
+	return false
+}
+
+func (s *Store) ToggleList(m Mini) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	d := s.pd()
+	for i, x := range d.Watchlist {
+		if x.ID == m.ID {
+			d.Watchlist = append(d.Watchlist[:i], d.Watchlist[i+1:]...)
+			s.save()
+			return false
+		}
+	}
+	d.Watchlist = append([]Mini{m}, d.Watchlist...)
+	s.save()
+	return true
+}
+
+func (s *Store) SetProgress(key string, p Progress) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	p.At = time.Now().Unix()
+	s.pd().Progress[key] = p
+	s.save()
+}
+
+func (s *Store) Get(key string) (Progress, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	p, ok := s.pd().Progress[key]
+	return p, ok
+}
+
+// Latest returns the most recent progress row for a title (any episode).
+func (s *Store) Latest(id string) (Progress, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var best Progress
+	ok := false
+	for k, p := range s.pd().Progress {
+		if (k == id || strings.HasPrefix(k, id+":")) && p.At >= best.At {
+			best, ok = p, true
+		}
+	}
+	return best, ok
+}
+
+// History: newest first, one row per title.
+func (s *Store) History(onlyUnfinished bool) []Progress {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var all []Progress
+	for _, p := range s.pd().Progress {
+		if p.Mini.ID == "" || p.D <= 0 {
+			continue
+		}
+		if onlyUnfinished && (p.T/p.D >= 0.95 || p.T <= 10) {
+			continue
+		}
+		all = append(all, p)
+	}
+	sort.Slice(all, func(i, j int) bool { return all[i].At > all[j].At })
+	seen := map[string]bool{}
+	var out []Progress
+	for _, p := range all {
+		if !seen[p.Mini.ID] {
+			seen[p.Mini.ID] = true
+			out = append(out, p)
+		}
+	}
+	if onlyUnfinished && len(out) > 20 {
+		out = out[:20]
+	}
+	return out
+}
+
+func (s *Store) Continue() []Progress { return s.History(true) }
+
+// ---- playlists ----
+func (s *Store) PlaylistNames() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var n []string
+	for k := range s.pd().Playlists {
+		n = append(n, k)
+	}
+	sort.Strings(n)
+	return n
+}
+
+func (s *Store) Playlist(name string) []Mini {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]Mini(nil), s.pd().Playlists[name]...)
+}
+
+func (s *Store) InPlaylist(name, id string) bool {
+	for _, m := range s.Playlist(name) {
+		if m.ID == id {
+			return true
+		}
+	}
+	return false
+}
+
+func (s *Store) TogglePlaylist(name string, m Mini) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	d := s.pd()
+	l := d.Playlists[name]
+	for i, x := range l {
+		if x.ID == m.ID {
+			d.Playlists[name] = append(l[:i], l[i+1:]...)
+			s.save()
+			return
+		}
+	}
+	d.Playlists[name] = append(l, m)
+	s.save()
+}
+
+func (s *Store) NewPlaylist(name string, m Mini) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	d := s.pd()
+	l := d.Playlists[name]
+	for _, x := range l {
+		if x.ID == m.ID {
+			s.save()
+			return
+		}
+	}
+	d.Playlists[name] = append(l, m)
+	s.save()
+}
+
+func (s *Store) DeletePlaylist(name string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	delete(s.pd().Playlists, name)
+	s.save()
+}
+
+// ---- profiles / settings ----
+func (s *Store) AddProfile(n string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, p := range s.Profiles {
+		if p == n {
+			return
+		}
+	}
+	s.Profiles = append(s.Profiles, n)
+	s.save()
+}
+
+func (s *Store) SwitchProfile(n string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.Profile = n
+	s.save()
+}
+
+func (s *Store) DeleteProfile(n string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if len(s.Profiles) <= 1 {
+		return
+	}
+	var o []string
+	for _, p := range s.Profiles {
+		if p != n {
+			o = append(o, p)
+		}
+	}
+	s.Profiles = o
+	delete(s.Data, n)
+	if s.Profile == n {
+		s.Profile = o[0]
+	}
+	s.save()
+}
+
+func (s *Store) Set(f func()) {
+	s.mu.Lock()
+	f()
+	s.save()
+	s.mu.Unlock()
+}
+
+func (s *Store) AddonList() []Addon {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]Addon(nil), s.Addons...)
+}

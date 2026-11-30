@@ -1,0 +1,127 @@
+package main
+
+import (
+	"fmt"
+	"os"
+	"runtime"
+	"runtime/debug"
+	"strconv"
+	"strings"
+	"time"
+
+	"gioui.org/app"
+	"gioui.org/layout"
+	"gioui.org/op"
+	"gioui.org/op/paint"
+	"gioui.org/unit"
+)
+
+// parseRoute lets a shortcut/deep link open a title: movio.exe watch:movie:tt123 | watch:series:tt123:1:2 | title:movie:tt123
+func parseRoute(arg string) route {
+	f := strings.Split(arg, ":")
+	if len(f) >= 3 && (f[0] == "watch" || f[0] == "title") {
+		r := route{kind: f[0], typ: f[1], id: f[2]}
+		if len(f) >= 5 {
+			r.season, _ = strconv.Atoi(f[3])
+			r.episode, _ = strconv.Atoi(f[4])
+		}
+		return r
+	}
+	switch f[0] {
+	case "browse":
+		r := route{kind: "browse", typ: "all"}
+		if len(f) > 1 {
+			r.typ = f[1]
+		}
+		if len(f) > 2 {
+			r.query = f[2]
+		}
+		return r
+	case "library", "settings":
+		return route{kind: f[0]}
+	case "legal":
+		if len(f) > 1 {
+			return route{kind: "legal", id: f[1]}
+		}
+	}
+	return route{kind: "home"}
+}
+
+func main() {
+	if len(os.Args) > 1 && os.Args[1] == "--uninstall" {
+		uninstallApp()
+		return
+	}
+	debug.SetGCPercent(40)
+	debug.SetMemoryLimit(120 << 20)
+	store.Load()
+	a := &App{
+		clicks: map[string]*Clk{},
+		lists:  map[string]*layout.List{},
+		imgOps: map[string]paint.ImageOp{},
+		th:     newTheme(),
+		cur:    route{kind: "home"},
+	}
+	if os.Getenv("MOVIO_SHOT") != "" && len(os.Args) > 1 {
+		a.cur = parseRoute(os.Args[1])
+	}
+	if a := os.Getenv("MOVIO_SRCTEST"); a != "" {
+		srcTest(a)
+	}
+	if out := os.Getenv("MOVIO_SHOT"); out != "" {
+		runShot(a, out)
+	}
+	a.search.SingleLine = true
+	a.search.Submit = true
+	go func() {
+		for {
+			time.Sleep(20 * time.Second)
+			trimMemory()
+		}
+	}()
+	go func() {
+		a.w = new(app.Window)
+		a.w.Option(app.Title("Movio"), app.Decorated(false), app.Size(unit.Dp(1280), unit.Dp(800)), app.MinSize(unit.Dp(720), unit.Dp(480)))
+		if len(os.Args) > 1 {
+			a.cur = parseRoute(os.Args[1])
+		}
+		a.enter(a.cur)
+		if err := a.loop(); err != nil {
+			os.Exit(1)
+		}
+		CloseTorrentClient()
+		os.Exit(0)
+	}()
+	app.Main()
+}
+
+func (a *App) loop() error {
+	runtime.LockOSThread()
+	var ops op.Ops
+	for {
+		ev := a.w.Event()
+		if _, fr := ev.(app.FrameEvent); !fr {
+			dbg(fmt.Sprintf("event %T", ev))
+		}
+		switch e := ev.(type) {
+		case app.ConfigEvent:
+		case app.Win32ViewEvent:
+			a.hwnd = e.HWND
+			dbg(fmt.Sprintf("HWND %d", e.HWND))
+			go setWindowIcon(e.HWND)
+			if !a.booted {
+				a.booted = true
+				a.maximized = true
+				setMaximized(e.HWND, true) // open "maximized" like a normal app: taskbar stays visible
+			}
+			a.inv()
+		case app.DestroyEvent:
+			a.closePlayer()
+			return e.Err
+		case app.FrameEvent:
+			gtx := app.NewContext(&ops, e)
+			a.layoutApp(gtx)
+			e.Frame(gtx.Ops)
+		}
+	}
+}

@@ -1,0 +1,158 @@
+package main
+
+import (
+	"fmt"
+	"gioui.org/app"
+	"gioui.org/f32"
+	"gioui.org/io/input"
+	"gioui.org/io/pointer"
+	"image"
+	"image/png"
+	"os"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"gioui.org/gpu/headless"
+	"gioui.org/layout"
+	"gioui.org/op"
+	"gioui.org/unit"
+)
+
+func (a *App) inv() {
+	if a.w != nil {
+		a.w.Invalidate()
+	}
+}
+
+// runShot renders the current route off-screen to a PNG (used to verify the UI without a visible window).
+func runShot(a *App, out string) {
+	W, H := 1280, 800
+	if v, _ := strconv.Atoi(os.Getenv("MOVIO_SHOTW")); v > 0 {
+		W = v
+	}
+	if v, _ := strconv.Atoi(os.Getenv("MOVIO_SHOTH")); v > 0 {
+		H = v
+	}
+	wait, _ := strconv.Atoi(os.Getenv("MOVIO_SHOTWAIT"))
+	if wait == 0 {
+		wait = 12
+	}
+	w, err := headless.NewWindow(W, H)
+	if err != nil {
+		dbg("headless: " + err.Error())
+		os.Exit(1)
+	}
+	a.enter(a.cur)
+	if a.cur.kind == "watch" && a.pl != nil {
+		pl := a.pl
+		pl.p = &Player{}
+		pl.started = true
+		pl.title = "Interstellar"
+		pl.dur, pl.pos = 6000, 1800
+		pl.status = ""
+		pl.core = &coreState{failed: map[string]bool{}, pref: 1080, curID: "s1", frameAt: time.Now()}
+		pl.panel = os.Getenv("MOVIO_PANEL")
+		pl.streams = []*Src{{Name: "DesiFlix", Title: "Interstellar (2014) · 1080p · BluRay · HEVC x265 · 2.9 GB", Quality: "1080P", Seeders: 0, ID: "s1", Source: "DesiFlix", URL: "http://x", Probed: true, OK: true, Health: "EXCELLENT", MS: 85, MatchAccepted: true}, {Name: "CTGMovies", Title: "Interstellar (2014) · 720p · WEB-DL · H.264 · 1.4 GB", Quality: "720P", ID: "s2", Source: "CTGMovies", URL: "http://x", Probed: true, OK: true, Health: "POOR", MS: 520, MatchAccepted: true}}
+	}
+	var ops op.Ops
+	var router input.Router
+	frame := func() {
+		ops.Reset()
+		gtx := layout.Context{Ops: &ops, Now: time.Now(), Constraints: layout.Exact(image.Pt(W, H)), Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1}, Source: router.Source()}
+		a.layoutApp(gtx)
+		router.Frame(&ops)
+		w.Frame(&ops)
+	}
+	click := func(x, y float32) {
+		p := f32.Pt(x, y)
+		router.Queue(pointer.Event{Kind: pointer.Move, Source: pointer.Mouse, Position: p})
+		frame()
+		router.Queue(pointer.Event{Kind: pointer.Press, Source: pointer.Mouse, Buttons: pointer.ButtonPrimary, Position: p})
+		frame()
+		router.Queue(pointer.Event{Kind: pointer.Release, Source: pointer.Mouse, Position: p})
+		frame()
+		frame()
+	}
+	end := time.Now().Add(time.Duration(wait) * time.Second)
+	for time.Now().Before(end) {
+		frame()
+		time.Sleep(400 * time.Millisecond)
+	}
+	if sy, _ := strconv.Atoi(os.Getenv("MOVIO_SCROLL")); sy > 0 {
+		a.page.Position.First = sy
+		frame()
+		frame()
+	}
+	for _, c := range strings.Split(os.Getenv("MOVIO_CLICK"), ";") {
+		var x, y float32
+		if n, _ := fmt.Sscanf(c, "%f,%f", &x, &y); n == 2 {
+			click(x, y)
+			fmt.Println("after click", x, y, "cur=", a.cur.kind, a.cur.typ, "modal=", a.modal.kind)
+			time.Sleep(1500 * time.Millisecond)
+			frame()
+			frame()
+		}
+	}
+	frame()
+	img := image.NewRGBA(image.Rect(0, 0, W, H))
+	if err := w.Screenshot(img); err != nil {
+		dbg("shot: " + err.Error())
+		os.Exit(1)
+	}
+	f, _ := os.Create(out)
+	png.Encode(f, img)
+	f.Close()
+	os.Exit(0)
+}
+
+func (a *App) opt(o ...app.Option) {
+	if a.w != nil {
+		a.w.Option(o...)
+	}
+}
+
+// srcTest runs the source pipeline headlessly and prints the ranking (debug aid: MOVIO_SRCTEST=movie:tt0816692).
+func srcTest(arg string) {
+	f := strings.Split(arg, ":")
+	typ, id := f[0], f[1]
+	s, e := "", ""
+	if len(f) > 3 {
+		s, e = f[2], f[3]
+	}
+	var mu sync.Mutex
+	var all []*Src
+	var wg sync.WaitGroup
+	start := time.Now()
+	for _, ad := range store.AddonList() {
+		ad := ad
+		if ad.Kind != "nuvio" {
+			continue
+		}
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			ScrapeNuvio(ad.URL, typ, id, s, e, func(l []*Src) {
+				mu.Lock()
+				all = append(all, l...)
+				mu.Unlock()
+				fmt.Printf("  +%d sources (%.1fs)\n", len(l), time.Since(start).Seconds())
+			})
+		}()
+	}
+	wg.Wait()
+	m, _ := GetMeta(typ, id)
+	pl := &PlayerState{r: route{typ: typ, id: id, season: atoi(s), episode: atoi(e)}}
+	h := buildHints(pl, m)
+	ranked := rankSources(all, heightForPref(store.Quality), h, map[string]bool{})
+	fmt.Printf("TOTAL raw=%d ranked=%d in %.1fs\n", len(all), len(ranked), time.Since(start).Seconds())
+	for i, x := range ranked {
+		if i >= 8 {
+			break
+		}
+		probeSrc(x)
+		fmt.Printf("%2d %-14s %-6s match=%.2f ok=%v %s ms=%d | %s\n", i+1, x.Source, x.Quality, x.MatchScore, x.OK, x.Health, x.MS, x.Label())
+	}
+	os.Exit(0)
+}

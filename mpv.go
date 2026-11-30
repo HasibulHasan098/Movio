@@ -1,0 +1,180 @@
+package main
+
+import (
+	"compress/gzip"
+	_ "embed"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"strconv"
+	"syscall"
+	"unsafe"
+)
+
+//go:embed assets/libmpv-2.dll.gz
+var mpvDLLgz []byte
+
+var (
+	dll                                                                    *syscall.LazyDLL
+	pCreate, pInit, pCommand, pSetOpt, pSetProp, pGetProp, pFree, pDestroy *syscall.LazyProc
+)
+
+func cstr(s string) *byte { b, _ := syscall.BytePtrFromString(s); return b }
+func gostr(p uintptr) string {
+	if p == 0 {
+		return ""
+	}
+	var n int
+	for *(*byte)(unsafe.Pointer(p + uintptr(n))) != 0 {
+		n++
+	}
+	return string(unsafe.Slice((*byte)(unsafe.Pointer(p)), n))
+}
+
+// extractMPV unpacks the embedded libmpv next to user data (once per version).
+func extractMPV() (string, error) {
+	dir := filepath.Join(dataDir(), "bin")
+	os.MkdirAll(dir, 0o755)
+	out := filepath.Join(dir, "libmpv-2.dll")
+	if st, err := os.Stat(out); err == nil && st.Size() > 1<<20 {
+		return out, nil
+	}
+	zr, err := gzip.NewReader(bytesReader(mpvDLLgz))
+	if err != nil {
+		return "", err
+	}
+	tmp := out + ".tmp"
+	f, err := os.Create(tmp)
+	if err != nil {
+		return "", err
+	}
+	if _, err := io.Copy(f, zr); err != nil {
+		f.Close()
+		return "", err
+	}
+	f.Close()
+	return out, os.Rename(tmp, out)
+}
+
+func loadMPV() error {
+	path, err := extractMPV()
+	if err != nil {
+		return err
+	}
+	dll = syscall.NewLazyDLL(path)
+	pCreate = dll.NewProc("mpv_create")
+	pInit = dll.NewProc("mpv_initialize")
+	pCommand = dll.NewProc("mpv_command")
+	pSetOpt = dll.NewProc("mpv_set_option_string")
+	pSetProp = dll.NewProc("mpv_set_property_string")
+	pGetProp = dll.NewProc("mpv_get_property_string")
+	pFree = dll.NewProc("mpv_free")
+	pDestroy = dll.NewProc("mpv_terminate_destroy")
+	return pCreate.Find()
+}
+
+// Player wraps one libmpv instance.
+type Player struct{ h uintptr }
+
+func NewPlayer(wid uintptr) (*Player, error) {
+	if dll == nil {
+		if err := loadMPV(); err != nil {
+			return nil, err
+		}
+	}
+	h, _, _ := pCreate.Call()
+	if h == 0 {
+		return nil, errors.New("mpv_create failed")
+	}
+	p := &Player{h: h}
+	if wid != 0 {
+		p.Opt("wid", strconv.FormatUint(uint64(wid), 10))
+	}
+	p.Opt("osc", "no")
+	p.Opt("screenshot-directory", filepath.Join(os.Getenv("USERPROFILE"), "Pictures"))
+	p.Opt("ytdl", "no")
+	p.Opt("load-scripts", "no")
+	p.Opt("config", "no")
+	p.Opt("input-default-bindings", "no")
+	p.Opt("input-vo-keyboard", "no")
+	p.Opt("cursor-autohide", "always")
+	p.Opt("hwdec", "auto-safe")
+	p.Opt("vo", "gpu")
+	p.Opt("keep-open", "yes")
+	p.Opt("cache", "yes")
+	p.Opt("demuxer-max-bytes", "24MiB")
+	p.Opt("demuxer-max-back-bytes", "4MiB")
+	p.Opt("user-agent", userAgent)
+	p.Opt("sub-auto", "fuzzy")
+	p.Opt("tls-verify", "no")
+	if lf := os.Getenv("MOVIO_MPVLOG"); lf != "" {
+		p.Opt("log-file", lf)
+		p.Opt("msg-level", "all=v")
+	}
+	if r, _, _ := pInit.Call(h); int32(r) < 0 {
+		return nil, errors.New("mpv_initialize failed")
+	}
+	return p, nil
+}
+
+func (p *Player) Opt(k, v string) {
+	if p.h == 0 {
+		return
+	}
+	pSetOpt.Call(p.h, uintptr(unsafe.Pointer(cstr(k))), uintptr(unsafe.Pointer(cstr(v))))
+}
+func (p *Player) Set(k, v string) {
+	if p.h == 0 {
+		return
+	}
+	pSetProp.Call(p.h, uintptr(unsafe.Pointer(cstr(k))), uintptr(unsafe.Pointer(cstr(v))))
+}
+
+func (p *Player) Get(k string) string {
+	if p.h == 0 {
+		return ""
+	}
+	r, _, _ := pGetProp.Call(p.h, uintptr(unsafe.Pointer(cstr(k))))
+	if r == 0 {
+		return ""
+	}
+	s := gostr(r)
+	pFree.Call(r)
+	return s
+}
+
+func (p *Player) Float(k string) float64 { f, _ := strconv.ParseFloat(p.Get(k), 64); return f }
+func (p *Player) Bool(k string) bool     { return p.Get(k) == "yes" }
+
+func (p *Player) Cmd(args ...string) int {
+	if p.h == 0 {
+		return -1
+	}
+	ptrs := make([]*byte, len(args)+1)
+	for i, a := range args {
+		ptrs[i] = cstr(a)
+	}
+	r, _, _ := pCommand.Call(p.h, uintptr(unsafe.Pointer(&ptrs[0])))
+	return int(int32(r))
+}
+
+func (p *Player) Load(url string, startSec float64) {
+	if startSec > 5 {
+		p.Set("start", strconv.FormatFloat(startSec, 'f', 0, 64))
+	} else {
+		p.Set("start", "none")
+	}
+	rc := p.Cmd("loadfile", url, "replace")
+	dbg(fmt.Sprintf("loadfile rc=%d", rc))
+}
+func (p *Player) TogglePause()     { p.Cmd("cycle", "pause") }
+func (p *Player) Seek(d float64)   { p.Cmd("seek", strconv.FormatFloat(d, 'f', 1, 64), "relative") }
+func (p *Player) SeekTo(t float64) { p.Cmd("seek", strconv.FormatFloat(t, 'f', 1, 64), "absolute") }
+func (p *Player) Destroy() {
+	if p.h != 0 {
+		pDestroy.Call(p.h)
+		p.h = 0
+	}
+}

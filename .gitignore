@@ -1,11 +1,12 @@
-node_modules/
+# build output
 dist/
-.wrangler/
-worker/providers.generated.js
-.env
-.env.*
+*.exe
+*.exe~
+installer/payload/
+installer/rsrc_windows_amd64.syso
+
+# local / debug
 *.log
 tmp-*
-.DS_Store
 .claude/
-
+.DS_Store
