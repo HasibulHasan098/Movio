@@ -53,7 +53,9 @@
 ## Install
 
 1. Download **Movio-Setup-x.y.z.exe** from the [latest release](../../releases/latest).
-2. Run it. It installs to `%LOCALAPPDATA%\Programs\Movio` and adds Start menu and desktop shortcuts.
+2. Run it: a short wizard lets you pick the folder and shortcuts, shows progress, and can launch Movio when done. Default location is `%LOCALAPPDATA%\Programs\Movio`.
+
+<p align="center"><img src="docs/installer.png" alt="Movio setup" width="640"></p>
 3. Uninstall from *Settings → Apps*, or run `Movio.exe --uninstall`.
 
 A portable `Movio.exe` is also attached to each release. Silent install: `Movio-Setup-x.y.z.exe /S`.
