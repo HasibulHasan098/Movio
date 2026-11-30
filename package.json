@@ -1,0 +1,27 @@
+{
+  "name": "movio",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "build:worker": "node scripts/build-worker.mjs",
+    "deploy:worker": "npm run build && npm run build:worker && npx wrangler@4 deploy --config worker/wrangler.toml",
+    "preview": "vite preview",
+    "start": "node server.mjs"
+  },
+  "devDependencies": {
+    "vite": "^6.0.0"
+  },
+  "dependencies": {
+    "cheerio-without-node-native": "^1.0.0-rc.2",
+    "crypto-js": "^4.2.0",
+    "ffmpeg-static": "^5.3.0",
+    "icon-tree-animate": "^0.2.6",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "webtorrent": "^3.0.21",
+    "ws": "^8.23.1"
+  }
+}

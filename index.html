@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#141414">
+<title>Movio — Ad-free movies, series & anime</title>
+<meta name="description" content="Movio is an ad-free, Netflix-style site to discover and watch movies, series and anime. No ads, no trackers.">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+
+</head>
+<body>
+<header id="nav">
+  <a class="brand" href="#/" aria-label="Movio home"><img class="brand-mark" src="/logo.svg" alt="" width="30" height="30"><span class="brand-word">Movio</span></a>
+  <nav>
+    <a href="#/" data-r="home">Home</a>
+    <a href="#/search?type=movie" data-r="movies">Movies</a>
+    <a href="#/search?type=series" data-r="series">Series</a>
+    <a href="#/search?type=anime" data-r="anime">Anime</a>
+    <a href="#/library" data-r="library">My List</a>
+  </nav>
+  <span class="badge-adfree" title="No ads, no trackers, no pop-ups">AD-FREE</span>
+  <form id="navsearch" autocomplete="off"><input id="q" type="search" placeholder="Search movies, series, anime…" aria-label="Search"></form>
+  <a class="icon-btn" href="#/settings" aria-label="Settings"><span data-icon="settings" data-size="20" aria-hidden="true"></span></a>
+</header>
+<main id="app"></main>
+<footer>
+  <div class="ft">
+    <div class="ft-brand">
+      <b>Movio</b>
+      <span>Ad-free discovery. No ads, no pop-ups, no tracking.</span>
+    </div>
+    <nav class="ft-links" aria-label="Legal pages">
+      <a href="#/privacy">Privacy Policy</a>
+      <a href="#/terms">Terms of Service</a>
+      <a href="#/dmca">DMCA</a>
+    </nav>
+    <p class="ft-note">Movio does not host, upload, or store media files. Catalog metadata and stream links are collected from publicly available sources on the open internet. You are responsible for complying with copyright law and local regulations. Metadata via Stremio Cinemeta &amp; TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
+  </div>
+</footer>
+<div id="modal" hidden></div>
+<div id="toast" hidden></div>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

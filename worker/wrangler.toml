@@ -1,0 +1,9 @@
+name = "movio"
+main = "index.js"
+compatibility_date = "2026-11-30"
+compatibility_flags = ["nodejs_compat"]
+
+[assets]
+directory = "../dist"
+binding = "ASSETS"
+run_worker_first = ["/api/*"]

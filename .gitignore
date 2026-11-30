@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.wrangler/
+worker/providers.generated.js
+.env
+.env.*
+*.log
+tmp-*
+.DS_Store
+.claude/
+
