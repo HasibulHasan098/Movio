@@ -5,6 +5,7 @@ import (
 	"os"
 	"runtime"
 	"runtime/debug"
+	"runtime/pprof"
 	"strconv"
 	"strings"
 	"time"
@@ -48,12 +49,23 @@ func parseRoute(arg string) route {
 }
 
 func main() {
+	if pf := os.Getenv("MOVIO_PPROF"); pf != "" { // dev: CPU profile of seconds 60-75
+		go func() {
+			time.Sleep(60 * time.Second)
+			if f, err := os.Create(pf); err == nil {
+				pprof.StartCPUProfile(f)
+				time.Sleep(15 * time.Second)
+				pprof.StopCPUProfile()
+				f.Close()
+			}
+		}()
+	}
 	if len(os.Args) > 1 && os.Args[1] == "--uninstall" {
 		uninstallApp()
 		return
 	}
-	debug.SetGCPercent(40)
-	debug.SetMemoryLimit(120 << 20)
+	debug.SetGCPercent(60) // no soft memory limit: a limit below the live heap makes the GC spin at 100% CPU
+	enableEfficiencyMode()
 	store.Load()
 	a := &App{
 		clicks: map[string]*Clk{},

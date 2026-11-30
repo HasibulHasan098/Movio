@@ -100,7 +100,11 @@ func runShot(a *App, out string) {
 		router.Queue(key.EditEvent{Range: key.Range{Start: 0, End: 0}, Text: t})
 		frame()
 		frame()
-		fmt.Println("search text:", a.search.Text(), "cur:", a.cur.kind, a.cur.query)
+		for i := 0; i < 8; i++ {
+			time.Sleep(250 * time.Millisecond)
+			frame()
+		}
+		fmt.Println("search text:", a.search.Text(), "cur:", a.cur.kind, a.cur.query, "q:", a.searchQ)
 	}
 	frame()
 	img := image.NewRGBA(image.Rect(0, 0, W, H))

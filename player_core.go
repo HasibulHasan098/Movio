@@ -389,6 +389,7 @@ func (a *App) loadSrc(pl *PlayerState, x *Src, at float64) {
 			go func() {
 				for k := 0; k < 3; k++ {
 					time.Sleep(3 * time.Second)
+					dbg(fmt.Sprintf("VIDEO hwdec=%s codec=%s %sx%s vo=%s", p.Get("hwdec-current"), p.Get("video-codec"), p.Get("video-params/w"), p.Get("video-params/h"), p.Get("current-vo")))
 					dbg(fmt.Sprintf("AUDIO ao=%s aid=%s vol=%s mute=%s sr=%s ach=%s codec=%s pos=%s avsync=%s", p.Get("current-ao"), p.Get("aid"), p.Get("volume"), p.Get("mute"), p.Get("audio-params/samplerate"), p.Get("audio-params/channel-count"), p.Get("audio-codec-name"), p.Get("time-pos"), p.Get("avsync")))
 				}
 			}()

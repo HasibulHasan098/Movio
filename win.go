@@ -308,3 +308,15 @@ func setMaximized(hwnd uintptr, want bool) {
 		}
 	}()
 }
+
+// enableEfficiencyMode turns on Windows "Efficiency mode" for this process: EcoQoS (power throttling,
+// efficient cores / lower clocks) plus a slightly lower priority class. Documented in Microsoft's
+// "Quality of Service" and PROCESS_POWER_THROTTLING_STATE pages (Windows 11; harmless on Windows 10).
+// Audible processes are promoted automatically by the system, so playback audio is not starved.
+func enableEfficiencyMode() {
+	k := syscall.NewLazyDLL("kernel32.dll")
+	h, _, _ := k.NewProc("GetCurrentProcess").Call()
+	state := struct{ Version, ControlMask, StateMask uint32 }{1, 1, 1}                                   // CURRENT_VERSION, EXECUTION_SPEED
+	k.NewProc("SetProcessInformation").Call(h, 4, uintptr(unsafe.Pointer(&state)), unsafe.Sizeof(state)) // 4 = ProcessPowerThrottling
+	k.NewProc("SetPriorityClass").Call(h, 0x4000)                                                        // BELOW_NORMAL_PRIORITY_CLASS
+}

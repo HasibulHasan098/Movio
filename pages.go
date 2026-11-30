@@ -5,6 +5,7 @@ import (
 	"gioui.org/io/event"
 	"gioui.org/io/key"
 	"gioui.org/io/pointer"
+	"gioui.org/unit"
 	"image"
 	"sort"
 	"strings"
@@ -393,6 +394,22 @@ func (a *App) nav(gtx C, r route) {
 	wide := w >= dp(gtx, 1000)
 	badge := w >= dp(gtx, 1250)
 
+	// Editor.Layout consumes its events, so read them first
+	for {
+		ev, ok := a.search.Update(gtx)
+		if !ok {
+			break
+		}
+		switch ev.(type) {
+		case widget.SubmitEvent:
+			if q := strings.TrimSpace(a.search.Text()); q != "" {
+				go a.submitSearch(q)
+			}
+		case widget.ChangeEvent:
+			a.searchAt = time.Now().Add(450 * time.Millisecond)
+			a.searchQ = strings.TrimSpace(a.search.Text())
+		}
+	}
 	brand := func(gtx C) D {
 		return inset(gtx, 16, 0, 0, 0, func(gtx C) D {
 			return a.clk("brand").Layout(gtx, func(gtx C) D {
@@ -451,18 +468,23 @@ func (a *App) nav(gtx C, r route) {
 					gtx.Constraints.Min.Y = dp(gtx, 34)
 					return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 						layout.Rigid(func(gtx C) D {
-							return layout.Center.Layout(gtx, func(gtx C) D {
-								return inset(gtx, 12, 0, 0, 0, func(gtx C) D { return a.icon(gtx, "", 14, cMut) })
+							ic := a.clk("searchico")
+							if ic.Clicked(gtx) {
+								gtx.Execute(key.FocusCmd{Tag: &a.search})
+							}
+							return ic.Layout(gtx, func(gtx C) D {
+								return layout.Center.Layout(gtx, func(gtx C) D {
+									return inset(gtx, 12, 0, 6, 0, func(gtx C) D { return a.icon(gtx, "", 14, cMut) })
+								})
 							})
 						}),
 						layout.Flexed(1, func(gtx C) D {
-							return inset(gtx, 8, 0, 4, 0, func(gtx C) D {
-								return layout.W.Layout(gtx, func(gtx C) D {
-									gtx.Constraints.Min.Y = dp(gtx, 34)
-									return layout.Center.Layout(gtx, func(gtx C) D {
-										return material_editor(a, &a.search, "Search titles…").Layout(gtx)
-									})
-								})
+							// the editor fills the whole slot so a click anywhere in the field focuses it
+							gtx.Constraints.Min.X = gtx.Constraints.Max.X
+							gtx.Constraints.Min.Y = dp(gtx, 34)
+							return layout.Inset{Left: unit.Dp(8), Top: unit.Dp(7)}.Layout(gtx, func(gtx C) D {
+								gtx.Constraints.Min.X = gtx.Constraints.Max.X
+								return material_editor(a, &a.search, "Search titles…").Layout(gtx)
 							})
 						}),
 						layout.Rigid(func(gtx C) D {
@@ -498,21 +520,6 @@ func (a *App) nav(gtx C, r route) {
 	}
 	if a.clk("settings").Clicked(gtx) {
 		a.go_(route{kind: "settings"})
-	}
-	for {
-		ev, ok := a.search.Update(gtx)
-		if !ok {
-			break
-		}
-		switch ev.(type) {
-		case widget.SubmitEvent:
-			if q := strings.TrimSpace(a.search.Text()); q != "" {
-				go a.submitSearch(q)
-			}
-		case widget.ChangeEvent:
-			a.searchAt = time.Now().Add(450 * time.Millisecond)
-			a.searchQ = strings.TrimSpace(a.search.Text())
-		}
 	}
 	if len(a.searchQ) > 2 && !a.searchAt.IsZero() {
 		if time.Now().After(a.searchAt) {
