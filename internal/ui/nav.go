@@ -16,7 +16,20 @@ import (
 func (a *App) nav(gtx C, r route) {
 	h := dp(gtx, 60)
 	w := gtx.Constraints.Max.X
-	paint.FillShape(gtx.Ops, cBg, clip.Rect{Max: image.Pt(w, h)}.Op())
+	// transparent while the page is at the top (the banner light shows through), solid once it scrolls
+	na := uint8(255)
+	if r.kind == "home" || r.kind == "title" || r.kind == "browse" && r.query == "" {
+		sy := 100000
+		if a.page.Position.First == 0 {
+			sy = a.page.Position.Offset
+		}
+		if sy < dp(gtx, 80) {
+			na = uint8(255 * sy / dp(gtx, 80))
+		}
+	}
+	if na > 0 {
+		paint.FillShape(gtx.Ops, alpha(cBg, na), clip.Rect{Max: image.Pt(w, h)}.Op())
+	}
 	g := gtx
 	g.Constraints = layout.Exact(image.Pt(w, h))
 	wide := w >= dp(gtx, 1000)

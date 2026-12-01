@@ -9,7 +9,9 @@ import (
 	"movio/internal/catalog"
 	"sync"
 
-	"gioui.org/op"
+	"gioui.org/f32"
+	"gioui.org/op/clip"
+	"gioui.org/op/paint"
 )
 
 var (
@@ -46,7 +48,7 @@ func (a *App) ambientColor(u string) (color.NRGBA, bool) {
 	// push the colour away from grey so the glow reads as a tint, and keep it bright enough to show on black
 	mean := (r + g + bl) / 3
 	lift := func(v float64) uint8 {
-		v = mean + (v-mean)*1.6
+		v = mean + (v-mean)*2.6
 		if v < 40 {
 			v = 40
 		}
@@ -74,19 +76,53 @@ func maxU8(a, b uint8) uint8 {
 	return b
 }
 
-// ambientGlow paints the glow around a card of size (w,h) whose top-left corner is the current origin.
+var (
+	ambCur, ambTgt color.NRGBA
+	ambReady       bool
+)
+
+// ambientGlow picks the colour the page wash should fade to (the banner artwork's colour).
 func (a *App) ambientGlow(gtx C, u string, w, h, rad int) {
-	col, ok := a.ambientColor(u)
-	if !ok {
+	if col, ok := a.ambientColor(u); ok {
+		ambTgt = col
+		if !ambReady {
+			ambCur, ambReady = col, true
+		}
+	}
+}
+
+// ambientWash paints the lighting behind the whole page: the artwork's colour glows from the top and
+// from both sides and fades into the dark background, so the banner seems to light the screen.
+func (a *App) ambientWash(gtx C) {
+	if !ambReady {
 		return
 	}
-	const steps = 14
-	reach := dp(gtx, 34)
-	for k := steps; k >= 1; k-- {
-		e := reach * k / steps
-		al := uint8(3 + (steps-k)/5)
-		st := op.Offset(image.Pt(-e, -e)).Push(gtx.Ops)
-		fillRR(gtx, alpha(col, al), image.Pt(w+2*e, h+2*e), rad+e)
-		st.Pop()
+	step := func(c, t uint8) uint8 { // ease toward the new colour when the banner changes
+		d := int(t) - int(c)
+		if d == 0 {
+			return c
+		}
+		a.needAnim = true
+		if d > 0 && d < 3 || d < 0 && d > -3 {
+			return t
+		}
+		return uint8(int(c) + d/6)
 	}
+	ambCur = color.NRGBA{step(ambCur.R, ambTgt.R), step(ambCur.G, ambTgt.G), step(ambCur.B, ambTgt.B), 255}
+	W, H := gtx.Constraints.Max.X, gtx.Constraints.Max.Y
+	c := ambCur
+	grad := func(rect image.Rectangle, p1, p2 image.Point, a1, a2 uint8) {
+		stack := clip.Rect(rect).Push(gtx.Ops)
+		paint.LinearGradientOp{
+			Stop1:  f32.Pt(float32(p1.X), float32(p1.Y)),
+			Stop2:  f32.Pt(float32(p2.X), float32(p2.Y)),
+			Color1: alpha(c, a1),
+			Color2: alpha(c, a2),
+		}.Add(gtx.Ops)
+		paint.PaintOp{}.Add(gtx.Ops)
+		stack.Pop()
+	}
+	// one tall, soft fall-off from the top; a second, fainter layer reaches further down
+	grad(image.Rect(0, 0, W, H*7/10), image.Pt(0, 0), image.Pt(0, H*7/10), 105, 0)
+	grad(image.Rect(0, 0, W, H*4/10), image.Pt(0, 0), image.Pt(0, H*4/10), 45, 0)
 }

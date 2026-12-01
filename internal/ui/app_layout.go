@@ -56,7 +56,10 @@ func (a *App) layoutApp(gtx C) D {
 	default:
 		body = func(gtx C) D { return a.pageHome(gtx) }
 	}
-	// content first (scrolls under the bar), nav on top
+	// colour wash from the banner (home, title and browse pages), then the content, then the nav on top
+	if r.kind == "home" || r.kind == "title" || r.kind == "browse" && r.query == "" {
+		a.ambientWash(gtx)
+	}
 	body(gtx)
 	a.nav(gtx, r)
 	a.toastLayout(gtx)
