@@ -512,7 +512,7 @@ func (a *App) nav(gtx C, r route) {
 				})
 			}),
 			layout.Rigid(func(gtx C) D {
-				return inset(gtx, 4, 0, 6, 0, func(gtx C) D { return a.iconBtn(gtx, a.clk("settings"), "", 18, cMut, 36) })
+				return inset(gtx, 4, 0, 6, 0, func(gtx C) D { return a.iconBtn(gtx, a.clk("settings"), "gear", 20, cMut, 36) })
 			}),
 			layout.Rigid(func(gtx C) D { return a.winControls(gtx, h) }),
 		)
