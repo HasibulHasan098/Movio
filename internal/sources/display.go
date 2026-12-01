@@ -7,7 +7,9 @@ import (
 	"strings"
 )
 
-var emojiRe = regexp.MustCompile(`[\x{1F000}-\x{1FAFF}\x{1F1E6}-\x{1F1FF}\x{2190}-\x{2BFF}\x{FE0F}\x{200D}]`)
+// Emoji are kept (the UI draws them with Segoe UI Emoji). Only invisible joiners/selectors, skin-tone
+// modifiers and regional-indicator flags, which the font would show as stray boxes or letters, are removed.
+var emojiRe = regexp.MustCompile(`[\x{FE0F}\x{200D}\x{1F1E6}-\x{1F1FF}\x{1F3FB}-\x{1F3FF}]`)
 
 func Plain(s string) string {
 	s = emojiRe.ReplaceAllString(s, "")

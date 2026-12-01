@@ -30,6 +30,8 @@ var scriptFonts = []struct {
 	{"cjk", 0x2E80, 0x9FFF, []string{`C:\Windows\Fonts\msyh.ttc`, `C:\Windows\Fonts\YuGothR.ttc`}},
 	{"cjkfull", 0xFF00, 0xFFEF, []string{`C:\Windows\Fonts\msyh.ttc`}},
 	{"symbols", 0x2190, 0x2BFF, []string{`C:\Windows\Fonts\seguisym.ttf`}},
+	{"emoji", 0x1F000, 0x1FAFF, []string{`C:\Windows\Fonts\seguiemj.ttf`}},
+	{"dingbats", 0x2600, 0x27BF, []string{`C:\Windows\Fonts\seguiemj.ttf`, `C:\Windows\Fonts\seguisym.ttf`}},
 	{"cherokee", 0x13A0, 0x13FF, []string{`C:\Windows\Fonts\gadugi.ttf`}},
 }
 
@@ -56,6 +58,10 @@ func (a *App) ensureFonts(s string) {
 				}
 				if faces, err := opentype.ParseCollection(b); err == nil {
 					extraColl = append(extraColl, faces...)
+					for _, ff := range faces { // bold text must find these glyphs too (the files only have a regular weight)
+						ff.Font.Weight = font.Bold
+						extraColl = append(extraColl, ff)
+					}
 					changed = true
 				}
 			}
@@ -65,5 +71,6 @@ func (a *App) ensureFonts(s string) {
 		all := append(append([]font.FontFace(nil), baseColl...), extraColl...)
 		a.th.Shaper = text.NewShaper(text.NoSystemFonts(), text.WithCollection(all))
 		util.Dbg("fallback fonts loaded")
+		a.inv() // redraw so text shaped before the font arrived is drawn again
 	}
 }
