@@ -728,7 +728,7 @@ func (a *App) hero(gtx C, heroes []Meta, idx int) D {
 	paint.FillShape(gtx.Ops, alpha(rgb(0, 0, 0), 125), clip.Rect{Max: image.Pt(w, h)}.Op())
 	g := gtx
 	g.Constraints = layout.Exact(image.Pt(w, h))
-	layout.Inset{Left: 24, Bottom: 70}.Layout(g, func(gtx C) D {
+	layout.Inset{Left: 24, Bottom: 116}.Layout(g, func(gtx C) D {
 		return layout.SW.Layout(gtx, func(gtx C) D {
 			gtx.Constraints.Max.X = dp(gtx, 560)
 			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
@@ -772,26 +772,33 @@ func (a *App) hero(gtx C, heroes []Meta, idx int) D {
 			)
 		})
 	})
-	// thumbnail picker (banner images instead of dashes)
+	// poster picker (like Netflix: the box art tells you which title it is; hover shows the name)
 	layout.Inset{Left: 24, Bottom: 14}.Layout(g, func(gtx C) D {
 		return layout.SW.Layout(gtx, func(gtx C) D {
 			var kids []layout.FlexChild
 			for i := range heroes {
 				i := i
 				kids = append(kids, layout.Rigid(func(gtx C) D {
+					on := i == idx%len(heroes)
 					return inset(gtx, 0, 0, 8, 0, func(gtx C) D {
-						return a.clk(fmt.Sprint("hp", i)).Layout(gtx, func(gtx C) D {
-							tw, th := dp(gtx, 76), dp(gtx, 44)
-							d := a.cover(gtx, ThumbURL(heroes[i].ID, heroes[i].Background), tw, th, dp(gtx, 10))
-							if i != idx%len(heroes) {
-								paint.FillShape(gtx.Ops, alpha(cBg, 150), sqClip(gtx.Ops, image.Rectangle{Max: d.Size}, dp(gtx, 10)))
+						c := a.clk(fmt.Sprint("hp", i))
+						tw, th := dp(gtx, 46), dp(gtx, 69)
+						if on {
+							tw, th = dp(gtx, 56), dp(gtx, 84)
+						}
+						d := c.Layout(gtx, func(gtx C) D {
+							d := a.cover(gtx, PosterURL(heroes[i].ID, heroes[i].Poster), tw, th, dp(gtx, 9))
+							if !on {
+								paint.FillShape(gtx.Ops, alpha(cBg, 130), sqClip(gtx.Ops, image.Rectangle{Max: d.Size}, dp(gtx, 9)))
 							}
 							return d
 						})
+						a.tip(gtx, c, heroes[i].Name, tw)
+						return d
 					})
 				}))
 			}
-			return layout.Flex{}.Layout(gtx, kids...)
+			return layout.Flex{Alignment: layout.End}.Layout(gtx, kids...)
 		})
 	})
 	if a.clk("heroplay").Clicked(gtx) {
