@@ -166,6 +166,15 @@ func srcTest(arg string) {
 	h := buildHints(pl, m)
 	ranked := sources.RankSources(all, sources.HeightForPref(catalog.DB.Quality), h, map[string]bool{})
 	fmt.Printf("TOTAL raw=%d ranked=%d in %.1fs\n", len(all), len(ranked), time.Since(start).Seconds())
+	if os.Getenv("MOVIO_SRCALL") != "" { // list every ranked source without probing (MOVIO_SRCALL=1)
+		for i, x := range ranked {
+			fmt.Printf("all %3d %-14s %-6s | %s\n", i+1, x.Source, x.Quality, x.Label())
+		}
+		fmt.Println("--- raw, before ranking ---")
+		for _, x := range all {
+			fmt.Printf("raw %-14s %-6s | %s | %.150s\n", x.Source, x.Quality, x.Name, x.Key)
+		}
+	}
 	for i, x := range ranked {
 		if i >= 8 {
 			break

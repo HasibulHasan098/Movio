@@ -162,7 +162,11 @@ func transportKey(x *Src) string {
 		}
 		return fmt.Sprintf("torrent:%s:%d", x.InfoHash, idx)
 	}
-	return "url:" + normalizeKey(x.Key)
+	k := "url:" + normalizeKey(x.Key)
+	if l := x.Language(); l != "" { // the same stream offered as different languages or qualities stays as separate rows
+		k += "|" + strings.ToLower(l) + "|" + strings.ToLower(x.Quality)
+	}
+	return k
 }
 
 // rankSources ports rankSources(): score match, merge identical transports, then tiered sort.

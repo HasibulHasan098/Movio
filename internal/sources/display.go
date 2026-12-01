@@ -16,8 +16,22 @@ func Plain(s string) string {
 	return strings.TrimSpace(regexp.MustCompile(`\s{2,}`).ReplaceAllString(s, " "))
 }
 
+var reLangTag = regexp.MustCompile(`\[([^\]]{2,20})\]`)
+
+// Language is the audio language a provider put in brackets in the stream name ("Castle [Hindi] - 720P"), if any.
+func (s *Src) Language() string {
+	if m := reLangTag.FindStringSubmatch(s.Name); m != nil {
+		return strings.TrimSpace(m[1])
+	}
+	return ""
+}
+
 func (s *Src) DisplayName() string {
-	return util.FirstNonEmpty(Plain(util.FirstNonEmpty(s.Source, util.FirstNonEmpty(s.Name, s.Repo))), "Source")
+	n := util.FirstNonEmpty(Plain(util.FirstNonEmpty(s.Source, util.FirstNonEmpty(s.Name, s.Repo))), "Source")
+	if l := s.Language(); l != "" {
+		n += " [" + l + "]"
+	}
+	return n
 }
 
 func sizeText(gb float64) string {
