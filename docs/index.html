@@ -271,6 +271,59 @@ body{background:#e9dfc8}
 .torn{-webkit-mask:var(--edge) var(--off,0px) 0/1200px 140px repeat-x,linear-gradient(#000,#000) 0 139px/100% calc(100% - 139px) no-repeat;mask:var(--edge) var(--off,0px) 0/1200px 140px repeat-x,linear-gradient(#000,#000) 0 139px/100% calc(100% - 139px) no-repeat}
 @media (max-width:900px){.bl{left:-60%;width:220%}.hero{height:200vh}.pframe{width:min(300px,78vw);height:min(420px,60svh)}.hdive{display:none}}
 @media (prefers-reduced-motion:reduce){.sw{animation:none}}
+
+/* lenis */
+html.lenis,html.lenis body{height:auto}
+.lenis.lenis-smooth{scroll-behavior:auto!important}
+.lenis.lenis-stopped{overflow:hidden}
+html{scroll-behavior:auto}
+/* text that inks in with the scroll */
+.k{opacity:1}
+.inked .k{opacity:.13}
+.wd{display:inline-block;white-space:nowrap}
+.ch h2 i .k,.end h2 i .k{font-style:italic}
+/* new sections share the torn overlap */
+.sec{position:relative;margin-top:-140px}
+.kin{background:#2c4a37;color:#f1ece0;padding:calc(140px + 40px) 0 50px;overflow:hidden}
+.kb{overflow:hidden;padding:8px 0}
+.kr{display:flex;gap:.5em;width:max-content;font-family:var(--serif);font-size:clamp(70px,11vw,170px);line-height:1;letter-spacing:-.03em;white-space:nowrap;will-change:transform}
+.kr span{display:inline-block}.kr i{font-style:normal;color:#e08a8f;font-size:.55em;align-self:center}
+.gal{height:420vh;background:#e6dcc6}
+.gsticky{position:sticky;top:0;height:100svh;overflow:hidden;padding-top:0}
+.gtrack{display:flex;align-items:center;height:100%;padding:70px 10vw 0 24vw;gap:9vw;width:max-content;will-change:transform}
+.gp{position:relative;flex:0 0 min(56vw,860px);margin:0}
+.print{background:#f7f1e3;padding:14px;transform:rotate(var(--r,0deg));box-shadow:0 10px 24px rgba(40,30,15,.28);overflow:hidden;position:relative;z-index:1}
+.print img{width:100%;aspect-ratio:16/10;object-fit:cover;display:block;will-change:transform}
+.gp figcaption{margin-top:20px;max-width:520px;position:relative;z-index:1}
+.gp figcaption span{font-size:14px;color:#6b665b}
+.gp figcaption h3{font-family:var(--serif);font-weight:400;font-size:clamp(30px,3.4vw,50px);line-height:1;letter-spacing:-.02em;margin:4px 0 8px}
+.gp figcaption p{color:#4b4a3c;font-size:16px}
+.sprig{position:absolute;width:260px;height:260px;right:-60px;top:-90px;z-index:2;pointer-events:none}
+.gprog{position:absolute;left:max(16px,4vw);right:max(16px,4vw);bottom:34px;height:3px;background:rgba(40,30,15,.15)}
+.gprog i{display:block;height:100%;background:var(--red);transform-origin:0 50%;transform:scaleX(0)}
+.keys{background:#d9e0e1;padding:calc(140px + 90px) max(16px,4vw) 120px}
+.kw{max-width:1000px;margin-inline:auto;text-align:center}
+.kw h2{font-family:var(--serif);font-weight:400;font-size:clamp(36px,5.6vw,76px);line-height:1;letter-spacing:-.02em}
+.kc{display:flex;gap:16px;justify-content:center;flex-wrap:wrap;margin-top:54px}
+.key{height:96px;min-width:96px;padding:0 24px;border:0;border-radius:20px;corner-shape:superellipse(1.5);background:#f7f1e3;color:var(--ink);font:600 22px/1 var(--sans);box-shadow:0 7px 0 #b9ad92,0 12px 18px rgba(30,40,40,.22);cursor:pointer;transition:transform .12s,box-shadow .12s,background .15s}
+.key.on{background:#fff}
+.key.down,.key:active{transform:translateY(6px);box-shadow:0 1px 0 #b9ad92,0 3px 6px rgba(30,40,40,.2)}
+.kd{margin-top:36px;font-family:var(--serif);font-size:clamp(22px,2.6vw,34px);color:#3b4a44;min-height:1.3em}
+.bloom{height:380vh;background:#e8dcc4}
+.bsticky{position:sticky;top:0;height:100svh;overflow:hidden}
+.bsticky svg{position:absolute;inset:0;width:100%;height:100%}
+.btext{position:absolute;left:50%;top:46%;transform:translate(-50%,0);text-align:center;opacity:0;width:min(640px,86vw);background:rgba(239,230,210,.94);padding:30px 30px 34px;display:flex;flex-direction:column;align-items:center;gap:14px}
+.btext h2{font-family:var(--serif);font-weight:400;font-size:clamp(40px,5vw,70px);line-height:1;letter-spacing:-.02em}
+.btext p{color:#4b4a3c;font-size:18px}
+@media (max-width:900px){
+  .gal{height:auto}.gsticky{position:static;height:auto;overflow:visible;padding:140px 0 60px}
+  .gtrack{flex-direction:column;width:auto;padding:0 16px;gap:60px;transform:none!important}
+  .gp{flex:none;width:100%}.gprog{display:none}.sprig{width:160px;height:160px}
+  .print img{transform:none!important}
+  .bloom{height:300vh}.kin{padding-top:180px}
+}
+@media (prefers-reduced-motion:reduce){.inked .k{opacity:1}.kr{transform:none!important}}
+.ing .index,.ing .fine{opacity:0!important}
 </style>
 </head>
 <body>
@@ -421,6 +474,26 @@ body{background:#e9dfc8}
   </div>
 </section>
 
+<section class="sec kin" aria-hidden="true"><div class="kb"><div class="kr"><span>Movies</span><i>✿</i><span>Series</span><i>✿</i><span>Anime</span><i>✿</i><span>No ads</span><i>✿</i><span>Movies</span><i>✿</i><span>Series</span><i>✿</i><span>Anime</span><i>✿</i><span>No ads</span><i>✿</i></div></div><div class="kb"><div class="kr"><span>Hardware decoding</span><i>✿</i><span>Ranked sources</span><i>✿</i><span>Open source</span><i>✿</i><span>Hardware decoding</span><i>✿</i><span>Ranked sources</span><i>✿</i><span>Open source</span><i>✿</i></div></div></section>
+<section class="sec torn gal" id="prints" aria-label="Screens"><div class="gsticky">
+<div class="gtrack" id="gtrack">
+<figure class="gp" style="--r:-1.6deg"><svg class="sprig" aria-hidden="true"></svg><div class="print"><img src="img/browse.jpg" alt="Everything in reach" width="1600" height="1000" loading="lazy"></div><figcaption><span>Browse</span><h3>Everything in reach</h3><p>Genre and year filters, live search, posters that load as you scroll.</p></figcaption></figure>
+<figure class="gp" style="--r:1.4deg"><svg class="sprig" aria-hidden="true"></svg><div class="print"><img src="img/title.jpg" alt="One clear Play" width="1600" height="1000" loading="lazy"></div><figcaption><span>Title page</span><h3>One clear Play</h3><p>Logo art, rating, cast, an in-app trailer and a Play button that resumes.</p></figcaption></figure>
+<figure class="gp" style="--r:-1.2deg"><svg class="sprig" aria-hidden="true"></svg><div class="print"><img src="img/series.jpg" alt="Episodes first" width="1600" height="1000" loading="lazy"></div><figcaption><span>Series</span><h3>Episodes first</h3><p>Seasons and episodes lead the page, with progress on every one.</p></figcaption></figure>
+<figure class="gp" style="--r:1.6deg"><svg class="sprig" aria-hidden="true"></svg><div class="print"><img src="img/settings.jpg" alt="Plain and yours" width="1600" height="1000" loading="lazy"></div><figcaption><span>Settings</span><h3>Plain and yours</h3><p>Quality, sources, profiles and backup, in words you can read.</p></figcaption></figure>
+</div><div class="gprog" id="gprog"><i></i></div></div></section>
+<section class="sec torn keys" id="keys"><div class="kw"><h2 class="scrub">Your hands never leave the keyboard.</h2>
+<div class="kc">
+<button class="key" data-k="Space" data-d="Space: play or pause">Space</button>
+<button class="key" data-k="F" data-d="F: true fullscreen, over the taskbar">F</button>
+<button class="key" data-k="M" data-d="M: mute">M</button>
+<button class="key" data-k="←" data-d="Left arrow: back 10 seconds">←</button>
+<button class="key" data-k="→" data-d="Right arrow: forward 10 seconds">→</button>
+<button class="key" data-k="Ctrl K" data-d="Ctrl K: jump to search from anywhere">Ctrl K</button>
+</div><p class="kd" id="kd">Hover a key, or press one.</p></div></section>
+<section class="sec torn bloom" id="bloom" aria-label="A bouquet that grows"><div class="bsticky"><svg id="bsvg" aria-hidden="true"></svg>
+<div class="btext"><h2 class="scrub">Ready in seconds.</h2><p>One installer, no administrator rights, and it updates itself.</p><a class="btn cta dark" href="https://github.com/HasibulHasan098/Movio/releases/latest">Download Movio</a></div></div></section>
+
 <!-- VIII -->
 <section class="end torn" id="download" data-i="7">
   <div class="in">
@@ -450,25 +523,6 @@ body{background:#e9dfc8}
   var reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
   var topbar=$('#top'), hero=$('#hero'), btn=$('#topbtn'), body=document.body, pbar=$('#pbar'), mq=$('#mq');
   var chs=$$('[data-i]'), items=$$('#index li'), par=$$('[data-p]'), wins=$$('.win'), scrs=$$('.hero .scr'), frame=$('.frame');
-
-  // split headlines into words that slide up out of a mask
-  $$('.ch h2, .end h2').forEach(function(h){
-    var n=0;
-    [].slice.call(h.childNodes).forEach(function(c){
-      if(c.nodeType===3){
-        var f=document.createDocumentFragment();
-        c.textContent.split(/(\s+)/).forEach(function(t){
-          if(!t) return;
-          if(/^\s+$/.test(t)) f.appendChild(document.createTextNode(t));
-          else{var w=document.createElement('span');w.className='w';var i=document.createElement('span');i.textContent=t;i.style.setProperty('--i',n++);w.appendChild(i);f.appendChild(w)}
-        });
-        h.replaceChild(f,c);
-      }else if(c.nodeName==='I'){
-        var w=document.createElement('span');w.className='w';var i=document.createElement('span');i.style.setProperty('--i',n++);
-        h.replaceChild(w,c);w.appendChild(i);i.appendChild(c);
-      }
-    });
-  });
 
   // numbers count up when their card appears
   function countUp(root){
@@ -702,12 +756,148 @@ body{background:#e9dfc8}
   var torns=$$('.torn');
   function edges(){var yy=scrollY;torns.forEach(function(el,i){var r=el.getBoundingClientRect();if(r.bottom<-50||r.top>innerHeight+50)return;el.style.setProperty('--off',(((yy*.18)+(i*211))%1200).toFixed(0)+'px')})}
 
+  /* ================= more of the page ================= */
+  function easeOutBack(t){var c1=1.70158,c3=c1+1;return 1+c3*Math.pow(t-1,3)+c1*Math.pow(t-1,2)}
+  function ease3(t){return t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2}
+  function pr(sec,vh){var r=sec.getBoundingClientRect();return clamp(-r.top/(r.height-vh),0,1)}
+
+  /* ---- 1. text that inks in as you read down the page (replaces the word slide-ups) ---- */
+  var scrubs=[];
+  function splitChars(node){
+    var chars=[];
+    (function walk(nd){
+      [].slice.call(nd.childNodes).forEach(function(c){
+        if(c.nodeType===3){
+          var f=document.createDocumentFragment();
+          c.textContent.split(/(\s+)/).forEach(function(tok){
+            if(!tok) return;
+            if(/^\s+$/.test(tok)){f.appendChild(document.createTextNode(tok));return}
+            var w=document.createElement('span'); w.className='wd';
+            [].forEach.call(tok,function(ch){var s=document.createElement('span');s.className='k';s.textContent=ch;w.appendChild(s);chars.push(s)});
+            f.appendChild(w);
+          });
+          nd.replaceChild(f,c);
+        } else if(c.nodeType===1) walk(c);
+      });
+    })(node);
+    return chars;
+  }
+  $$('.ch h2, .end h2, .ch .sub p, .end p.l, h2.scrub').forEach(function(n){
+    var ch=splitChars(n); if(ch.length) scrubs.push({el:n,chars:ch,last:-1,big:/^H2$/.test(n.tagName)});
+  });
+  root.classList.add('inked');
+  function inkUpdate(vh){
+    scrubs.forEach(function(s){
+      var r=s.el.getBoundingClientRect(); if(r.bottom<-80||r.top>vh+80) return;
+      var p=clamp((vh*.92-r.top)/(vh*(s.big?.42:.36)+r.height*.4),0,1), q=Math.round(p*200)/200; if(q===s.last) return; s.last=q;
+      var n=s.chars.length;
+      for(var i=0;i<n;i++){var v=clamp((q-(i/n)*.72)/.28,0,1); s.chars[i].style.opacity=(.13+.87*v).toFixed(3)}
+    });
+  }
+
+  /* ---- 2. sprigs that decorate the prints ---- */
+  $$('.sprig').forEach(function(svg,i){
+    svg.setAttribute('viewBox','0 0 400 400'); svg.style.overflow='visible';
+    var g=el(svg,'g',{filter:'url(#ds)'});
+    for(var k=0;k<5;k++) leaf(g,R(60,340),R(330,420),R(150,230),R(34,50),R(-40,40),G(),1.4);
+    if(i%2){rose(g,R(110,170),R(150,200),70,['#b84a52','#d98c8f','#c8402f'][i%3]);daisy(g,R(250,300),R(110,160),42,'#f1e7cf')}
+    else{poppy(g,R(120,170),R(160,200),64,'#c8402f');daisy(g,R(250,310),R(200,250),40,'#f1e7cf');berries(g,320,400,190,-14,'#7b2a44')}
+  });
+
+  /* ---- 3. horizontal gallery of prints ---- */
+  var gal=$('#prints'), gtrack=$('#gtrack'), gprog=$('#gprog i'), gimgs=$$('.print img'), gsprig=$$('.gp .sprig');
+  function galUpdate(vh,vw){
+    if(gal){var gr=gal.getBoundingClientRect();document.body.classList.toggle('ing',gr.top<vh*.5&&gr.bottom>vh*.5)}
+    if(!gal||vw<=900) return; var p=pr(gal,vh), max=gtrack.scrollWidth-vw;
+    gtrack.style.transform='translate3d('+(-p*max).toFixed(1)+'px,0,0)';
+    gprog.style.transform='scaleX('+p.toFixed(3)+')';
+    gimgs.forEach(function(im,i){var r=im.parentNode.getBoundingClientRect(),d=(r.left+r.width/2-vw/2)/vw;im.style.transform='translate3d('+(-d*3.2).toFixed(2)+'%,0,0) scale(1.08)'});
+    gsprig.forEach(function(s,i){var r=s.getBoundingClientRect(),d=(r.left+r.width/2-vw/2)/vw;s.style.translate=(d*-60).toFixed(0)+'px 0'});
+  }
+
+  /* ---- 4. a bouquet that grows as you scroll ---- */
+  var bloom=$('#bloom'), bsvg=$('#bsvg'), bparts=[], btext=$('.btext');
+  (function(){
+    if(!bsvg) return;
+    bsvg.setAttribute('viewBox','0 0 1600 900'); bsvg.setAttribute('preserveAspectRatio','xMidYMax slice');
+    var root2=el(bsvg,'g',{filter:'url(#ds)'});
+    var plan=[
+      {t:'poppy',x:360,y:360,s:120,c:'#c8402f',sx:[300,640],t0:.04},{t:'peony',x:1260,y:330,s:140,c:'#b84a52',sx:[1320,640],t0:.1},
+      {t:'rose',x:800,y:250,s:100,c:'#d98c8f',sx:[820,560],t0:.16},{t:'tulip',x:560,y:520,s:130,c:'#d3a13b',sx:[540,860],t0:.22},
+      {t:'tulip',x:1060,y:500,s:130,c:'#6b3350',sx:[1080,860],t0:.26},{t:'daisy',x:150,y:620,s:70,c:'#f1e7cf',sx:[200,720],t0:.3},
+      {t:'daisy',x:1470,y:600,s:70,c:'#e5b6a1',sx:[1420,720],t0:.34},{t:'rose',x:240,y:210,s:70,c:'#e3b3a3',sx:[160,660],t0:.38},{t:'daisy',x:1400,y:190,s:60,c:'#f1e7cf',sx:[1380,640],t0:.42}
+    ];
+    plan.forEach(function(f,i){
+      var cx=(f.sx[0]+f.x)/2+(i%2?-40:40), cy=(900+f.y)/2;
+      var d='M'+f.sx[0]+' 920 Q '+cx+' '+cy+' '+f.x+' '+f.y;
+      var st=el(root2,'path',{d:d,pathLength:1,fill:'none',stroke:'#34503d','stroke-width':7,'stroke-linecap':'round'}); st.style.strokeDasharray='1'; st.style.strokeDashoffset='1';
+      var leaves=[]; for(var k=0;k<3;k++){var t=.3+k*.2, lx=f.sx[0]+(f.x-f.sx[0])*t, ly=920+(f.y-920)*t;
+        var h=el(root2,'g',{transform:'translate('+lx+' '+ly+') scale(0)'}); leaf(h,0,0,R(120,170),R(34,48),(k%2?1:-1)*R(48,70),G(),1.2); leaves.push({h:h,x:lx,y:ly,t:t})}
+      var fh=el(root2,'g',{transform:'translate('+f.x+' '+f.y+') scale(0)'});
+      ({poppy:poppy,peony:peony,rose:rose,tulip:function(p,x,y,s,c){tulip(p,x,y,s,c,0)},daisy:daisy})[f.t](fh,0,0,f.s,f.c);
+      bparts.push({st:st,fh:fh,f:f,leaves:leaves});
+    });
+    for(var k=0;k<10;k++){var gx=R(40,1560);var gh=el(root2,'g',{transform:'translate('+gx+' 930) scale(0)'});grass(gh,0,0,R(120,200),R(-8,8),'#6b7a3d');bparts.push({grass:gh,x:gx,t0:R(0,.3)})}
+  })();
+  function bloomUpdate(vh){
+    if(!bloom) return; var p=clamp(pr(bloom,vh)*1.4,0,1);
+    bparts.forEach(function(b){
+      if(b.grass){var k=ease3(clamp((p-b.t0)/.3,0,1));b.grass.setAttribute('transform','translate('+b.x+' 930) scale('+k.toFixed(3)+')');return}
+      var f=b.f, ds=clamp((p-f.t0)/.28,0,1); b.st.style.strokeDashoffset=String(1-ease3(ds));
+      b.leaves.forEach(function(l){var k=ease3(clamp((p-f.t0-.1-l.t*.1)/.2,0,1));l.h.setAttribute('transform','translate('+l.x+' '+l.y+') scale('+k.toFixed(3)+')')});
+      var k=clamp((p-f.t0-.2)/.22,0,1), sc=k<=0?0:easeOutBack(k); b.fh.setAttribute('transform','translate('+f.x+' '+f.y+') scale('+Math.max(0,sc).toFixed(3)+')');
+    });
+    btext.style.opacity=clamp((p-.58)/.2,0,1).toFixed(2); btext.style.transform='translate(-50%,'+((1-clamp((p-.58)/.2,0,1))*30).toFixed(1)+'px)';
+  }
+
+  /* ---- 5. giant words that run sideways, faster when you scroll faster ---- */
+  var krows=$$('.kr'), kpos=[0,0], last=performance.now();
+  function kloop(now){
+    requestAnimationFrame(kloop);
+    var dt=Math.min(50,now-last)/1000; last=now; var v=(window.__vel||0);
+    krows.forEach(function(r,i){
+      var rect=r.parentNode.getBoundingClientRect(); if(rect.bottom<0||rect.top>innerHeight) return;
+      var dir=i%2?1:-1; kpos[i]+=dir*(40+Math.abs(v)*22)*dt*(reduce?0:1); var w=r.scrollWidth/2; if(kpos[i]<-w) kpos[i]+=w; if(kpos[i]>0) kpos[i]-=w;
+      r.style.transform='translate3d('+kpos[i].toFixed(1)+'px,0,0) skewX('+clamp(-v*.35,-10,10).toFixed(2)+'deg)';
+    });
+  }
+  requestAnimationFrame(kloop);
+
+  /* ---- 6. keys ---- */
+  var kd=$('#kd');
+  $$('.key').forEach(function(k){
+    function on(){kd.textContent=k.dataset.d; $$('.key').forEach(function(o){o.classList.toggle('on',o===k)})}
+    k.addEventListener('pointerenter',on); k.addEventListener('focus',on);
+    k.addEventListener('pointerdown',function(){k.classList.add('down')}); addEventListener('pointerup',function(){k.classList.remove('down')});
+  });
+  addEventListener('keydown',function(e){
+    var map={' ':'Space','f':'F','F':'F','m':'M','M':'M','ArrowLeft':'←','ArrowRight':'→'}, name=(e.ctrlKey&&(e.key==='k'||e.key==='K'))?'Ctrl K':map[e.key];
+    if(!name) return; var k=$$('.key').filter(function(x){return x.dataset.k===name})[0]; if(!k) return;
+    k.classList.add('down'); setTimeout(function(){k.classList.remove('down')},160); kd.textContent=k.dataset.d;
+  });
+
+  function extras(){var vh=innerHeight,vw=innerWidth; inkUpdate(vh); galUpdate(vh,vw); bloomUpdate(vh)}
+  addEventListener('resize',function(){scrubs.forEach(function(s){s.last=-1})});
+
   var ticking=false;
-  function tick(){ticking=false;hscroll();if(!reduce) edges()}
+  function tick(){ticking=false;hscroll();if(!reduce) edges();extras()}
   addEventListener('scroll',function(){if(!ticking){ticking=true;requestAnimationFrame(tick)}},{passive:true});
   addEventListener('resize',tick); tick();
 })();
 </script>
 
+<script src="https://cdn.jsdelivr.net/npm/lenis@1.1.18/dist/lenis.min.js"></script>
+<script>
+(function(){
+  if(!window.Lenis||matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  var lenis=new Lenis({lerp:.085,wheelMultiplier:.95,smoothWheel:true});
+  window.__lenis=lenis; lenis.on('scroll',function(e){window.__vel=e.velocity});
+  function raf(t){lenis.raf(t);requestAnimationFrame(raf)} requestAnimationFrame(raf);
+  document.addEventListener('click',function(e){
+    var a=e.target.closest&&e.target.closest('a[href^="#"]'); if(!a) return;
+    var t=document.querySelector(a.getAttribute('href')); if(t){e.preventDefault();lenis.scrollTo(t,{duration:1.6})}
+  });
+})();
+</script>
 </body>
 </html>
