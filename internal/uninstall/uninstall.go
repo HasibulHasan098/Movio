@@ -42,6 +42,7 @@ func UninstallApp() {
 	}
 	p2p.PurgeCache()
 	registry.DeleteKey(registry.CURRENT_USER, uninstallKey)
+	registry.DeleteKey(registry.CURRENT_USER, `Software\Microsoft\Windows\CurrentVersion\App Paths\Movio.exe`)
 	if deleteData {
 		os.RemoveAll(util.DataDir())
 	}

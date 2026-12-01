@@ -5,6 +5,8 @@ import (
 	"bytes"
 	"encoding/binary"
 	"os"
+	"strconv"
+	"strings"
 )
 
 type blob struct {
@@ -28,9 +30,17 @@ func main() {
 		binary.Write(&grp, binary.LittleEndian, uint16(i+1))
 	}
 	blobs = append(blobs, blob{14, 1, grp.Bytes()})
+	// optional: mksyso <ico> <out> <version> <description>  adds the Windows version info + manifest, so
+	// launchers (Start, Raycast, Task Manager) show a real app name instead of "Movio.exe".
+	if len(os.Args) >= 5 {
+		blobs = append(blobs, blob{16, 1, versionInfo(os.Args[3], os.Args[4])}, blob{24, 1, []byte(manifest)})
+	}
 
 	// layout: root dir -> per-type dirs -> per-id dirs (lang) -> data entries -> data
 	types := []uint16{3, 14}
+	if len(os.Args) >= 5 {
+		types = append(types, 16, 24)
+	}
 	var sec bytes.Buffer
 	type rel struct{ at uint32 }
 	var rels []rel
@@ -140,4 +150,95 @@ func main() {
 	}{0, 1, 0, 3, 0})
 	binary.Write(&out, binary.LittleEndian, uint32(4))
 	os.WriteFile(os.Args[2], out.Bytes(), 0o644)
+}
+
+const manifest = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
+  <assemblyIdentity type="win32" name="Movio.Movio" version="1.0.0.0"/>
+  <description>Movio</description>
+  <trustInfo xmlns="urn:schemas-microsoft-com:asm.v3"><security><requestedPrivileges><requestedExecutionLevel level="asInvoker" uiAccess="false"/></requestedPrivileges></security></trustInfo>
+  <compatibility xmlns="urn:schemas-microsoft-com:compatibility.v1"><application>
+    <supportedOS Id="{8e0f7a12-bfb3-4fe8-b9a5-48fd50a15a9a}"/>
+  </application></compatibility>
+  <application xmlns="urn:schemas-microsoft-com:asm.v3"><windowsSettings>
+    <dpiAware xmlns="http://schemas.microsoft.com/SMI/2005/WindowsSettings">true/pm</dpiAware>
+    <dpiAwareness xmlns="http://schemas.microsoft.com/SMI/2016/WindowsSettings">PerMonitorV2</dpiAwareness>
+  </windowsSettings></application>
+</assembly>`
+
+func u16(s string) []byte {
+	var b bytes.Buffer
+	for _, r := range s {
+		binary.Write(&b, binary.LittleEndian, uint16(r))
+	}
+	binary.Write(&b, binary.LittleEndian, uint16(0))
+	return b.Bytes()
+}
+
+func pad4(b *bytes.Buffer) {
+	for b.Len()%4 != 0 {
+		b.WriteByte(0)
+	}
+}
+
+// vnode builds one VS_VERSIONINFO node: wLength, wValueLength, wType, key, value, children.
+func vnode(key string, text bool, valLen int, value, children []byte) []byte {
+	var b bytes.Buffer
+	binary.Write(&b, binary.LittleEndian, [3]uint16{0, uint16(valLen), 0})
+	if text {
+		b.Bytes()[4] = 1
+	}
+	b.Write(u16(key))
+	pad4(&b)
+	b.Write(value)
+	pad4(&b)
+	b.Write(children)
+	out := b.Bytes()
+	binary.LittleEndian.PutUint16(out[0:], uint16(len(out)))
+	return out
+}
+
+func versionInfo(ver, desc string) []byte {
+	var a, b, c, d uint16
+	fmtScan(ver, &a, &b, &c, &d)
+	ms, ls := uint32(a)<<16|uint32(b), uint32(c)<<16|uint32(d)
+	var fixed bytes.Buffer
+	binary.Write(&fixed, binary.LittleEndian, []uint32{0xFEEF04BD, 0x00010000, ms, ls, ms, ls, 0x3F, 0, 0x40004, 1, 0, 0, 0})
+	strs := [][2]string{
+		{"CompanyName", "Hasibul Hasan"},
+		{"FileDescription", desc},
+		{"FileVersion", ver},
+		{"InternalName", "Movio"},
+		{"LegalCopyright", "Copyright (c) Hasibul Hasan"},
+		{"OriginalFilename", "Movio.exe"},
+		{"ProductName", "Movio"},
+		{"ProductVersion", ver},
+	}
+	var tbl bytes.Buffer
+	for _, kv := range strs {
+		v := u16(kv[1])
+		tbl.Write(vnode(kv[0], true, len(v)/2, v, nil))
+		pad4(&tbl)
+	}
+	stringTable := vnode("040904B0", true, 0, nil, tbl.Bytes())
+	sfi := vnode("StringFileInfo", true, 0, nil, stringTable)
+	var tr bytes.Buffer
+	binary.Write(&tr, binary.LittleEndian, [2]uint16{0x0409, 0x04B0})
+	vr := vnode("Translation", false, 4, tr.Bytes(), nil)
+	vfi := vnode("VarFileInfo", true, 0, nil, vr)
+	var kids bytes.Buffer
+	kids.Write(sfi)
+	pad4(&kids)
+	kids.Write(vfi)
+	return vnode("VS_VERSION_INFO", false, fixed.Len(), fixed.Bytes(), kids.Bytes())
+}
+
+func fmtScan(v string, p ...*uint16) {
+	parts := strings.Split(v, ".")
+	for i := range p {
+		if i < len(parts) {
+			n, _ := strconv.Atoi(parts[i])
+			*p[i] = uint16(n)
+		}
+	}
 }

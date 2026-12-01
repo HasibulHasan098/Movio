@@ -152,7 +152,10 @@ func install(o opts, st *state) {
 	if k, _, err := registry.CreateKey(registry.CURRENT_USER, uninstallKey, registry.SET_VALUE); err == nil {
 		k.SetStringValue("DisplayName", "Movio")
 		k.SetStringValue("DisplayVersion", version)
-		k.SetStringValue("Publisher", "Movio")
+		k.SetStringValue("Publisher", "Hasibul Hasan")
+		k.SetStringValue("URLInfoAbout", "https://github.com/HasibulHasan098/Movio")
+		k.SetStringValue("HelpLink", "https://github.com/HasibulHasan098/Movio/issues")
+		k.SetStringValue("Comments", "Ad-free movies, series and anime")
 		k.SetStringValue("InstallLocation", o.dir)
 		k.SetStringValue("DisplayIcon", exe)
 		k.SetStringValue("UninstallString", `"`+exe+`" --uninstall`)
@@ -161,6 +164,14 @@ func install(o opts, st *state) {
 		k.SetDWordValue("EstimatedSize", uint32(len(payload)/1024))
 		k.Close()
 	}
+	// App Paths: lets Windows Search, Run, Raycast and other launchers find Movio.exe by name
+	if k, _, err := registry.CreateKey(registry.CURRENT_USER, `Software\Microsoft\Windows\CurrentVersion\App Paths\Movio.exe`, registry.SET_VALUE); err == nil {
+		k.SetStringValue("", exe)
+		k.SetStringValue("Path", o.dir)
+		k.Close()
+	}
+	// tell the shell the Start Menu changed so launchers re-index right away
+	ps(`Add-Type -Namespace W -Name S -MemberDefinition '[DllImport("shell32.dll")] public static extern void SHChangeNotify(int e,int f,System.IntPtr a,System.IntPtr b);'; [W.S]::SHChangeNotify(0x08000000,0,[IntPtr]::Zero,[IntPtr]::Zero)`)
 	st.set(func() { st.page, st.progress, st.status, st.exe = 2, 1, "Done", exe })
 }
 
