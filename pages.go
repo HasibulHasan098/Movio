@@ -720,15 +720,26 @@ func (a *App) hero(gtx C, heroes []Meta, idx int) D {
 		return D{Size: image.Pt(w, h+dp(gtx, 10))}
 	}
 	m := heroes[idx%len(heroes)]
+	if len(heroes) > 1 { // warm the next backdrop so rotation never flashes
+		nx := heroes[(idx+1)%len(heroes)]
+		a.imgOp(BackdropURL(nx.ID, nx.Background))
+	}
 	a.cover(gtx, BackdropURL(m.ID, m.Background), w, h, 0)
-	paint.FillShape(gtx.Ops, alpha(rgb(0, 0, 0), 165), clip.Rect{Max: image.Pt(w, h)}.Op())
+	paint.FillShape(gtx.Ops, alpha(rgb(0, 0, 0), 125), clip.Rect{Max: image.Pt(w, h)}.Op())
 	g := gtx
 	g.Constraints = layout.Exact(image.Pt(w, h))
 	layout.Inset{Left: 24, Bottom: 70}.Layout(g, func(gtx C) D {
 		return layout.SW.Layout(gtx, func(gtx C) D {
 			gtx.Constraints.Max.X = dp(gtx, 560)
 			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-				layout.Rigid(func(gtx C) D { return a.label(gtx, 40, cInk, m.Name, true, 2) }),
+				layout.Rigid(func(gtx C) D {
+					if m.Logo != "" {
+						if _, ok := a.imgOp(m.Logo); ok {
+							return inset(gtx, 0, 0, 0, 4, func(gtx C) D { return a.fit(gtx, m.Logo, dp(gtx, 420), dp(gtx, 120)) })
+						}
+					}
+					return a.label(gtx, 40, cInk, m.Name, true, 2)
+				}),
 				layout.Rigid(func(gtx C) D {
 					meta := strings.Join(filterEmpty(m.YearStr(), map[string]string{"movie": "Movie", "series": "Series"}[m.Type], strings.Join(firstN(m.Genres, 3), " · ")), "  ·  ")
 					return inset(gtx, 0, 6, 0, 6, func(gtx C) D {
@@ -771,7 +782,7 @@ func (a *App) hero(gtx C, heroes []Meta, idx int) D {
 					return inset(gtx, 0, 0, 8, 0, func(gtx C) D {
 						return a.clk(fmt.Sprint("hp", i)).Layout(gtx, func(gtx C) D {
 							tw, th := dp(gtx, 76), dp(gtx, 44)
-							d := a.cover(gtx, BackdropURL(heroes[i].ID, heroes[i].Background), tw, th, dp(gtx, 10))
+							d := a.cover(gtx, ThumbURL(heroes[i].ID, heroes[i].Background), tw, th, dp(gtx, 10))
 							if i != idx%len(heroes) {
 								paint.FillShape(gtx.Ops, alpha(cBg, 150), sqClip(gtx.Ops, image.Rectangle{Max: d.Size}, dp(gtx, 10)))
 							}

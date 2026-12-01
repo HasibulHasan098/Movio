@@ -6,6 +6,7 @@ import (
 	xdraw "golang.org/x/image/draw"
 	_ "golang.org/x/image/webp"
 	"image"
+	"image/color"
 	_ "image/jpeg"
 	_ "image/png"
 	"io"
@@ -160,10 +161,11 @@ type imgEntry struct {
 }
 
 var (
-	imu    sync.Mutex
-	icache = map[string]*imgEntry{}
-	iorder []string
-	sem    = make(chan struct{}, 6)
+	bigOrder []string
+	imu      sync.Mutex
+	icache   = map[string]*imgEntry{}
+	iorder   []string
+	sem      = make(chan struct{}, 6)
 )
 
 func PosterURL(id, fallback string) string {
@@ -173,9 +175,17 @@ func PosterURL(id, fallback string) string {
 	return fallback
 }
 
+// ThumbURL is the small backdrop used for the hero picker thumbnails.
+func ThumbURL(id, fallback string) string {
+	if strings.HasPrefix(id, "tt") {
+		return "https://images.metahub.space/background/small/" + id + "/img"
+	}
+	return fallback
+}
+
 func BackdropURL(id, fallback string) string {
 	if strings.HasPrefix(id, "tt") {
-		return "https://images.metahub.space/background/medium/" + id + "/img"
+		return "https://images.metahub.space/background/large/" + id + "/img" // full-quality 16:9 (the "medium" one is a 21 KB webp that looks soft when stretched)
 	}
 	return fallback
 }
@@ -183,8 +193,14 @@ func BackdropURL(id, fallback string) string {
 // Image returns a decoded image if cached, else starts a background load (redraw is called when ready).
 func Image(u string, redraw func()) image.Image {
 	maxW := 300
-	if strings.Contains(u, "/background/") {
-		maxW = 1100
+	big := false
+	switch {
+	case strings.Contains(u, "/background/large/"):
+		maxW, big = 1920, true
+	case strings.Contains(u, "/background/"):
+		maxW = 640
+	case strings.Contains(u, "/logo/"):
+		maxW = 520
 	}
 	if u == "" {
 		return nil
@@ -198,6 +214,13 @@ func Image(u string, redraw func()) image.Image {
 	e := &imgEntry{}
 	icache[u] = e
 	iorder = append(iorder, u)
+	if big { // full-size backdrops are ~8 MB decoded: keep only the 4 most recent
+		bigOrder = append(bigOrder, u)
+		if len(bigOrder) > 4 {
+			delete(icache, bigOrder[0])
+			bigOrder = bigOrder[1:]
+		}
+	}
 	if len(iorder) > 260 {
 		delete(icache, iorder[0])
 		iorder = iorder[1:]
@@ -220,6 +243,9 @@ func Image(u string, redraw func()) image.Image {
 		}
 		if img, _, err := image.Decode(io.LimitReader(r.Body, 8<<20)); err == nil {
 			img = shrink(img, maxW)
+			if strings.Contains(u, "/logo/") {
+				img = whiten(img)
+			}
 			imu.Lock()
 			e.img = img
 			imu.Unlock()
@@ -239,4 +265,33 @@ func shrink(img image.Image, maxW int) image.Image {
 	dst := image.NewRGBA(image.Rect(0, 0, maxW, h))
 	xdraw.ApproxBiLinear.Scale(dst, dst.Bounds(), img, b, xdraw.Src, nil)
 	return dst
+}
+
+// whiten makes DARK title-logo art readable on dark backdrops: if the logo's alpha-weighted luminance is
+// low it becomes a cream silhouette (alpha kept); light logos are left untouched.
+func whiten(img image.Image) image.Image {
+	b := img.Bounds()
+	var sum, wsum float64
+	for y := b.Min.Y; y < b.Max.Y; y += 2 {
+		for x := b.Min.X; x < b.Max.X; x += 2 {
+			r, g, bl, a := img.At(x, y).RGBA()
+			if a == 0 {
+				continue
+			}
+			lum := (0.2126*float64(r) + 0.7152*float64(g) + 0.0722*float64(bl)) / float64(a) // 0..1 (un-premultiplied)
+			sum += lum * float64(a)
+			wsum += float64(a)
+		}
+	}
+	if wsum == 0 || sum/wsum > 0.40 {
+		return img
+	}
+	out := image.NewNRGBA(b)
+	for y := b.Min.Y; y < b.Max.Y; y++ {
+		for x := b.Min.X; x < b.Max.X; x++ {
+			_, _, _, a := img.At(x, y).RGBA()
+			out.SetNRGBA(x, y, color.NRGBA{0xf2, 0xef, 0xe9, uint8(a >> 8)})
+		}
+	}
+	return out
 }

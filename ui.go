@@ -7,6 +7,7 @@ import (
 	"image/color"
 	"image/png"
 	"os"
+	"strings"
 	"sync"
 	"time"
 
@@ -92,6 +93,7 @@ type App struct {
 	search   widget.Editor
 	imgOps   map[string]paint.ImageOp
 	imgOrder []string
+	bigKeys  []string
 	toastMsg string
 	toastAt  int64
 
@@ -158,12 +160,27 @@ func (a *App) list(k string, axis layout.Axis) *layout.List {
 }
 
 func (a *App) imgOp(u string) (paint.ImageOp, bool) {
+	big := strings.Contains(u, "/background/large/")
+	if big {
+		// the decoded image can be evicted by the 4-image cache: drop our op with it
+		if Image(u, a.inv) == nil {
+			delete(a.imgOps, u)
+			return paint.ImageOp{}, false
+		}
+	}
 	if op, ok := a.imgOps[u]; ok {
 		return op, true
 	}
 	img := Image(u, a.inv)
 	if img == nil {
 		return paint.ImageOp{}, false
+	}
+	if big {
+		a.bigKeys = append(a.bigKeys, u)
+		if len(a.bigKeys) > 4 {
+			delete(a.imgOps, a.bigKeys[0])
+			a.bigKeys = a.bigKeys[1:]
+		}
 	}
 	o := paint.NewImageOp(img)
 	a.imgOps[u] = o
@@ -321,7 +338,7 @@ func (a *App) cover(gtx C, url string, w, h, r int) D {
 				s = sy
 			}
 			ox := (float32(is.X)*s - float32(w)) / 2
-			oy := (float32(is.Y)*s - float32(h)) / 4
+			oy := (float32(is.Y)*s - float32(h)) * 0.35
 			tr := f32.Affine2D{}.Scale(f32.Point{}, f32.Pt(s, s)).Offset(f32.Pt(-ox, -oy))
 			st := op.Affine(tr).Push(gtx.Ops)
 			o.Add(gtx.Ops)

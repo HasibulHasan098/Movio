@@ -867,7 +867,7 @@ func (a *App) titleHero(gtx C, m Meta, r route) D {
 		h = dp(gtx, 360)
 	}
 	a.cover(gtx, BackdropURL(m.ID, m.Background), w, h, 0)
-	paint.FillShape(gtx.Ops, alpha(rgb(0, 0, 0), 195), clip.Rect{Max: image.Pt(w, h)}.Op())
+	paint.FillShape(gtx.Ops, alpha(rgb(0, 0, 0), 150), clip.Rect{Max: image.Pt(w, h)}.Op())
 	g := gtx
 	g.Constraints = layout.Exact(image.Pt(w, h))
 	layout.Inset{Left: 24, Bottom: 24}.Layout(g, func(gtx C) D {
