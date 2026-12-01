@@ -39,6 +39,13 @@ func wrap(gtx C, bg color.NRGBA, r int, w layout.Widget) D {
 }
 
 func (a *App) label(gtx C, sz float32, col color.NRGBA, s string, bold bool, lines int) D {
+	if lines == 1 && hasEmoji(s) {
+		return a.emojiLabel(gtx, sz, col, s, bold)
+	}
+	return a.labelText(gtx, sz, col, s, bold, lines)
+}
+
+func (a *App) labelText(gtx C, sz float32, col color.NRGBA, s string, bold bool, lines int) D {
 	s = cleanText(s)
 	a.ensureFonts(s)
 	l := material.Label(a.th, unit.Sp(sz), s)

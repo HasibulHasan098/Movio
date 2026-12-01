@@ -28,7 +28,7 @@ func ScrapeNuvio(source, typ, imdb, s, e string, onBatch func([]*Src)) {
 		}
 		okType := false
 		for _, t := range sc.SupportedTypes {
-			if t == pt {
+			if t == pt || t == "anime" { // anime-capable providers also answer ordinary movie and series requests
 				okType = true
 			}
 		}

@@ -42,7 +42,11 @@ type Addon struct {
 var defaultSources = []Addon{
 	{"Yoru's Repo", "https://raw.githubusercontent.com/yoruix/nuvio-providers/refs/heads/main/manifest.json", "nuvio"},
 	{"All-in-One-Nuvio", "https://raw.githubusercontent.com/D3adlyRocket/All-in-One-Nuvio/refs/heads/main/manifest.json", "nuvio"},
+	{"Euthopiar Providers", EuthopiarRepo, "nuvio"},
 }
+
+// EuthopiarRepo is the official provider repository of the Euthopiar app (Movy, Bingr, 4KHDHub, Net77 and more).
+const EuthopiarRepo = "https://raw.githubusercontent.com/TheARCreactorGUY/Plugins/main/manifest.json"
 
 // ProfileData is everything saved per profile (like the web's per-profile localStorage).
 type ProfileData struct {
@@ -60,6 +64,7 @@ type Store struct {
 	TMDB              string                  `json:"tmdbKey"`
 	Setup             bool                    `json:"setup"`
 	SourcesCustomised bool                    `json:"sourcesCustomised"`
+	Migrated          int                     `json:"migrated"`
 	Addons            []Addon                 `json:"addons"`
 	Data              map[string]*ProfileData `json:"data"`
 }
@@ -100,6 +105,19 @@ func (s *Store) Load() {
 			}
 		}
 		s.Addons = keep
+	}
+	// one time: existing installs also get the Euthopiar repository (they can remove it again in Settings)
+	if s.Migrated < 1 {
+		s.Migrated = 1
+		have := false
+		for _, ad := range s.Addons {
+			if ad.URL == EuthopiarRepo {
+				have = true
+			}
+		}
+		if !have {
+			s.Addons = append(s.Addons, defaultSources[len(defaultSources)-1])
+		}
 	}
 	// like the web: make sure the default sources exist
 	for _, d := range defaultSources {
