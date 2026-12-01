@@ -52,6 +52,7 @@
 html{scroll-behavior:smooth}
 body{margin:0;background:var(--forest);color:var(--ink);font:400 17px/1.5 var(--sans);-webkit-font-smoothing:antialiased;overflow-x:hidden}
 img{display:block;max-width:100%;height:auto}
+picture{display:contents}
 a{color:inherit}
 h1,h2,h3,p{margin:0}
 :focus-visible{outline:2px solid #0a6cff;outline-offset:2px}
@@ -363,7 +364,7 @@ html{scroll-behavior:auto}
     <svg class="bl l2" aria-hidden="true"></svg>
     <div class="pframe" id="pframe">
       <div class="ftxt" id="ftxt"><h1 class="ft">The Ad-<em>fr</em>ee<br>Edition<span class="sr"> – Movio, the ad-free movie, series and anime app for Windows</span></h1><p>Movies, series and anime on Windows. A native app with a real player inside.</p><a class="btn cta dark" href="https://github.com/HasibulHasan098/Movio/releases/latest">Download Movio</a></div>
-      <img id="fimg" src="img/home.jpg" alt="Movio home screen" width="1600" height="1000" fetchpriority="high">
+      <picture><source type="image/webp" srcset="img/home-800.webp 800w, img/home.webp 1600w" sizes="(max-width: 900px) 100vw, 1200px"><img id="fimg" src="img/home.jpg" srcset="img/home-800.jpg 800w, img/home.jpg 1600w" sizes="(max-width: 900px) 100vw, 1200px" decoding="async" alt="Movio home screen" width="1600" height="1000" fetchpriority="high"></picture>
     </div>
     <svg class="bl l3" aria-hidden="true"></svg>
     <div class="hdive">Scroll</div>
@@ -380,7 +381,7 @@ html{scroll-behavior:auto}
     <h2 class="rv"><i>A</i> player that stays out of the way</h2>
     <div class="sub rv"><b>mpv inside</b><p>Movio plays video in an embedded mpv player with hardware decoding, so the picture is smooth and the app stays light.</p><a class="btn tint" href="https://github.com/HasibulHasan098/Movio#features">Read the feature list ↗</a></div>
     <div class="stage">
-      <div class="win big rv" data-p=".05"><img src="img/title.jpg" alt="Title page with poster, rating, trailer button and cast" width="1600" height="1000" loading="lazy"></div>
+      <div class="win big rv" data-p=".05"><picture><source type="image/webp" srcset="img/title-800.webp 800w, img/title.webp 1600w" sizes="(max-width: 900px) 100vw, 1200px"><img src="img/title.jpg" srcset="img/title-800.jpg 800w, img/title.jpg 1600w" sizes="(max-width: 900px) 100vw, 1200px" decoding="async" alt="Title page with poster, rating, trailer button and cast" width="1600" height="1000" loading="lazy"></picture></div>
       <div class="card rv" style="left:0;top:8%" data-p=".12"><small>Now playing</small><strong>Inception</strong><span class="pill" style="margin-top:10px">Healthy · 142 ms</span></div>
       <div class="card rv" style="right:0;top:38%" data-p="-.1"><small>Decoding</small><strong>D3D11</strong><small>on your graphics card</small></div>
       <div class="card rv" style="left:4%;bottom:2%" data-p=".08"><small>Keys</small><div style="font-weight:600">Space · F · ← →</div></div>
@@ -414,7 +415,7 @@ html{scroll-behavior:auto}
     <h2 class="rv"><i>E</i>verything in reach</h2>
     <div class="sub rv"><b>Browse and search</b><p>Movies, series and anime with genre and year filters. Search results appear as you type, and Ctrl+K jumps to the box from anywhere.</p></div>
     <div class="stage">
-      <div class="win big rv" data-p=".05"><img src="img/browse.jpg" alt="Movies page with genre filters and a grid of posters" width="1600" height="1000" loading="lazy"></div>
+      <div class="win big rv" data-p=".05"><picture><source type="image/webp" srcset="img/browse-800.webp 800w, img/browse.webp 1600w" sizes="(max-width: 900px) 100vw, 1200px"><img src="img/browse.jpg" srcset="img/browse-800.jpg 800w, img/browse.jpg 1600w" sizes="(max-width: 900px) 100vw, 1200px" decoding="async" alt="Movies page with genre filters and a grid of posters" width="1600" height="1000" loading="lazy"></picture></div>
       <div class="card rv" style="right:0;top:6%" data-p="-.12"><small>Search</small><strong>incep…</strong><small>3 results</small></div>
       <div class="card rv" style="left:0;bottom:8%" data-p=".1"><small>Filters</small><div style="font-weight:600">Genre · Year · Type</div></div>
     </div>
@@ -427,7 +428,7 @@ html{scroll-behavior:auto}
     <h2 class="rv"><i>E</i>pisodes come first</h2>
     <div class="sub rv"><b>Series pages</b><p>Seasons and episodes lead the page, with progress on every episode and a Resume button that remembers where you stopped.</p></div>
     <div class="stage">
-      <div class="win big rv" data-p=".05"><img src="img/series.jpg" alt="Series page with season tabs and an episode list" width="1600" height="1000" loading="lazy"></div>
+      <div class="win big rv" data-p=".05"><picture><source type="image/webp" srcset="img/series-800.webp 800w, img/series.webp 1600w" sizes="(max-width: 900px) 100vw, 1200px"><img src="img/series.jpg" srcset="img/series-800.jpg 800w, img/series.jpg 1600w" sizes="(max-width: 900px) 100vw, 1200px" decoding="async" alt="Series page with season tabs and an episode list" width="1600" height="1000" loading="lazy"></picture></div>
       <div class="card rv" style="left:0;top:10%;min-width:220px" data-p=".12"><small>Breaking Bad · S1 E3</small><strong>31:07</strong><div class="bar"><i style="--w:62%"></i></div></div>
       <div class="card rv" style="right:0;bottom:12%" data-p="-.1"><small>Profiles</small><div style="font-weight:600">Main · Guest · Kids</div></div>
     </div>
@@ -469,7 +470,7 @@ html{scroll-behavior:auto}
     <h2 class="rv"><i>I</i>nstalls like an app, updates itself</h2>
     <div class="sub rv"><b>One file</b><p>The setup works per user and needs no administrator rights. Movio appears in the Start menu and Windows Search, and offers new versions when it starts.</p></div>
     <div class="stage">
-      <div class="win big rv" data-p=".05"><img src="img/settings.jpg" alt="Settings page with quality, card size, sources and profiles" width="1600" height="1000" loading="lazy"></div>
+      <div class="win big rv" data-p=".05"><picture><source type="image/webp" srcset="img/settings-800.webp 800w, img/settings.webp 1600w" sizes="(max-width: 900px) 100vw, 1200px"><img src="img/settings.jpg" srcset="img/settings-800.jpg 800w, img/settings.jpg 1600w" sizes="(max-width: 900px) 100vw, 1200px" decoding="async" alt="Settings page with quality, card size, sources and profiles" width="1600" height="1000" loading="lazy"></picture></div>
       <div class="card rv" style="left:0;top:6%;min-width:240px" data-p=".12"><small>Update available</small><strong>Movio <span data-ver-plain>update</span></strong><div style="margin-top:10px"><span class="btn dark">Update now</span></div></div>
       <div class="card rv" style="right:0;bottom:10%;min-width:220px" data-p="-.1"><small>Windows Search</small><strong>Movio</strong><small>App · Start menu</small></div>
     </div>
@@ -479,10 +480,10 @@ html{scroll-behavior:auto}
 <section class="sec kin" aria-hidden="true"><div class="kb"><div class="kr"><span>Movies</span><i>✿</i><span>Series</span><i>✿</i><span>Anime</span><i>✿</i><span>No ads</span><i>✿</i><span>Movies</span><i>✿</i><span>Series</span><i>✿</i><span>Anime</span><i>✿</i><span>No ads</span><i>✿</i></div></div><div class="kb"><div class="kr"><span>Hardware decoding</span><i>✿</i><span>Ranked sources</span><i>✿</i><span>Open source</span><i>✿</i><span>Hardware decoding</span><i>✿</i><span>Ranked sources</span><i>✿</i><span>Open source</span><i>✿</i></div></div></section>
 <section class="sec torn gal" id="prints" aria-label="Screens"><div class="gsticky">
 <div class="gtrack" id="gtrack">
-<figure class="gp" style="--r:-1.6deg"><svg class="sprig" aria-hidden="true"></svg><div class="print"><img src="img/browse.jpg" alt="Everything in reach" width="1600" height="1000" loading="lazy"></div><figcaption><span>Browse</span><h3>Everything in reach</h3><p>Genre and year filters, live search, posters that load as you scroll.</p></figcaption></figure>
-<figure class="gp" style="--r:1.4deg"><svg class="sprig" aria-hidden="true"></svg><div class="print"><img src="img/title.jpg" alt="One clear Play" width="1600" height="1000" loading="lazy"></div><figcaption><span>Title page</span><h3>One clear Play</h3><p>Logo art, rating, cast, an in-app trailer and a Play button that resumes.</p></figcaption></figure>
-<figure class="gp" style="--r:-1.2deg"><svg class="sprig" aria-hidden="true"></svg><div class="print"><img src="img/series.jpg" alt="Episodes first" width="1600" height="1000" loading="lazy"></div><figcaption><span>Series</span><h3>Episodes first</h3><p>Seasons and episodes lead the page, with progress on every one.</p></figcaption></figure>
-<figure class="gp" style="--r:1.6deg"><svg class="sprig" aria-hidden="true"></svg><div class="print"><img src="img/settings.jpg" alt="Plain and yours" width="1600" height="1000" loading="lazy"></div><figcaption><span>Settings</span><h3>Plain and yours</h3><p>Quality, sources, profiles and backup, in words you can read.</p></figcaption></figure>
+<figure class="gp" style="--r:-1.6deg"><svg class="sprig" aria-hidden="true"></svg><div class="print"><picture><source type="image/webp" srcset="img/browse-800.webp 800w, img/browse.webp 1600w" sizes="(max-width: 900px) 100vw, 1200px"><img src="img/browse.jpg" srcset="img/browse-800.jpg 800w, img/browse.jpg 1600w" sizes="(max-width: 900px) 100vw, 1200px" decoding="async" alt="Everything in reach" width="1600" height="1000" loading="lazy"></picture></div><figcaption><span>Browse</span><h3>Everything in reach</h3><p>Genre and year filters, live search, posters that load as you scroll.</p></figcaption></figure>
+<figure class="gp" style="--r:1.4deg"><svg class="sprig" aria-hidden="true"></svg><div class="print"><picture><source type="image/webp" srcset="img/title-800.webp 800w, img/title.webp 1600w" sizes="(max-width: 900px) 100vw, 1200px"><img src="img/title.jpg" srcset="img/title-800.jpg 800w, img/title.jpg 1600w" sizes="(max-width: 900px) 100vw, 1200px" decoding="async" alt="One clear Play" width="1600" height="1000" loading="lazy"></picture></div><figcaption><span>Title page</span><h3>One clear Play</h3><p>Logo art, rating, cast, an in-app trailer and a Play button that resumes.</p></figcaption></figure>
+<figure class="gp" style="--r:-1.2deg"><svg class="sprig" aria-hidden="true"></svg><div class="print"><picture><source type="image/webp" srcset="img/series-800.webp 800w, img/series.webp 1600w" sizes="(max-width: 900px) 100vw, 1200px"><img src="img/series.jpg" srcset="img/series-800.jpg 800w, img/series.jpg 1600w" sizes="(max-width: 900px) 100vw, 1200px" decoding="async" alt="Episodes first" width="1600" height="1000" loading="lazy"></picture></div><figcaption><span>Series</span><h3>Episodes first</h3><p>Seasons and episodes lead the page, with progress on every one.</p></figcaption></figure>
+<figure class="gp" style="--r:1.6deg"><svg class="sprig" aria-hidden="true"></svg><div class="print"><picture><source type="image/webp" srcset="img/settings-800.webp 800w, img/settings.webp 1600w" sizes="(max-width: 900px) 100vw, 1200px"><img src="img/settings.jpg" srcset="img/settings-800.jpg 800w, img/settings.jpg 1600w" sizes="(max-width: 900px) 100vw, 1200px" decoding="async" alt="Plain and yours" width="1600" height="1000" loading="lazy"></picture></div><figcaption><span>Settings</span><h3>Plain and yours</h3><p>Quality, sources, profiles and backup, in words you can read.</p></figcaption></figure>
 </div><div class="gprog" id="gprog"><i></i></div></div></section>
 <section class="sec torn keys" id="keys"><div class="kw"><h2 class="scrub">Your hands never leave the keyboard.</h2>
 <div class="kc">

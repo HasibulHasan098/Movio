@@ -4,6 +4,24 @@ All notable changes to Movio. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [1.0.3] - 2026-12-02
+
+### Added
+- A Netflix-style look: a floating rounded banner with the artwork's colour glowing behind the page, a top bar that is transparent at the top and fills in as you scroll, wide 16:9 thumbnail rows with progress bars, and a featured banner on the Movies, Series and Anime pages.
+- The Euthopiar provider repository (Movy, Bingr, 4KHDHub, Net77 and more) is included by default; providers marked anime-capable also answer movie and series requests.
+- Emoji are drawn in colour in source names, titles and menus.
+- Streams offered in several languages (for example Castle [Hindi] or [Tamil]) show the language and stay as separate rows.
+- Posters missing from the main poster service are found through IMDb, TVmaze and the iTunes store; titles without art anywhere are listed last in search.
+
+### Changed
+- Faster, more resilient source loading: DNS-over-HTTPS, shared metadata requests, provider health tiers, cached catalog answers and a quicker switch when a source does not start.
+- The Browse grid fills the page width, the player bars are black with the episode shown, and section headings have a red accent bar.
+- The "AD-FREE" tag is gone from the top bar.
+
+### Fixed
+- The unavailable-sources count follows the selected quality filter.
+- Search ranks titles with artwork first.
+
 ## [1.0.2] - 2026-12-02
 
 ### Fixed
@@ -12,17 +30,9 @@ All notable changes to Movio. The format follows [Keep a Changelog](https://keep
 - Fewer duplicate requests: identical metadata requests share one answer, and stale search answers are dropped.
 - Sources start quickly (the first ones appear in about 1.5 seconds); scripts stay cached on disk and are warmed in the background after a short delay.
 - Pressing Enter in the search box always shows the list of results instead of jumping into a title.
-- Search ranks titles with artwork first and falls back to the catalog poster when the poster service has none.
-- The unavailable-sources count follows the selected quality filter.
-- Streams offered in several languages (for example Castle [Hindi] or [Tamil]) show the language and stay as separate rows.
-
-### Added
-- The Euthopiar provider repository (Movy, Bingr, 4KHDHub, Net77 and more) is included by default; providers marked anime-capable also answer movie and series requests.
-- Emoji are drawn in colour in source names, titles and menus.
 
 ### Changed
 - Search results are a detailed list: poster, title, year, type, IMDb rating, runtime, genres, description and cast.
-- Faster, more resilient source loading: DNS-over-HTTPS, shared metadata requests, provider health tiers, cached catalog answers and quicker failover when a source does not start.
 
 ## [1.0.1] - 2026-12-01
 
