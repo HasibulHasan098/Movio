@@ -197,7 +197,20 @@ func (a *App) layoutPlayer(gtx C) D {
 				}),
 				layout.Rigid(func(gtx C) D {
 					return layout.Center.Layout(gtx, func(gtx C) D {
-						return inset(gtx, 8, 0, 0, 0, func(gtx C) D { return a.label(gtx, 17, cInk, title, true, 1) })
+						return inset(gtx, 8, 0, 0, 0, func(gtx C) D {
+							ep := ""
+							if pl.r.season > 0 {
+								ep = fmt.Sprintf("S%d:E%d", pl.r.season, pl.r.episode)
+							}
+							return layout.Flex{Alignment: layout.Baseline}.Layout(gtx,
+								layout.Rigid(func(gtx C) D { return a.label(gtx, 20, cInk, title, true, 1) }),
+								layout.Rigid(func(gtx C) D {
+									if ep == "" {
+										return D{}
+									}
+									return inset(gtx, 12, 0, 0, 0, func(gtx C) D { return a.label(gtx, 14, cMut, ep, false, 1) })
+								}))
+						})
 					})
 				}),
 				layout.Flexed(1, a.moveArea),
@@ -215,7 +228,7 @@ func (a *App) layoutPlayer(gtx C) D {
 		st := op.Offset(image.Pt(W-panelW, topH)).Push(gtx.Ops)
 		g := gtx
 		g.Constraints = layout.Exact(image.Pt(panelW, H-topH-ctlH))
-		paint.FillShape(gtx.Ops, cS1, clip.Rect{Max: g.Constraints.Max}.Op())
+		paint.FillShape(gtx.Ops, rgb(0x14, 0x14, 0x14), clip.Rect{Max: g.Constraints.Max}.Op())
 		a.sidePanel(g, pl, panel, streams, sel)
 		st.Pop()
 	}
@@ -225,7 +238,7 @@ func (a *App) layoutPlayer(gtx C) D {
 		st := op.Offset(image.Pt(0, H-ctlH)).Push(gtx.Ops)
 		g := gtx
 		g.Constraints = layout.Exact(image.Pt(W, ctlH))
-		paint.FillShape(gtx.Ops, cBg, clip.Rect{Max: g.Constraints.Max}.Op())
+		paint.FillShape(gtx.Ops, rgb(0, 0, 0), clip.Rect{Max: g.Constraints.Max}.Op())
 		a.controls(g, pl)
 		st.Pop()
 	}

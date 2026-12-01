@@ -91,7 +91,7 @@ func (a *App) pageSettings(gtx C) D {
 			return column(gtx, func(gtx C) D {
 				return inset(gtx, 24, 76, 24, 16, func(gtx C) D {
 					return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-						layout.Rigid(func(gtx C) D { return a.label(gtx, 28, cInk, "Settings", true, 1) }),
+						layout.Rigid(func(gtx C) D { return a.label(gtx, 32, cInk, "Settings", true, 1) }),
 						layout.Rigid(func(gtx C) D {
 							return inset(gtx, 0, 4, 0, 0, func(gtx C) D {
 								return a.label(gtx, 15, cMut, "Playback, sources, profiles and your data. Everything stays on this PC.", false, 1)

@@ -3,6 +3,7 @@ package ui
 import (
 	"fmt"
 	"gioui.org/layout"
+	"image"
 	"movio/internal/sources"
 	"sort"
 	"strings"
@@ -40,7 +41,14 @@ func (a *App) panelRow(gtx C, key, label, sub string, on bool, f func()) D {
 }
 
 func (a *App) panelTitle(gtx C, t string) D {
-	return inset(gtx, 16, 14, 16, 10, func(gtx C) D { return a.label(gtx, 18, cInk, t, true, 1) })
+	return inset(gtx, 16, 16, 16, 10, func(gtx C) D {
+		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+			layout.Rigid(func(gtx C) D {
+				fillRR(gtx, cAcc, image.Pt(dp(gtx, 4), dp(gtx, 18)), dp(gtx, 2))
+				return D{Size: image.Pt(dp(gtx, 14), dp(gtx, 18))}
+			}),
+			layout.Rigid(func(gtx C) D { return a.label(gtx, 19, cInk, t, true, 1) }))
+	})
 }
 
 type prow struct {

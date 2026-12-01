@@ -123,6 +123,6 @@ func (a *App) ambientWash(gtx C) {
 		stack.Pop()
 	}
 	// one tall, soft fall-off from the top; a second, fainter layer reaches further down
-	grad(image.Rect(0, 0, W, H*7/10), image.Pt(0, 0), image.Pt(0, H*7/10), 105, 0)
-	grad(image.Rect(0, 0, W, H*4/10), image.Pt(0, 0), image.Pt(0, H*4/10), 45, 0)
+	grad(image.Rect(0, 0, W, H*7/10), image.Pt(0, 0), image.Pt(0, H*7/10), 80, 0)
+	grad(image.Rect(0, 0, W, H*4/10), image.Pt(0, 0), image.Pt(0, H*4/10), 35, 0)
 }

@@ -33,7 +33,6 @@ func (a *App) nav(gtx C, r route) {
 	g := gtx
 	g.Constraints = layout.Exact(image.Pt(w, h))
 	wide := w >= dp(gtx, 1000)
-	badge := w >= dp(gtx, 1250)
 
 	// Editor.Layout consumes its events, so read them first
 	for {
@@ -83,19 +82,6 @@ func (a *App) nav(gtx C, r route) {
 	}
 	right := func(gtx C) D {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-			layout.Rigid(func(gtx C) D {
-				if !badge {
-					return D{}
-				}
-				return inset(gtx, 0, 0, 10, 0, func(gtx C) D {
-					return wrap(gtx, cS2, -1, func(gtx C) D {
-						return inset(gtx, 12, 0, 12, 0, func(gtx C) D {
-							gtx.Constraints.Min.Y = dp(gtx, 30)
-							return layout.Center.Layout(gtx, func(gtx C) D { return a.label(gtx, 12, cOk, "AD-FREE", true, 1) })
-						})
-					})
-				})
-			}),
 			layout.Rigid(func(gtx C) D {
 				sw := dp(gtx, 250)
 				if !wide {
