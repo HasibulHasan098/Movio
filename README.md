@@ -82,7 +82,7 @@ It is built for people who want a clean, ad-free player with sensible defaults: 
 2. Run it. The wizard lets you pick the folder and shortcuts. Movio installs per user (no administrator rights) to `%LOCALAPPDATA%\Programs\Movio`, adds a Start menu entry (so Windows Search and launchers like Raycast find it), and appears in *Settings → Apps*.
 3. Uninstall from *Settings → Apps* or run `Movio.exe --uninstall`.
 
-A portable `Movio.exe` is attached to each release too. Silent install: `Movio-Setup-x.y.z.exe /S`.
+Silent install: `Movio-Setup-x.y.z.exe /S`.
 
 Requires Windows 10 or 11 (64-bit). Movio unpacks libmpv to `%AppData%\Movio\bin` on first run and keeps your data in `%AppData%\Movio\data.json`.
 

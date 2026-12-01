@@ -4,6 +4,8 @@ All notable changes to Movio. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-01
+
 ### Added
 - In-app trailer popup on title pages (YouTube resolved in Go, played by a second libmpv instance).
 - Auto-updater: checks GitHub releases at launch and offers a one-click update.
@@ -19,6 +21,9 @@ All notable changes to Movio. The format follows [Keep a Changelog](https://keep
 - Banners and the hero picker use poster art; full-quality backdrops and title logos.
 
 ### Fixed
+- Posters and thumbnails stayed blank (WebP images were not decoded); failed image downloads are now retried.
+- Provider manifests are refreshed in the background at launch and every 30 minutes.
+- Trailer popup is just the video with a Close button (no header bar).
 - Side panels (Sources, Audio, Subtitles, …) did not open in fullscreen.
 
 ## [1.0.0]

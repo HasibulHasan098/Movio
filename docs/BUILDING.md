@@ -5,7 +5,7 @@ You only need the [Go toolchain](https://go.dev/dl/) (the version in `go.mod`) o
 ```powershell
 git clone https://github.com/HasibulHasan098/Movio.git
 cd Movio
-.\build.ps1            # writes dist\Movio.exe and dist\Movio-Setup-1.0.0.exe
+.\build.ps1            # writes dist\Movio.exe and dist\Movio-Setup-1.0.1.exe
 .\build.ps1 -Version 1.2.0
 ```
 
@@ -43,7 +43,7 @@ Frame a screenshot for the README: `go run ./tools/frame in.png out.png`. Regene
 
 1. Bump the default `Version` in `internal/util/util.go` and the installer's `version`, and add an entry to [`CHANGELOG.md`](../CHANGELOG.md).
 2. Run `.\build.ps1 -Version x.y.z`.
-3. Create a GitHub release tagged `vx.y.z` and attach `Movio-Setup-x.y.z.exe` and `Movio.exe`. The in-app updater looks for an asset named `Movio-Setup-*.exe` on the latest release.
+3. Create a GitHub release tagged `vx.y.z` and attach only `Movio-Setup-x.y.z.exe`. The in-app updater looks for an asset named `Movio-Setup-*.exe` on the latest release.
 
 ## Layout
 

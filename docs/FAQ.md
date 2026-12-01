@@ -13,7 +13,7 @@ From the sources you enable under **Settings → Sources**: Nuvio provider repos
 Windows 10 and 11, 64-bit. No administrator rights are needed.
 
 ## How do I install and uninstall it?
-Run `Movio-Setup-x.y.z.exe` from the [latest release](../../../releases/latest). Uninstall from *Settings → Apps → Movio* or run `Movio.exe --uninstall`. A portable `Movio.exe` is also provided.
+Run `Movio-Setup-x.y.z.exe` from the [latest release](../../../releases/latest). Uninstall from *Settings → Apps → Movio* or run `Movio.exe --uninstall`.
 
 ## Why can't Windows Search or Raycast find Movio?
 Movio installs a Start menu shortcut, registers an App Paths entry and carries its own version information (product name "Movio"), so launchers list it as a normal app. If you installed an older build, run the new installer once so the entries are created, then wait a few seconds for the launcher to re-index.
