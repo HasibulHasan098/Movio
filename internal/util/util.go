@@ -76,3 +76,10 @@ func FirstNonEmpty(a, b string) string {
 	}
 	return b
 }
+
+// netSem caps how many metadata/script requests run at the same time, so a burst (search, home rows,
+// provider scripts) cannot flood the connection and make everything slow.
+var netSem = make(chan struct{}, 10)
+
+func NetAcquire() { netSem <- struct{}{} }
+func NetRelease() { <-netSem }

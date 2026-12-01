@@ -152,7 +152,10 @@ func (a *App) feed(pl *PlayerState, list []*sources.Src) {
 
 	if !started {
 		pl.setStatus("Checking the fastest sources…")
-		go a.probeTop(pl, top, 8, 3)
+		go func() {
+			a.probeTop(pl, top, 8, 3)
+			a.probeRest(pl, top)
+		}()
 		time.AfterFunc(1200*time.Millisecond, func() { a.tryFastStart(pl) })
 		go a.applyNetworkQuality(pl)
 		return
@@ -168,7 +171,10 @@ func (a *App) feed(pl *PlayerState, list []*sources.Src) {
 				targets = append(targets, x)
 			}
 		}
-		go a.probeTop(pl, targets, 8, 3)
+		go func() {
+			a.probeTop(pl, targets, 8, 3)
+			a.probeRest(pl, targets)
+		}()
 		if cs.playbackAt.IsZero() && !cs.explicit {
 			time.AfterFunc(400*time.Millisecond, func() { a.tryFastStart(pl) })
 		}
@@ -324,4 +330,19 @@ func (a *App) failoverCandidate(pl *PlayerState) *sources.Src {
 		}
 	}
 	return best
+}
+
+// probeRest checks the remaining sources a few at a time, so every row gets a real status
+// (instead of staying at "Checking…") without opening dozens of connections at once.
+func (a *App) probeRest(pl *PlayerState, list []*sources.Src) {
+	var rest []*sources.Src
+	for i, x := range list {
+		if i >= 8 && !x.Probed {
+			rest = append(rest, x)
+		}
+	}
+	if len(rest) > 48 {
+		rest = rest[:48]
+	}
+	a.probeTop(pl, rest, len(rest), 3)
 }

@@ -39,6 +39,7 @@ type Meta struct {
 	Logo        string   `json:"logo"`
 	Director    []string `json:"director"`
 	IMDbID      string   `json:"imdb_id"`
+	Detailed    bool     `json:"-"` // search result already filled in with full details
 	Trailers    []struct {
 		Source string `json:"source"`
 	} `json:"trailers"`
@@ -88,6 +89,14 @@ var (
 	jcache = map[string]cached{}
 )
 
+type flight struct {
+	done chan struct{}
+	b    []byte
+	err  error
+}
+
+var flights = map[string]*flight{}
+
 func GetJSON(u string, v any, ttl time.Duration) error {
 	jmu.Lock()
 	c, ok := jcache[u]
@@ -95,29 +104,51 @@ func GetJSON(u string, v any, ttl time.Duration) error {
 	if ok && time.Since(c.t) < ttl {
 		return json.Unmarshal(c.b, v)
 	}
+	jmu.Lock()
+	if f, ok := flights[u]; ok { // the same request is already on its way: wait for it instead of sending another
+		jmu.Unlock()
+		<-f.done
+		if f.err != nil {
+			return f.err
+		}
+		return json.Unmarshal(f.b, v)
+	}
+	f := &flight{done: make(chan struct{})}
+	flights[u] = f
+	jmu.Unlock()
+	f.b, f.err = fetchBytes(u)
+	jmu.Lock()
+	delete(flights, u)
+	if f.err == nil {
+		if len(jcache) > 150 {
+			jcache = map[string]cached{}
+		}
+		jcache[u] = cached{time.Now(), f.b}
+	}
+	jmu.Unlock()
+	close(f.done)
+	if f.err != nil {
+		return f.err
+	}
+	return json.Unmarshal(f.b, v)
+}
+
+func fetchBytes(u string) ([]byte, error) {
+	util.NetAcquire()
+	defer util.NetRelease()
 	c2 := *util.HttpClient
 	c2.Timeout = 15 * time.Second
 	req, _ := http.NewRequest("GET", u, nil)
 	req.Header.Set("User-Agent", util.UserAgent)
 	r, err := c2.Do(req)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer r.Body.Close()
 	if r.StatusCode != 200 {
-		return fmt.Errorf("HTTP %d", r.StatusCode)
+		return nil, fmt.Errorf("HTTP %d", r.StatusCode)
 	}
-	b, err := io.ReadAll(io.LimitReader(r.Body, 16<<20))
-	if err != nil {
-		return err
-	}
-	jmu.Lock()
-	if len(jcache) > 150 {
-		jcache = map[string]cached{}
-	}
-	jcache[u] = cached{time.Now(), b}
-	jmu.Unlock()
-	return json.Unmarshal(b, v)
+	return io.ReadAll(io.LimitReader(r.Body, 16<<20))
 }
 
 type metasResp struct {

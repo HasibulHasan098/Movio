@@ -225,6 +225,10 @@ func ProbeURL(u string) (ms int, health string, ok bool) {
 	}
 	req.Header.Set("Range", "bytes=0-255")
 	resp, err := c.Do(req)
+	if err != nil { // a slow answer is not a dead link: try once more with more time before giving up
+		c.Timeout = 12 * time.Second
+		resp, err = c.Do(req.Clone(req.Context()))
+	}
 	if err != nil {
 		return int(time.Since(start).Milliseconds()), "UNWATCHABLE", false
 	}
@@ -248,7 +252,8 @@ func ProbeURL(u string) (ms int, health string, ok bool) {
 	resp.Body.Close()
 	ms = int(time.Since(start).Milliseconds())
 	isPl := m3uRe.MatchString(ct) || M3uURLRe.MatchString(ent.url)
-	isMedia := regexp.MustCompile(`video|audio|octet-stream|mp4|mkv|webm|mp2t|mpeg`).MatchString(ct)
+	// anything that is not a web page, JSON or text can be a video (matroska, x-msvideo, binary/octet-stream, download…)
+	isMedia := !regexp.MustCompile(`html|json|text/|xml|javascript`).MatchString(ct)
 	ok = (status == 200 || status == 206) && (isPl || isMedia)
 	switch {
 	case !ok:

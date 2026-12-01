@@ -4,6 +4,14 @@ All notable changes to Movio. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Fixed
+- Source list: every usable source is shown (no more hidden behind "Check all sources"), the rest are checked in the background a few at a time, and a slow answer is retried before a source is marked unavailable. Links served as matroska or other uncommon video types are no longer rejected.
+- Provider scripts are cached on disk and fetched a few at a time, so providers (such as Castle) no longer fail with "timed out" when many start at once; `Buffer.isBuffer` is now available to provider scripts.
+- Requests are capped: at most 10 metadata and script requests run at once, identical requests share one answer, and stale search answers are dropped.
+
+### Changed
+- Search results are a detailed list: poster, title, year, type, IMDb rating, runtime, genres, description and cast.
+
 ## [1.0.1] - 2026-12-01
 
 ### Added

@@ -1,12 +1,16 @@
 package sources
 
 import (
+	"crypto/sha1"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
 	"movio/internal/catalog"
 	"movio/internal/util"
 	"net/url"
+	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"sync"
@@ -90,6 +94,56 @@ func fetchManifestOpt(u string, force bool) (NuvioManifest, error) {
 	return m, nil
 }
 
+// scriptCache keeps provider scripts on disk, so a search does not have to download dozens of files first
+// (that is what made providers time out when many started at once).
+var scriptSem = make(chan struct{}, 5)
+
+func scriptPath(u string) string {
+	h := sha1.Sum([]byte(u))
+	dir := filepath.Join(util.DataDir(), "providers")
+	os.MkdirAll(dir, 0o755)
+	return filepath.Join(dir, hex.EncodeToString(h[:8])+".js")
+}
+
+// fetchScript returns the provider script: from disk when fresh, else downloaded (with one retry),
+// and the stale copy when the network fails.
+func fetchScript(u string, maxAge time.Duration) (string, error) {
+	path := scriptPath(u)
+	fi, statErr := os.Stat(path)
+	if statErr == nil && time.Since(fi.ModTime()) < maxAge {
+		if b, err := os.ReadFile(path); err == nil && len(b) > 0 {
+			return string(b), nil
+		}
+	}
+	var lastErr error
+	for try := 0; try < 2; try++ {
+		scriptSem <- struct{}{}
+		c := *scrapeClient
+		c.Timeout = 20 * time.Second
+		r, err := c.Get(u)
+		var b []byte
+		if err == nil {
+			if r.StatusCode == 200 {
+				b, _ = io.ReadAll(io.LimitReader(r.Body, 8<<20))
+			} else {
+				err = fmt.Errorf("Provider HTTP %d", r.StatusCode)
+			}
+			r.Body.Close()
+		}
+		<-scriptSem
+		if err == nil && len(b) > 0 {
+			os.WriteFile(path, b, 0o644)
+			return string(b), nil
+		}
+		lastErr = err
+		time.Sleep(400 * time.Millisecond)
+	}
+	if b, err := os.ReadFile(path); err == nil && len(b) > 0 { // offline or slow: an older copy still works
+		return string(b), nil
+	}
+	return "", lastErr
+}
+
 func loadProvider(u string) error {
 	nmu.Lock()
 	if provCache[u] {
@@ -100,22 +154,15 @@ func loadProvider(u string) error {
 	if err := safeURL(u); err != nil {
 		return err
 	}
-	c := *scrapeClient
-	c.Timeout = 12 * time.Second
-	r, err := c.Get(u)
+	code, err := fetchScript(u, 12*time.Hour)
 	if err != nil {
 		return err
 	}
-	defer r.Body.Close()
-	if r.StatusCode != 200 {
-		return fmt.Errorf("Provider HTTP %d", r.StatusCode)
-	}
-	b, _ := io.ReadAll(io.LimitReader(r.Body, 8<<20))
 	eng, err := getEngine()
 	if err != nil {
 		return err
 	}
-	if err := eng.Load(u, string(b)); err != nil {
+	if err := eng.Load(u, code); err != nil {
 		return err
 	}
 	nmu.Lock()
@@ -136,10 +183,18 @@ func RefreshManifests() {
 				wg.Add(1)
 				go func() {
 					defer wg.Done()
-					if _, err := fetchManifestOpt(ad.URL, true); err != nil {
+					mf, err := fetchManifestOpt(ad.URL, true)
+					if err != nil {
 						util.Dbg("manifest refresh " + ad.Name + ": " + err.Error())
-					} else {
-						util.Dbg("manifest refreshed: " + ad.Name)
+						return
+					}
+					util.Dbg("manifest refreshed: " + ad.Name)
+					base := strings.TrimRight(regexp.MustCompile(`/manifest\.json.*$`).ReplaceAllString(ad.URL, ""), "/")
+					for _, sc := range mf.Scrapers { // fetch the provider scripts ahead of time, a few at a time
+						if sc.Enabled != nil && !*sc.Enabled || isBlocked(sc.ID, sc.Name) {
+							continue
+						}
+						fetchScript(base+"/"+strings.TrimPrefix(sc.Filename, "/"), 12*time.Hour)
 					}
 				}()
 			}

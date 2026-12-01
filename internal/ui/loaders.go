@@ -131,11 +131,21 @@ func (a *App) loadBrowse(r route) {
 			return relevance(items[i].Name, q) > relevance(items[j].Name, q)
 		})
 	}
+	if r.query != "" && len(items) > 40 {
+		items = items[:40]
+	}
 	a.mu.Lock()
+	if a.browse.key != key { // a newer search has started: drop this answer
+		a.mu.Unlock()
+		return
+	}
 	a.browse.items = items
 	a.browse.loading = false
 	a.mu.Unlock()
 	a.inv()
+	if r.query != "" {
+		a.enrichSearch(key, items)
+	}
 }
 
 func relevance(name, q string) int {

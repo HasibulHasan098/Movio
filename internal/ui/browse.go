@@ -53,7 +53,7 @@ func (a *App) grid(gtx C, id string, items []catalog.Meta, opts func(i int) card
 func (a *App) pageBrowse(gtx C) D {
 	a.mu.Lock()
 	r := a.cur
-	items := a.browse.items
+	items := append([]catalog.Meta(nil), a.browse.items...)
 	loading := a.browse.loading
 	a.mu.Unlock()
 	title := map[string]string{"movie": "Movies", "series": "Series", "anime": "Anime", "all": "Browse"}[r.typ]
@@ -125,6 +125,25 @@ func (a *App) pageBrowse(gtx C) D {
 			return inset(gtx, 24, 0, 0, 0, func(gtx C) D { return a.label(gtx, 16, cMut, "Nothing found. Try different filters.", false, 1) })
 		}
 		return D{}
+	}
+	if r.query != "" { // search: one detailed row per result
+		a.page.Axis = layout.Vertical
+		return a.page.Layout(gtx, 3+len(items), func(gtx C, i int) D {
+			switch {
+			case i == 0:
+				return head(gtx)
+			case i == 1:
+				return typeChips(gtx)
+			case i == 2:
+				if !loading && len(items) > 0 {
+					return inset(gtx, 24, 0, 24, 12, func(gtx C) D {
+						return a.label(gtx, 14, cMut, fmt.Sprintf("%d results", len(items)), false, 1)
+					})
+				}
+				return note(gtx)
+			}
+			return a.searchRow(gtx, items[i-3], fmt.Sprintf("sr-%d", i-3))
+		})
 	}
 	return a.grid(gtx, "browse", items, nil, head, typeChips, filters, note)
 }

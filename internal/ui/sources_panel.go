@@ -221,10 +221,8 @@ func (a *App) sourcesPanel(gtx C, pl *PlayerState, streams []*sources.Src, sel i
 		return o
 	}
 	list := filter(usable)
-	vis := list
-	if !showAll && len(vis) > 8 {
-		vis = vis[:8]
-	}
+	vis := list // every usable source; the panel scrolls
+	_ = showAll
 	indexOf := func(s *sources.Src) int {
 		for i, x := range streams {
 			if x == s {
@@ -290,14 +288,7 @@ func (a *App) sourcesPanel(gtx C, pl *PlayerState, streams []*sources.Src, sel i
 			s := vis[i-3]
 			return a.sourceRow(gtx, pl, i, s, indexOf(s), s.ID == curID, s == streams[0])
 		case i == 3+len(vis):
-			if showAll || len(list) <= 8 {
-				return D{}
-			}
-			return a.moreRow(gtx, "srcall", "Check all sources", fmt.Sprintf("Show %d more ranked sources", len(list)-8), func() {
-				pl.mu.Lock()
-				pl.showAll = true
-				pl.mu.Unlock()
-			})
+			return D{}
 		case i == 3+len(vis)+1:
 			if len(dead) == 0 {
 				return D{}
