@@ -174,10 +174,36 @@ details p{margin-top:10px;opacity:.78;max-width:66ch;font-size:16px}
   .js .rv{opacity:1;transform:none;transition:none}
   .js .frame rect{animation:none;stroke-dashoffset:0}
 }
+
+/* motion */
+.pbar{position:fixed;left:0;top:0;height:3px;width:100%;background:var(--red);transform-origin:0 50%;transform:scaleX(0);z-index:60}
+.hero .scr{transform:translate(calc(var(--tx,0)*1vw),calc(var(--ty,0)*1vh)) rotate(calc((var(--r0,0) + var(--r,0))*1deg)) scale(var(--sc,1))}
+.hero .s1{--r0:-5}.hero .s2{--r0:4}.hero .s3{--r0:3}.hero .s4{--r0:-3}
+.frame{transform:translate(-50%,-50%) scale(var(--fs,1));opacity:var(--fo,1)}
+.w{display:inline-block;overflow:hidden;vertical-align:top;padding:.25em .02em .16em;margin:-.25em 0 -.16em}
+.w>span{display:inline-block;transform:translateY(115%);transition:transform 1s cubic-bezier(.2,.75,.2,1);transition-delay:calc(var(--i,0)*55ms)}
+.in .w>span,.w.in>span{transform:none}
+.js h2.rv{opacity:1;transform:none}
+.card.in{animation:sway 7s ease-in-out infinite}
+.card.in:nth-of-type(2n){animation-duration:9s;animation-delay:-3s}
+.card.in:nth-of-type(3n){animation-duration:8s;animation-delay:-5s}
+@keyframes sway{0%,100%{rotate:-.7deg}50%{rotate:.7deg}}
+.ck{transform:scale(0);transition:transform .45s cubic-bezier(.3,1.6,.5,1);transition-delay:calc(var(--k,0)*220ms + .3s)}
+.in .ck{transform:scale(1)}
+.bar i{width:0!important;transition:width 1.6s cubic-bezier(.2,.7,.2,1) .4s}
+.in .bar i{width:var(--w,74%)!important}
+.mq{overflow:hidden;background:var(--forest);color:#fff;padding:22px 0}
+.mq div{display:flex;gap:48px;width:max-content;font-family:var(--serif);font-size:clamp(34px,5vw,64px);line-height:1;white-space:nowrap;will-change:transform}
+.mq i{font-style:italic;color:#ff6b73}
+.btn{transition:opacity .15s,transform .2s}
+.btn:hover{transform:translateY(-2px)}
+.win{transform-origin:50% 100%}
+@media (prefers-reduced-motion:reduce){.card.in{animation:none}.w>span{transform:none;transition:none}.pbar{display:none}}
 </style>
 </head>
 <body>
 
+<div class="pbar" id="pbar"></div>
 <header class="top" id="top">
   <div class="l">
     <a class="brand" href="#hero"><img src="img/logo.png" alt="" width="22" height="22">Movio<span>Edition 1.0.1</span></a>
@@ -201,16 +227,18 @@ details p{margin-top:10px;opacity:.78;max-width:66ch;font-size:16px}
 
 <main>
 <section class="hero" id="hero" aria-label="Movio">
-  <figure class="scr s1" data-p=".12"><img src="img/home.jpg" alt="Movio home screen" width="1600" height="1000" fetchpriority="high"></figure>
-  <figure class="scr s2" data-p="-.1"><img src="img/title.jpg" alt="Movio title page for Inception" width="1600" height="1000" fetchpriority="high"></figure>
-  <figure class="scr s3" data-p=".2"><img src="img/series.jpg" alt="Movio series page" width="1600" height="1000"></figure>
-  <figure class="scr s4" data-p="-.18"><img src="img/browse.jpg" alt="Movio browse page" width="1600" height="1000"></figure>
+  <figure class="scr s1"><img src="img/home.jpg" alt="Movio home screen" width="1600" height="1000" fetchpriority="high"></figure>
+  <figure class="scr s2"><img src="img/title.jpg" alt="Movio title page for Inception" width="1600" height="1000" fetchpriority="high"></figure>
+  <figure class="scr s3"><img src="img/series.jpg" alt="Movio series page" width="1600" height="1000"></figure>
+  <figure class="scr s4"><img src="img/browse.jpg" alt="Movio browse page" width="1600" height="1000"></figure>
   <div class="tint"></div>
   <div class="frame">
     <svg viewBox="0 0 340 460" preserveAspectRatio="none" aria-hidden="true"><rect x=".5" y=".5" width="339" height="459"/></svg>
     <div class="t">The Ad-<em>fr</em>ee<br>Edition<small>Movies, series and anime on Windows. A native app with a real player inside.</small></div>
   </div>
 </section>
+
+<div class="mq" aria-hidden="true"><div id="mq"><span>No ads</span><i>·</i><span>No trackers</span><i>·</i><span>No accounts</span><i>·</i><span>Hardware decoding</span><i>·</i><span>Ranked sources</span><i>·</i><span>1 GB cache</span><i>·</i><span>Open source</span><i>·</i><span>No ads</span><i>·</i><span>No trackers</span><i>·</i><span>No accounts</span><i>·</i><span>Hardware decoding</span><i>·</i><span>Ranked sources</span><i>·</i><span>1 GB cache</span><i>·</i><span>Open source</span><i>·</i></div></div>
 
 <!-- I -->
 <section class="ch c1" id="player" data-i="0">
@@ -234,13 +262,13 @@ details p{margin-top:10px;opacity:.78;max-width:66ch;font-size:16px}
     <div class="stage">
       <div class="card rv" style="position:relative;max-width:420px;padding:22px 24px" data-p=".05">
         <small>You pressed play</small>
-        <div class="row"><span><span class="ck">✓</span>Collect from your repos</span><small>1.2 s</small></div>
-        <div class="row"><span><span class="ck">✓</span>Match title and episode</span><small>0.1 s</small></div>
-        <div class="row"><span><span class="ck">✓</span>Score and rank</span><small>0.1 s</small></div>
-        <div class="row"><span><span class="ck">✓</span>Probe the top few</span><small>0.6 s</small></div>
-        <div class="row"><span><span class="ck">▶</span>Play the best one</span><span class="pill">Best match</span></div>
+        <div class="row"><span><span class="ck" style="--k:0">✓</span>Collect from your repos</span><small>1.2 s</small></div>
+        <div class="row"><span><span class="ck" style="--k:1">✓</span>Match title and episode</span><small>0.1 s</small></div>
+        <div class="row"><span><span class="ck" style="--k:2">✓</span>Score and rank</span><small>0.1 s</small></div>
+        <div class="row"><span><span class="ck" style="--k:3">✓</span>Probe the top few</span><small>0.6 s</small></div>
+        <div class="row"><span><span class="ck" style="--k:4">▶</span>Play the best one</span><span class="pill">Best match</span></div>
       </div>
-      <div class="card rv" style="right:3%;top:6%" data-p="-.12"><small>Sources checked</small><strong>142</strong><small>9 failed the health check</small></div>
+      <div class="card rv" style="right:3%;top:6%" data-p="-.12"><small>Sources checked</small><strong><span data-count="142">142</span></strong><small>9 failed the health check</small></div>
       <div class="card rv" style="right:12%;bottom:6%" data-p=".1"><small>If one stalls</small><span class="pill warn" style="margin-top:8px">Switching to the next</span></div>
     </div>
   </div>
@@ -266,7 +294,7 @@ details p{margin-top:10px;opacity:.78;max-width:66ch;font-size:16px}
     <div class="sub rv"><b>Series pages</b><p>Seasons and episodes lead the page, with progress on every episode and a Resume button that remembers where you stopped.</p></div>
     <div class="stage">
       <div class="win big rv" data-p=".05"><img src="img/series.jpg" alt="Series page with season tabs and an episode list" width="1600" height="1000" loading="lazy"></div>
-      <div class="card rv" style="left:0;top:10%;min-width:220px" data-p=".12"><small>Breaking Bad · S1 E3</small><strong>31:07</strong><div class="bar"><i style="width:62%"></i></div></div>
+      <div class="card rv" style="left:0;top:10%;min-width:220px" data-p=".12"><small>Breaking Bad · S1 E3</small><strong>31:07</strong><div class="bar"><i style="--w:62%"></i></div></div>
       <div class="card rv" style="right:0;bottom:12%" data-p="-.1"><small>Profiles</small><div style="font-weight:600">Main · Guest · Kids</div></div>
     </div>
   </div>
@@ -278,7 +306,7 @@ details p{margin-top:10px;opacity:.78;max-width:66ch;font-size:16px}
     <h2 class="rv"><i>A</i> cache that cleans up after itself</h2>
     <div class="sub rv"><b>Torrent streaming</b><p>Torrent sources stream through a built-in engine. Past 1 GB the oldest watched pieces are deleted, and everything is removed when you close Movio.</p><a class="btn tint" href="https://github.com/HasibulHasan098/Movio/blob/main/docs/FAQ.md">Read the FAQ ↗</a></div>
     <div class="stage" style="min-height:300px">
-      <div class="card rv" style="position:relative;max-width:460px;padding:22px 24px" data-p=".05"><small>Cache</small><strong>0.74 GB of 1 GB</strong><div class="bar"><i></i></div><div style="margin-top:12px"><span class="pill">Oldest watched pieces removed</span></div></div>
+      <div class="card rv" style="position:relative;max-width:460px;padding:22px 24px" data-p=".05"><small>Cache</small><strong><span data-count="0.74" data-dec="2">0.74</span> GB of 1 GB</strong><div class="bar"><i></i></div><div style="margin-top:12px"><span class="pill">Oldest watched pieces removed</span></div></div>
       <div class="card rv" style="right:4%;top:2%" data-p="-.1"><small>When you stop</small><strong>0 MB</strong><small>left on disk</small></div>
       <div class="card rv" style="right:18%;bottom:0" data-p=".1"><small>Next start</small><div style="font-weight:600">Leftovers swept</div></div>
     </div>
@@ -295,7 +323,7 @@ details p{margin-top:10px;opacity:.78;max-width:66ch;font-size:16px}
         <div class="card rv"><small>Ads</small><strong>0</strong></div>
         <div class="card rv"><small>Trackers</small><strong>0</strong></div>
         <div class="card rv"><small>Accounts</small><strong>0</strong></div>
-        <div class="card rv"><small>Memory, home page</small><strong>35 MB</strong></div>
+        <div class="card rv"><small>Memory, home page</small><strong><span data-count="35">35</span> MB</strong></div>
       </div>
     </div>
   </div>
@@ -339,43 +367,87 @@ details p{margin-top:10px;opacity:.78;max-width:66ch;font-size:16px}
 <script>
 (function(){
   var $=function(s,r){return (r||document).querySelector(s)}, $$=function(s,r){return [].slice.call((r||document).querySelectorAll(s))};
+  var clamp=function(v,a,b){return Math.max(a,Math.min(b,v))}, ease=function(t){return 1-Math.pow(1-t,3)};
   var reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var top=$('#top'), hero=$('#hero'), btn=$('#topbtn'), body=document.body;
-  var chs=$$('[data-i]'), items=$$('#index li');
-  var rv=$$('.rv'), par=$$('[data-p]');
+  var topbar=$('#top'), hero=$('#hero'), btn=$('#topbtn'), body=document.body, pbar=$('#pbar'), mq=$('#mq');
+  var chs=$$('[data-i]'), items=$$('#index li'), par=$$('[data-p]'), wins=$$('.win'), scrs=$$('.hero .scr'), frame=$('.frame');
 
-  // reveal cards and headings as they scroll into view (with a fallback so nothing stays hidden)
+  // split headlines into words that slide up out of a mask
+  $$('.ch h2, .end h2').forEach(function(h){
+    var n=0;
+    [].slice.call(h.childNodes).forEach(function(c){
+      if(c.nodeType===3){
+        var f=document.createDocumentFragment();
+        c.textContent.split(/(\s+)/).forEach(function(t){
+          if(!t) return;
+          if(/^\s+$/.test(t)) f.appendChild(document.createTextNode(t));
+          else{var w=document.createElement('span');w.className='w';var i=document.createElement('span');i.textContent=t;i.style.setProperty('--i',n++);w.appendChild(i);f.appendChild(w)}
+        });
+        h.replaceChild(f,c);
+      }else if(c.nodeName==='I'){
+        var w=document.createElement('span');w.className='w';var i=document.createElement('span');i.style.setProperty('--i',n++);
+        h.replaceChild(w,c);w.appendChild(i);i.appendChild(c);
+      }
+    });
+  });
+
+  // numbers count up when their card appears
+  function countUp(root){
+    $$('[data-count]',root).forEach(function(el){
+      if(el.dataset.done) return; el.dataset.done=1;
+      var to=parseFloat(el.dataset.count), dec=(el.dataset.dec|0), t0=performance.now();
+      (function step(n){var p=clamp((n-t0)/1400,0,1);el.textContent=(to*ease(p)).toFixed(dec);if(p<1)requestAnimationFrame(step)})(t0);
+    });
+  }
+  var rv=$$('.rv');
   if('IntersectionObserver' in window){
-    var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}})},{threshold:.12});
+    var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add('in');countUp(e.target);io.unobserve(e.target)}})},{threshold:.15});
     rv.forEach(function(r){io.observe(r)});
-    setTimeout(function(){rv.forEach(function(r){r.classList.add('in')})},6000);
+    setTimeout(function(){rv.forEach(function(r){r.classList.add('in')})},7000);
   }else rv.forEach(function(r){r.classList.add('in')});
 
   var ticking=false;
-  function frame(){
+  function tick(){
     ticking=false;
-    var y=scrollY, vh=innerHeight, hh=hero.offsetHeight;
+    var y=scrollY, vh=innerHeight, vw=innerWidth, hh=hero.offsetHeight, H=document.documentElement.scrollHeight-vh;
+    pbar.style.transform='scaleX('+(y/(H||1)).toFixed(4)+')';
     var past=y>hh-60;
-    top.classList.toggle('solid',past); body.classList.toggle('past',y>hh-vh*.5);
-    btn.className='btn dark';
-    // chapter index follows the section in view; text turns dark on light sections
-    var cur=0, dark=false;
-    chs.forEach(function(c,i){var r=c.getBoundingClientRect(); if(r.top<vh*.55) cur=i});
+    topbar.classList.toggle('solid',past); body.classList.toggle('past',y>hh-vh*.5);
+    var cur=0; chs.forEach(function(c,i){if(c.getBoundingClientRect().top<vh*.55) cur=i});
     items.forEach(function(li,i){li.classList.toggle('on',i===cur)});
-    var onEnd=cur===7 && chs[7].getBoundingClientRect().top<vh*.55;
-    body.classList.toggle('lt',onEnd); body.classList.toggle('lt2',chs[7].getBoundingClientRect().top<70);
+    body.classList.toggle('lt',cur===7); body.classList.toggle('lt2',chs[7].getBoundingClientRect().top<70);
     if(reduce) return;
-    if(innerWidth<900){par.forEach(function(p){p.style.translate=''});return}
-    // gentle drift of screens and cards
-    par.forEach(function(p){
-      var r=p.getBoundingClientRect(); if(r.bottom<-200||r.top>vh+200) return;
-      var d=(r.top+r.height/2-vh/2), f=parseFloat(p.dataset.p);
-      var rot=p.classList.contains('scr')?'':'';
-      p.style.translate='0 '+(-d*f).toFixed(1)+'px';
+
+    // opening: the screens drift toward the frame and straighten as you scroll away
+    var p=clamp(y/hh,0,1), e=ease(p);
+    if(vw>900){
+      var start=[-5,4,3,-3], cfg=[[16,-12,5,.14],[-16,12,-4,.14],[10,8,-3,.2],[-8,-8,3,.2]];
+      scrs.forEach(function(s,i){var c=cfg[i];
+        s.style.setProperty('--tx',(c[0]*e).toFixed(2));s.style.setProperty('--ty',(c[1]*e).toFixed(2));
+        s.style.setProperty('--r',(-start[i]*e).toFixed(2));s.style.setProperty('--sc',(1+c[3]*e).toFixed(3));
+      });
+    }
+    frame.style.setProperty('--fs',(1+e*.35).toFixed(3)); frame.style.setProperty('--fo',(1-clamp((p-.55)/.4,0,1)).toFixed(3));
+
+    // the marquee slides with the scroll
+    var mr=mq.parentNode.getBoundingClientRect();
+    mq.style.transform='translateX('+(-(mr.top*.9)-300).toFixed(1)+'px)';
+
+    if(vw<=900){par.forEach(function(q){q.style.translate=''});wins.forEach(function(w){w.style.scale='';w.style.rotate=''});return}
+    // cards drift at their own speed
+    par.forEach(function(q){
+      var r=q.getBoundingClientRect(); if(r.bottom<-200||r.top>vh+200) return;
+      var d=(r.top+r.height/2-vh/2); q.style.translate='0 '+(-d*parseFloat(q.dataset.p)).toFixed(1)+'px';
+    });
+    // screens grow and straighten as they arrive
+    wins.forEach(function(w){
+      var r=w.getBoundingClientRect(); if(r.bottom<-100||r.top>vh+100) return;
+      var t=clamp(1-(r.top-vh*.15)/(vh*.65),0,1), k=ease(t);
+      w.style.scale=(.88+.12*k).toFixed(3); w.style.rotate=((1-k)*2.2).toFixed(2)+'deg';
     });
   }
-  function req(){if(!ticking){ticking=true;requestAnimationFrame(frame)}}
-  addEventListener('scroll',req,{passive:true}); addEventListener('resize',req); frame();
+  function req(){if(!ticking){ticking=true;requestAnimationFrame(tick)}}
+  addEventListener('scroll',req,{passive:true}); addEventListener('resize',req); tick();
 })();
 </script>
 </body>
