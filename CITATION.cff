@@ -1,0 +1,18 @@
+cff-version: 1.2.0
+message: "If you use or mention Movio, please cite it like this."
+title: "Movio: ad-free movies, series and anime for Windows"
+type: software
+authors:
+  - family-names: Hasan
+    given-names: Hasibul
+repository-code: "https://github.com/HasibulHasan098/Movio"
+url: "https://hasibulhasan098.github.io/Movio/"
+license: MIT
+abstract: "Movio is a free, open-source Windows app for movies, series and anime with a built-in mpv player, ranked sources, torrent streaming and a rolling cache."
+keywords:
+  - movies
+  - tv series
+  - anime
+  - windows
+  - mpv
+  - ad-free

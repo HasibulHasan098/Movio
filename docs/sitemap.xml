@@ -1,4 +1,14 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://hasibulhasan098.github.io/Movio/</loc><lastmod>2026-12-01</lastmod><changefreq>monthly</changefreq><priority>1.0</priority></url>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
+  <url>
+    <loc>https://hasibulhasan098.github.io/Movio/</loc>
+    <lastmod>2026-12-01</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>1.0</priority>
+    <image:image><image:loc>https://hasibulhasan098.github.io/Movio/img/home.jpg</image:loc><image:caption>Movio home screen with a hero banner and rows of titles</image:caption></image:image>
+    <image:image><image:loc>https://hasibulhasan098.github.io/Movio/img/title.jpg</image:loc><image:caption>Movio title page with poster, rating, trailer and cast</image:caption></image:image>
+    <image:image><image:loc>https://hasibulhasan098.github.io/Movio/img/series.jpg</image:loc><image:caption>Movio series page with seasons and episodes</image:caption></image:image>
+    <image:image><image:loc>https://hasibulhasan098.github.io/Movio/img/browse.jpg</image:loc><image:caption>Movio movies page with genre filters and a poster grid</image:caption></image:image>
+    <image:image><image:loc>https://hasibulhasan098.github.io/Movio/img/settings.jpg</image:loc><image:caption>Movio settings page</image:caption></image:image>
+  </url>
 </urlset>

@@ -1,0 +1,5 @@
+Contact: https://github.com/HasibulHasan098/Movio/security/advisories/new
+Expires: 2027-12-01T00:00:00.000Z
+Preferred-Languages: en
+Canonical: https://hasibulhasan098.github.io/Movio/.well-known/security.txt
+Policy: https://github.com/HasibulHasan098/Movio/blob/main/SECURITY.md

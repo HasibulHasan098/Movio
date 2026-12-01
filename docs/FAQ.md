@@ -36,6 +36,15 @@ YouTube only serves the combined video-and-audio stream (360p) in full to apps l
 ## Playback fails or a source is slow. What can I do?
 Open the **Sources** panel in the player and pick another source, or change the preferred quality in *Settings*. Movio switches to the next-best source automatically if one fails. If every source fails, check your internet connection and that your provider repositories are reachable.
 
+## Is Movio safe to install?
+Movio is open source, so anyone can read its code on GitHub, and it sends no analytics. The installer is not code-signed yet, so Windows SmartScreen may ask you to confirm before it runs (choose *More info*, then *Run anyway*).
+
+## Does Movio work on Mac, Linux, Android or iPhone?
+Not at the moment. Movio is a native app for Windows 10 and 11, 64-bit.
+
+## Is Movio an alternative to Stremio or Netflix?
+Movio is its own app with a built-in player. It reads Stremio addon manifests and Nuvio provider repositories as sources, but it is not made by or affiliated with Stremio, Nuvio or Netflix.
+
 ## How do I report a bug?
 Open an [issue](../../../issues/new/choose). Include your Windows version, Movio version and, if possible, a log: set the environment variable `MOVIO_LOG=movio.log` before starting Movio.
 

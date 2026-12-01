@@ -1,0 +1,22 @@
+{
+  "name": "Movio",
+  "short_name": "Movio",
+  "description": "Movio is a free, open-source Windows app for movies, series and anime with no ads. Built-in mpv player, ranked sources, torrent streaming and one-click updates.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "browser",
+  "background_color": "#e9dfc8",
+  "theme_color": "#e9dfc8",
+  "icons": [
+    {
+      "src": "img/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "img/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
