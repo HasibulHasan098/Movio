@@ -12,9 +12,17 @@ All notable changes to Movio. The format follows [Keep a Changelog](https://keep
 - Fewer duplicate requests: identical metadata requests share one answer, and stale search answers are dropped.
 - Sources start quickly (the first ones appear in about 1.5 seconds); scripts stay cached on disk and are warmed in the background after a short delay.
 - Pressing Enter in the search box always shows the list of results instead of jumping into a title.
+- Search ranks titles with artwork first and falls back to the catalog poster when the poster service has none.
+- The unavailable-sources count follows the selected quality filter.
+- Streams offered in several languages (for example Castle [Hindi] or [Tamil]) show the language and stay as separate rows.
+
+### Added
+- The Euthopiar provider repository (Movy, Bingr, 4KHDHub, Net77 and more) is included by default; providers marked anime-capable also answer movie and series requests.
+- Emoji are drawn in colour in source names, titles and menus.
 
 ### Changed
 - Search results are a detailed list: poster, title, year, type, IMDb rating, runtime, genres, description and cast.
+- Faster, more resilient source loading: DNS-over-HTTPS, shared metadata requests, provider health tiers, cached catalog answers and quicker failover when a source does not start.
 
 ## [1.0.1] - 2026-12-01
 
