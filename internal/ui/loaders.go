@@ -4,6 +4,7 @@ import (
 	"movio/internal/catalog"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -29,23 +30,22 @@ func (a *App) loadHome() {
 		jobs = append(jobs, job{g + " Movies", "movie", "top", g, false})
 	}
 	jobs = append(jobs, job{"Drama Series", "series", "top", "Drama", false}, job{"Crime Series", "series", "top", "Crime", false}, job{"Comedy Series", "series", "top", "Comedy", false})
-	for i, j := range jobs {
-		extra := map[string]string{}
-		if j.genre != "" {
-			extra["genre"] = j.genre
+	// rows load four at a time and are shown in their own order as soon as they arrive
+	results := make([][]catalog.Meta, len(jobs))
+	done := make([]bool, len(jobs))
+	sem := make(chan struct{}, 4)
+	var wg sync.WaitGroup
+	publish := func() {
+		var rows []row
+		for i, j := range jobs {
+			if done[i] && len(results[i]) > 0 {
+				rows = append(rows, row{j.title, results[i], j.top})
+			}
 		}
-		items, err := catalog.Catalog(j.typ, j.cat, extra)
-		if err != nil || len(items) == 0 {
-			continue
-		}
-		if j.top && len(items) > 10 {
-			items = items[:10]
-		}
-		a.mu.Lock()
-		a.home.rows = append(a.home.rows, row{j.title, items, j.top})
-		if i == 2 { // movies + series loaded: build hero list
+		a.home.rows = rows
+		if done[1] && done[2] { // trending movies and series are in: build the hero list
 			var hs []catalog.Meta
-			for _, r := range a.home.rows {
+			for _, r := range rows {
 				if r.title == "Trending Movies" || r.title == "Trending Series" {
 					for k := 0; k < len(r.items) && k < 4; k++ {
 						if r.items[k].Background != "" {
@@ -58,12 +58,38 @@ func (a *App) loadHome() {
 			if len(hs) > 7 {
 				hs = hs[:7]
 			}
-			a.home.heroes = hs
-			a.home.heroAt = time.Now()
+			if len(a.home.heroes) == 0 {
+				a.home.heroes = hs
+				a.home.heroAt = time.Now()
+			}
 		}
-		a.mu.Unlock()
-		a.inv()
 	}
+	for i, j := range jobs {
+		i, j := i, j
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			sem <- struct{}{}
+			defer func() { <-sem }()
+			extra := map[string]string{}
+			if j.genre != "" {
+				extra["genre"] = j.genre
+			}
+			items, err := catalog.Catalog(j.typ, j.cat, extra)
+			if j.top && len(items) > 10 {
+				items = items[:10]
+			}
+			a.mu.Lock()
+			if err == nil {
+				results[i] = items
+			}
+			done[i] = true
+			publish()
+			a.mu.Unlock()
+			a.inv()
+		}()
+	}
+	wg.Wait()
 }
 
 func (a *App) loadBrowse(r route) {

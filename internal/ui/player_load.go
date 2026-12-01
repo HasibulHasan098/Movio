@@ -82,7 +82,7 @@ func (a *App) loadSrc(pl *PlayerState, x *sources.Src, at float64) {
 			a.fail(pl, x, gen, "Source failed to open")
 			return
 		}
-		limit := 25 * time.Second
+		limit := 12 * time.Second
 		if x.IsTorrent() {
 			st, done := p2p.TorrentStats()
 			if done > lastBytes {

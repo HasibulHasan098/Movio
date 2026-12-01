@@ -4,6 +4,7 @@ import (
 	"crypto/tls"
 	"encoding/base64"
 	"errors"
+	"fmt"
 	"github.com/dop251/goja"
 	"github.com/dop251/goja_nodejs/buffer"
 	"github.com/dop251/goja_nodejs/eventloop"
@@ -13,6 +14,7 @@ import (
 	"movio/assets"
 	"movio/internal/util"
 	"net/http"
+	"net/url"
 	"strings"
 	"sync"
 	"time"
@@ -68,8 +70,11 @@ func newEngine() (*Engine, error) {
 			return vm.ToValue(p)
 		})
 		var err error
-		if _, err = vm.RunString(shimsJS); err == nil {
-			_, err = vm.RunString(preludeJS)
+		var sp, pp *goja.Program
+		if sp, pp, err = shimPrograms(); err == nil {
+			if _, err = vm.RunProgram(sp); err == nil {
+				_, err = vm.RunProgram(pp)
+			}
 		}
 		ready <- err
 	})
@@ -78,13 +83,15 @@ func newEngine() (*Engine, error) {
 
 var scrapeClient = &http.Client{Transport: &http.Transport{
 	Proxy:                 http.ProxyFromEnvironment,
+	DialContext:           util.DialContext,
+	ForceAttemptHTTP2:     true,
 	TLSClientConfig:       &tls.Config{MinVersion: tls.VersionTLS12},
 	ResponseHeaderTimeout: 20 * time.Second,
 	MaxIdleConnsPerHost:   16,
 	IdleConnTimeout:       60 * time.Second,
 }}
 
-func jsFetch(u, method string, hdrs map[string]interface{}, body, redirect string) (map[string]interface{}, error) {
+func jsFetchNet(u, method string, hdrs map[string]interface{}, body, redirect string) (map[string]interface{}, error) {
 	var rd io.Reader
 	if body != "" && method != "GET" && method != "HEAD" {
 		rd = strings.NewReader(body)
@@ -104,12 +111,17 @@ func jsFetch(u, method string, hdrs map[string]interface{}, body, redirect strin
 	if redirect == "manual" || redirect == "error" {
 		c.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 	}
+	t0 := time.Now()
 	resp, err := c.Do(req)
 	if err != nil {
+		util.Dbg(fmt.Sprintf("fetch failed after %.1fs: %s %.110s: %v", time.Since(t0).Seconds(), method, u, err))
 		return nil, err
 	}
 	defer resp.Body.Close()
 	b, err := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
+	if d := time.Since(t0); d > 6*time.Second {
+		util.Dbg(fmt.Sprintf("slow fetch %.1fs: %s %.110s -> %d", d.Seconds(), method, u, resp.StatusCode))
+	}
 	if err != nil && len(b) == 0 {
 		return nil, err
 	}
@@ -166,4 +178,103 @@ func (e *Engine) Run(key, id, typ, s, ep string, timeout time.Duration) (string,
 	case <-time.After(timeout):
 		return "", errors.New(key + " timed out")
 	}
+}
+
+// Dozens of providers ask the same metadata services (TMDB and friends) for the same title at the same moment.
+// Those identical GET requests are sent once and the answer is shared for a few minutes.
+var (
+	sharedMu     sync.Mutex
+	sharedCache  = map[string]sharedEntry{}
+	sharedFlight = map[string]chan struct{}{}
+	sharedHosts  = []string{"api.themoviedb.org", "v3-cinemeta.strem.io", "api.jikan.moe", "kitsu.io", "api.tvmaze.com", "api.ani.zip", "anime-skip.com"}
+)
+
+type sharedEntry struct {
+	res map[string]interface{}
+	exp time.Time
+}
+
+func shareable(u, method string, hdrs map[string]interface{}) bool {
+	if !strings.EqualFold(method, "GET") {
+		return false
+	}
+	pu, err := url.Parse(u)
+	if err != nil {
+		return false
+	}
+	ok := false
+	for _, h := range sharedHosts {
+		if strings.EqualFold(pu.Hostname(), h) {
+			ok = true
+		}
+	}
+	if !ok {
+		return false
+	}
+	for k := range hdrs {
+		if lk := strings.ToLower(k); lk == "cookie" || lk == "authorization" {
+			return false
+		}
+	}
+	return true
+}
+
+func copyRes(m map[string]interface{}) map[string]interface{} {
+	o := make(map[string]interface{}, len(m))
+	for k, v := range m {
+		o[k] = v
+	}
+	return o
+}
+
+func jsFetch(u, method string, hdrs map[string]interface{}, body, redirect string) (map[string]interface{}, error) {
+	if !shareable(u, method, hdrs) {
+		return jsFetchNet(u, method, hdrs, body, redirect)
+	}
+	for {
+		sharedMu.Lock()
+		if e, ok := sharedCache[u]; ok && time.Now().Before(e.exp) {
+			sharedMu.Unlock()
+			return copyRes(e.res), nil
+		}
+		if ch, busy := sharedFlight[u]; busy { // the same request is already on its way
+			sharedMu.Unlock()
+			<-ch
+			continue
+		}
+		ch := make(chan struct{})
+		sharedFlight[u] = ch
+		sharedMu.Unlock()
+		res, err := jsFetchNet(u, method, hdrs, body, redirect)
+		sharedMu.Lock()
+		delete(sharedFlight, u)
+		if err == nil {
+			if st, _ := res["status"].(int); st == 200 {
+				if len(sharedCache) > 300 {
+					sharedCache = map[string]sharedEntry{}
+				}
+				sharedCache[u] = sharedEntry{res: res, exp: time.Now().Add(5 * time.Minute)}
+			}
+		}
+		sharedMu.Unlock()
+		close(ch)
+		return res, err
+	}
+}
+
+// The helper bundle (cheerio, crypto-js, polyfills) is parsed once; every new engine just runs the compiled program.
+var (
+	progOnce          sync.Once
+	shimProg, preProg *goja.Program
+	progErr           error
+)
+
+func shimPrograms() (*goja.Program, *goja.Program, error) {
+	progOnce.Do(func() {
+		if shimProg, progErr = goja.Compile("shims.js", shimsJS, false); progErr != nil {
+			return
+		}
+		preProg, progErr = goja.Compile("prelude.js", preludeJS, false)
+	})
+	return shimProg, preProg, progErr
 }

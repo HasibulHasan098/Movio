@@ -92,6 +92,8 @@ func getEntry(tok string) *proxyEntry {
 
 var streamClient = &http.Client{Transport: &http.Transport{
 	Proxy:                 http.ProxyFromEnvironment,
+	DialContext:           util.DialContext,
+	ForceAttemptHTTP2:     true,
 	TLSClientConfig:       &tls.Config{MinVersion: tls.VersionTLS12},
 	ResponseHeaderTimeout: 30 * time.Second,
 	MaxIdleConnsPerHost:   8,

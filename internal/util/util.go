@@ -27,6 +27,8 @@ const UserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 
 
 var HttpClient = &http.Client{Transport: &http.Transport{
 	Proxy:                 http.ProxyFromEnvironment,
+	DialContext:           DialContext,
+	ForceAttemptHTTP2:     true,
 	ResponseHeaderTimeout: 30 * time.Second,
 	MaxIdleConnsPerHost:   8,
 	IdleConnTimeout:       60 * time.Second,

@@ -2,6 +2,8 @@
 package catalog
 
 import (
+	"crypto/sha1"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	xdraw "golang.org/x/image/draw"
@@ -14,6 +16,8 @@ import (
 	"movio/internal/util"
 	"net/http"
 	"net/url"
+	"os"
+	"path/filepath"
 	"sort"
 	"strings"
 	"sync"
@@ -104,6 +108,17 @@ func GetJSON(u string, v any, ttl time.Duration) error {
 	if ok && time.Since(c.t) < ttl {
 		return json.Unmarshal(c.b, v)
 	}
+	if b, fresh := diskGet(u, ttl); b != nil { // saved copy from an earlier run: the home screen fills at once
+		if !fresh {
+			go refreshDisk(u, ttl)
+		}
+		if json.Unmarshal(b, v) == nil {
+			jmu.Lock()
+			jcache[u] = cached{time.Now(), b}
+			jmu.Unlock()
+			return nil
+		}
+	}
 	jmu.Lock()
 	if f, ok := flights[u]; ok { // the same request is already on its way: wait for it instead of sending another
 		jmu.Unlock()
@@ -124,6 +139,7 @@ func GetJSON(u string, v any, ttl time.Duration) error {
 			jcache = map[string]cached{}
 		}
 		jcache[u] = cached{time.Now(), f.b}
+		diskPut(u, f.b)
 	}
 	jmu.Unlock()
 	close(f.done)
@@ -352,4 +368,47 @@ func whiten(img image.Image) image.Image {
 		}
 	}
 	return out
+}
+
+// ---- disk copy of catalog and title answers, so the app starts with content instead of an empty screen ----
+
+func diskPath(u string) string {
+	h := sha1.Sum([]byte(u))
+	dir := filepath.Join(util.DataDir(), "cache")
+	os.MkdirAll(dir, 0o755)
+	return filepath.Join(dir, hex.EncodeToString(h[:8])+".json")
+}
+
+func diskable(u string) bool {
+	return strings.HasPrefix(u, Cine+"/") && !strings.Contains(u, "search=")
+}
+
+// diskGet returns the saved answer, and whether it is still fresh. Answers up to a day old are served even
+// when stale (and refreshed in the background).
+func diskGet(u string, ttl time.Duration) ([]byte, bool) {
+	if !diskable(u) || ttl <= 0 {
+		return nil, false
+	}
+	p := diskPath(u)
+	fi, err := os.Stat(p)
+	if err != nil || time.Since(fi.ModTime()) > 24*time.Hour {
+		return nil, false
+	}
+	b, err := os.ReadFile(p)
+	if err != nil || len(b) == 0 {
+		return nil, false
+	}
+	return b, time.Since(fi.ModTime()) < ttl
+}
+
+func diskPut(u string, b []byte) {
+	if diskable(u) {
+		os.WriteFile(diskPath(u), b, 0o644)
+	}
+}
+
+func refreshDisk(u string, ttl time.Duration) {
+	if b, err := fetchBytes(u); err == nil {
+		diskPut(u, b)
+	}
 }

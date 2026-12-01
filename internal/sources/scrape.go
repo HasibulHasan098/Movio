@@ -47,22 +47,34 @@ func ScrapeNuvio(source, typ, imdb, s, e string, onBatch func([]*Src)) {
 	base := strings.TrimRight(regexp.MustCompile(`/manifest\.json.*$`).ReplaceAllString(source, ""), "/")
 	sem := make(chan struct{}, 16)
 	var wg sync.WaitGroup
+	// Healthy providers start at once; ones that timed out or failed recently (or anime specialists asked about
+	// a film) wait a moment and get less time, so they never hold up the good ones.
 	for _, sc := range scs {
 		sc := sc
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
+			degraded := providerDegraded(sc.ID)
+			if degraded || (pt == "movie" && animeSpecialist(sc.ID, sc.Name)) {
+				time.Sleep(400 * time.Millisecond)
+			}
 			sem <- struct{}{}
 			defer func() { <-sem }()
 			purl := base + "/" + strings.TrimPrefix(sc.Filename, "/")
 			if err := loadProvider(purl); err != nil {
 				util.Dbg("provider " + sc.ID + ": " + err.Error())
+				recordProvider(sc.ID, false)
 				return
 			}
 			eng, _ := getEngine()
-			out, err := eng.Run(purl, tmdb, pt, s, e, 12*time.Second)
+			limit := 15 * time.Second
+			if degraded {
+				limit = 9 * time.Second
+			}
+			out, err := eng.Run(purl, tmdb, pt, s, e, limit)
 			if err != nil {
 				util.Dbg("provider " + sc.ID + ": " + err.Error())
+				recordProvider(sc.ID, false)
 				return
 			}
 			var raws []map[string]any
@@ -77,6 +89,7 @@ func ScrapeNuvio(source, typ, imdb, s, e string, onBatch func([]*Src)) {
 				list = append(list, normalizeStream(rw, sc, util.FirstNonEmpty(mf.Name, "Nuvio"), s, e))
 			}
 			if len(list) > 0 {
+				recordProvider(sc.ID, true)
 				onBatch(list)
 			}
 		}()
@@ -96,4 +109,42 @@ func ResetEngine() {
 	provCache = map[string]bool{}
 	nmu.Unlock()
 	debug.FreeOSMemory()
+}
+
+// ---- provider health: a provider that keeps failing is tried later and given less time ----
+
+type provStat struct {
+	fails int
+	at    time.Time
+}
+
+var (
+	provMu   sync.Mutex
+	provHeal = map[string]provStat{}
+)
+
+func recordProvider(id string, ok bool) {
+	provMu.Lock()
+	defer provMu.Unlock()
+	if ok {
+		delete(provHeal, id)
+		return
+	}
+	st := provHeal[id]
+	if time.Since(st.at) > 10*time.Minute {
+		st.fails = 0
+	}
+	provHeal[id] = provStat{fails: st.fails + 1, at: time.Now()}
+}
+
+func providerDegraded(id string) bool {
+	provMu.Lock()
+	defer provMu.Unlock()
+	st, ok := provHeal[id]
+	return ok && st.fails >= 2 && time.Since(st.at) < 10*time.Minute
+}
+
+func animeSpecialist(id, name string) bool {
+	t := strings.ToLower(id + " " + name)
+	return strings.Contains(t, "anime") || strings.Contains(t, "kai") || strings.Contains(t, "pahe") || strings.Contains(t, "zoro")
 }
