@@ -639,7 +639,14 @@ func (a *App) rowView(gtx C, id, title string, items []Meta, top bool) D {
 		}),
 		layout.Rigid(func(gtx C) D {
 			l := a.list("row-"+id, layout.Horizontal)
-			return layout.Inset{Left: 24}.Layout(gtx, func(gtx C) D {
+			prev, next := a.clk("rowl-"+id), a.clk("rowr-"+id)
+			if prev.Clicked(gtx) {
+				l.ScrollBy(-4)
+			}
+			if next.Clicked(gtx) {
+				l.ScrollBy(4)
+			}
+			d := layout.Inset{Left: 24}.Layout(gtx, func(gtx C) D {
 				return l.Layout(gtx, len(items), func(gtx C, i int) D {
 					return inset(gtx, 0, 0, 10, 0, func(gtx C) D {
 						if top {
@@ -653,6 +660,26 @@ func (a *App) rowView(gtx C, id, title string, items []Meta, top bool) D {
 					})
 				})
 			})
+			// scroll arrows, vertically centred on the posters
+			bs := dp(gtx, 44)
+			y := (d.Size.Y - bs) / 2
+			arrow := func(c *Clk, ic string, x int) {
+				st := op.Offset(image.Pt(x, y)).Push(gtx.Ops)
+				g := gtx
+				g.Constraints = layout.Exact(image.Pt(bs, bs))
+				c.Layout(g, func(gtx C) D {
+					fillRR(gtx, alpha(rgb(0, 0, 0), 230), image.Pt(bs, bs), bs/2)
+					return layout.Center.Layout(gtx, func(gtx C) D { return a.ico(gtx, ic, dp(gtx, 20), cInk) })
+				})
+				st.Pop()
+			}
+			if l.Position.First > 0 || l.Position.Offset > 0 {
+				arrow(prev, "arrowLeft", dp(gtx, 8))
+			}
+			if l.Position.BeforeEnd {
+				arrow(next, "arrowRight", gtx.Constraints.Max.X-bs-dp(gtx, 8))
+			}
+			return d
 		}),
 	)
 }
