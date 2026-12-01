@@ -30,7 +30,7 @@ func (a *App) pageLibrary(gtx C) D {
 		case 0:
 			return inset(gtx, 24, 76, 24, 0, func(gtx C) D {
 				return layout.Flex{Alignment: layout.End}.Layout(gtx,
-					layout.Rigid(func(gtx C) D { return a.label(gtx, 26, cInk, "Library", true, 1) }),
+					layout.Rigid(func(gtx C) D { return a.label(gtx, 32, cInk, "My List", true, 1) }),
 					layout.Rigid(func(gtx C) D {
 						return inset(gtx, 10, 0, 0, 4, func(gtx C) D { return a.label(gtx, 14, cMut, "· profile: "+catalog.DB.Profile, false, 1) })
 					}))
@@ -60,7 +60,25 @@ func (a *App) pageLibrary(gtx C) D {
 			for _, p := range hist {
 				ms = append(ms, p.Mini.Meta())
 			}
-			return strip("hist", ms, func(k int) cardOpt {
+			if len(ms) > 0 { // wide thumbnails with a progress bar, like Netflix's Continue Watching
+					l := a.list("lib-hist", layout.Horizontal)
+					return inset(gtx, 24, 0, 0, 10, func(gtx C) D {
+						return l.Layout(gtx, len(ms), func(gtx C, k int) D {
+							p := hist[k]
+							o := cardOpt{}
+							if p.D > 0 {
+								o.pg = p.T / p.D * 100
+							}
+							rt := route{kind: "watch", typ: p.Mini.Type, id: p.Mini.ID, season: p.Season, episode: p.Episode}
+							o.watch = &rt
+							if p.Season > 0 {
+								o.sub = fmt.Sprintf("S%d · E%d", p.Season, p.Episode)
+							}
+							return inset(gtx, 0, 0, 10, 0, func(gtx C) D { return a.wideCard(gtx, ms[k], fmt.Sprintf("lib-hist-%d", k), o) })
+						})
+					})
+				}
+				return strip("hist", ms, func(k int) cardOpt {
 				p := hist[k]
 				o := cardOpt{pg: p.T / p.D * 100}
 				rt := route{kind: "watch", typ: p.Mini.Type, id: p.Mini.ID, season: p.Season, episode: p.Episode}

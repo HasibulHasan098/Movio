@@ -52,8 +52,8 @@ func (a *App) titleHero(gtx C, m catalog.Meta, r route) D {
 	rad := dp(gtx, 22)
 	a.cover(gtx, catalog.BackdropURL(m.ID, m.Background), w, h, rad)
 	paint.FillShape(gtx.Ops, alpha(rgb(0, 0, 0), 110), gfx.SqClip(gtx.Ops, image.Rect(0, 0, w, h), rad))
-	for k := 0; k < 6; k++ { // darker toward the bottom so the text reads on any art
-		paint.FillShape(gtx.Ops, alpha(rgb(0, 0, 0), 28), gfx.SqClip(gtx.Ops, image.Rect(0, h*(k+1)/12, w, h), rad))
+	for k := 0; k < 20; k++ { // darker toward the bottom so the text reads on any art
+		paint.FillShape(gtx.Ops, alpha(rgb(0, 0, 0), 9), gfx.SqClip(gtx.Ops, image.Rect(0, h*(k+4)/26, w, h), rad))
 	}
 	g := gtx
 	g.Constraints = layout.Exact(image.Pt(w, h))

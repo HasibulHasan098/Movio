@@ -111,15 +111,15 @@ func (a *App) controls(gtx C, pl *PlayerState) {
 						if c.Clicked(gtx) {
 							p.Seek(-10)
 						}
-						return inset(gtx, 0, 0, 2, 0, func(gtx C) D { return a.capsuleI(gtx, c, "back10", "", cS2, cInk, 32) })
+						return a.iconBtn(gtx, c, "back10", 24, cInk, 44)
 					}),
-					btn("pplay", play, 22, func() { p.TogglePause() }),
+					btn("pplay", play, 30, func() { p.TogglePause() }),
 					layout.Rigid(func(gtx C) D {
 						c := a.clk("pf10")
 						if c.Clicked(gtx) {
 							p.Seek(10)
 						}
-						return a.capsuleI(gtx, c, "forward10", "", cS2, cInk, 32)
+						return a.iconBtn(gtx, c, "forward10", 24, cInk, 44)
 					}),
 					btn("pnext", "skipNext", 20, func() {
 						if s, e, ok := a.nextAfter(pl); ok {

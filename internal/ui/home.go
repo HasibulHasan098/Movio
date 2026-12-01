@@ -93,9 +93,13 @@ func (a *App) pageHome(gtx C) D {
 }
 
 func (a *App) hero(gtx C, heroes []catalog.Meta, idx int) D {
+	return a.heroAt(gtx, heroes, idx, dp(gtx, 66)) // the top bar floats over the page, so the card starts below it
+}
+
+func (a *App) heroAt(gtx C, heroes []catalog.Meta, idx int, top int) D {
 	// a floating rounded card with margins around it (Netflix TV style): art fills the card, the title sits bottom-left,
 	// the rating badge bottom-right, the poster picker below the title
-	mx, top := dp(gtx, 24), dp(gtx, 66) // the top bar floats over the page, so the card starts below it
+	mx := dp(gtx, 24)
 	w := gtx.Constraints.Max.X - 2*mx
 	h := a.size.Y * 56 / 100
 	if h < dp(gtx, 360) {
@@ -119,8 +123,8 @@ func (a *App) hero(gtx C, heroes []catalog.Meta, idx int) D {
 	}
 	a.cover(gtx, catalog.BackdropURL(m.ID, m.Background), w, h, rad)
 	// darken the lower-left so the title reads on any art
-	for k := 0; k < 6; k++ {
-		paint.FillShape(gtx.Ops, alpha(rgb(0, 0, 0), 26), gfx.SqClip(gtx.Ops, image.Rect(0, h*(k+1)/12, w, h), rad))
+	for k := 0; k < 20; k++ {
+		paint.FillShape(gtx.Ops, alpha(rgb(0, 0, 0), 9), gfx.SqClip(gtx.Ops, image.Rect(0, h*(k+4)/26, w, h), rad))
 	}
 	g := gtx
 	g.Constraints = layout.Exact(image.Pt(w, h))
@@ -134,7 +138,12 @@ func (a *App) hero(gtx C, heroes []catalog.Meta, idx int) D {
 							if typ == "" {
 								return D{}
 							}
-							return inset(gtx, 0, 0, 0, 6, func(gtx C) D { return a.label(gtx, 12, cMut, typ, true, 1) })
+							if m.Logo != "" { // title art already says what it is
+								if _, ok := a.imgOp(m.Logo); ok {
+									return D{}
+								}
+							}
+							return inset(gtx, 0, 0, 0, 10, func(gtx C) D { return a.label(gtx, 12, cMut, typ, true, 1) })
 						}),
 						layout.Rigid(func(gtx C) D {
 							if m.Logo != "" {
@@ -143,7 +152,7 @@ func (a *App) hero(gtx C, heroes []catalog.Meta, idx int) D {
 								}
 							}
 							gtx.Constraints.Max.X = dp(gtx, 620)
-							return inset(gtx, 0, 0, 0, 8, func(gtx C) D { return a.label(gtx, 40, cInk, m.Name, true, 2) })
+							return inset(gtx, 0, 0, 0, 8, func(gtx C) D { return a.label(gtx, 38, cInk, m.Name, true, 1) })
 						}),
 						layout.Rigid(func(gtx C) D {
 							meta := strings.Join(util.FilterEmpty(map[string]string{"movie": "Movie", "series": "Show"}[m.Type], strings.Join(firstN(m.Genres, 2), " · "), m.YearStr(), m.Runtime), "  •  ")

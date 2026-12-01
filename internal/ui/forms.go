@@ -36,7 +36,7 @@ func (a *App) field(gtx C, e *widget.Editor, hint string, h int) D {
 }
 
 func (a *App) pageHeader(gtx C, title string) D {
-	return inset(gtx, 24, 76, 24, 10, func(gtx C) D { return a.label(gtx, 26, cInk, title, true, 1) })
+	return inset(gtx, 24, 76, 24, 12, func(gtx C) D { return a.label(gtx, 32, cInk, title, true, 1) })
 }
 
 func (a *App) sectionTitle(gtx C, t string) D {
