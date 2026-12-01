@@ -1,0 +1,26 @@
+# Changelog
+
+All notable changes to Movio. The format follows [Keep a Changelog](https://keepachangelog.com), and versions follow [Semantic Versioning](https://semver.org).
+
+## [Unreleased]
+
+### Added
+- In-app trailer popup on title pages (YouTube resolved in Go, played by a second libmpv instance).
+- Auto-updater: checks GitHub releases at launch and offers a one-click update.
+- Left/right scroll arrows on card rows.
+- Redesigned title page (poster, logo art, rating, About panel) and a series page that shows the season selector and episodes first.
+- Redesigned settings page with section cards and a clear gear icon in the top bar.
+- Rolling torrent cache: stays under 1 GB, deletes the oldest watched pieces, and is removed when playback stops, when the app closes and at the next start.
+- Windows version information, manifest and App Paths entry so Start, Windows Search and launchers such as Raycast show Movio as a real app.
+- Documentation: FAQ, sources guide, build guide, architecture, contributing, security policy, third-party notices and MIT license.
+
+### Changed
+- Code reorganised into packages under `internal/` and one file per component.
+- Banners and the hero picker use poster art; full-quality backdrops and title logos.
+
+### Fixed
+- Side panels (Sources, Audio, Subtitles, …) did not open in fullscreen.
+
+## [1.0.0]
+
+First native release: Go interface, embedded libmpv with hardware decoding, Nuvio and Stremio sources with ranking and failover, torrent streaming, profiles, watchlist and playlists, wizard installer and uninstaller.

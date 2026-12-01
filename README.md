@@ -1,65 +1,88 @@
 <p align="center">
-  <img src="docs/banner.png" alt="Movio - ad-free movies, series and anime" width="100%">
+  <img src="docs/banner.png" alt="Movio - ad-free movies, series and anime app for Windows" width="100%">
+</p>
+
+<h1 align="center">Movio</h1>
+
+<p align="center">
+  <b>A fast, ad-free movie, series and anime app for Windows.</b><br>
+  Native Go interface, embedded mpv player, ranked sources, 1 GB rolling torrent cache. No browser engine, no ads, no trackers.
 </p>
 
 <p align="center">
-  A light, native Windows app for finding and watching movies, series and anime.<br>
-  No ads, no trackers, no browser engine: the interface and backend are written in Go, and playback uses an embedded libmpv.
+  <a href="../../releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/HasibulHasan098/Movio?style=flat-square&color=e50914"></a>
+  <a href="../../releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/HasibulHasan098/Movio/total?style=flat-square"></a>
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue?style=flat-square"></a>
+  <img alt="Platform: Windows 10/11" src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078d4?style=flat-square">
+  <img alt="Built with Go" src="https://img.shields.io/badge/built%20with-Go-00add8?style=flat-square">
 </p>
 
 <p align="center">
   <a href="../../releases/latest"><b>Download</b></a> &nbsp;·&nbsp;
   <a href="#features">Features</a> &nbsp;·&nbsp;
-  <a href="#build-from-source">Build</a> &nbsp;·&nbsp;
-  <a href="#how-sources-work">Sources</a>
+  <a href="#install">Install</a> &nbsp;·&nbsp;
+  <a href="docs/FAQ.md">FAQ</a> &nbsp;·&nbsp;
+  <a href="docs/SOURCES.md">Sources</a> &nbsp;·&nbsp;
+  <a href="docs/BUILDING.md">Build</a> &nbsp;·&nbsp;
+  <a href="CONTRIBUTING.md">Contribute</a>
 </p>
 
 ---
 
-## Screenshots
+## What is Movio?
 
-| Home | Title page |
-| --- | --- |
-| ![Home](docs/home.png) | ![Title](docs/title.png) |
+Movio is a desktop app for browsing and watching movies, TV series and anime on Windows. It looks like the streaming apps you know (hero banner, Top 10, genre rows, continue watching) but it is a small native program, not a website in a wrapper: the interface and backend are written in Go, video plays in an embedded [mpv](https://mpv.io) player with hardware decoding, and the whole app is one file of about 80 MB that uses roughly 35 MB of memory on the home page.
 
-| Browse | Player and sources |
-| --- | --- |
-| ![Browse](docs/browse.png) | ![Player](docs/player.png) |
+It is built for people who want a clean, ad-free player with sensible defaults: Movio scores every available source against the title, checks which ones are healthy, and starts the best one automatically.
+
+<p align="center">
+  <img src="docs/home.png" alt="Movio home page with hero banner, Top 10 and rows" width="100%">
+</p>
 
 ## Features
 
 **Browse and discover**
-- Netflix-style home: hero banner with a thumbnail picker, Top 10, genre rows, *Continue Watching* and *My Watchlist*.
-- Movies, Series and Anime pages with genre and year filters; live search as you type (Enter on an exact title opens it).
-- Title pages with logo art, cast, director, trailer, IMDb link, seasons and episodes with progress bars, and *More like this*.
-- Library with watchlist, history and named playlists; profiles with separate data; backup and restore.
+- Home with a hero banner and poster picker, *Continue Watching*, *My Watchlist*, Top 10 and genre rows with scroll arrows.
+- Movies, Series and Anime pages with genre and year filters; live search as you type (<kbd>Ctrl</kbd>+<kbd>K</kbd>).
+- Title pages with logo art, cast, director, IMDb rating, an **in-app trailer popup**, seasons and episodes with progress bars, and *More like this*.
+- Library with watchlist, history and named playlists; separate profiles; backup and restore.
 
 **Player**
-- [libmpv](https://mpv.io) with hardware decoding (D3D11), driven from Go and embedded in the exe.
-- Audio and subtitle tracks, OpenSubtitles subtitles, subtitle size and delay, speed, aspect, sleep timer, screenshots.
-- Auto-hiding controls, true fullscreen (covers the taskbar), click to pause, double-click for fullscreen, resume where you left off, auto-next episode.
-- Custom top bar and window controls instead of the default title bar.
+- [libmpv](https://mpv.io) with D3D11 hardware decoding, embedded in the exe.
+- Audio and subtitle tracks, OpenSubtitles, subtitle size and delay, speed, aspect ratio, sleep timer, screenshots, picture-in-picture.
+- True fullscreen, auto-hiding controls, resume where you left off, auto-next episode.
 
 **Sources, ranked for you**
-- Uses the same sources as the web version of Movio: two [Nuvio](https://github.com/yoruix/nuvio-providers) provider repos, plus any Stremio addon you add.
-- Every result is scored against the title (season, episode, year, sequels), de-duplicated, health-probed and ranked. The best one starts automatically; if it fails, Movio switches to the next.
-- A readable Sources panel: quality, health, latency, size, codec, HDR, audio and seeders, with filters and sorting.
-- Torrent sources stream through a built-in pure-Go torrent engine.
+- The same sources as the Movio web version: [Nuvio](https://github.com/yoruix/nuvio-providers) provider repos plus any Stremio addon you add.
+- Every result is scored against the title (season, episode, year, sequels), de-duplicated, health-probed and ranked. If the best one fails Movio switches to the next. See [docs/SOURCES.md](docs/SOURCES.md).
+- Torrent sources stream through a built-in pure-Go engine. The cache stays under 1 GB (oldest watched pieces are deleted as you watch) and is removed when you stop or close the app.
 
-**Small and quick**
-- About 35 MB of memory on the home page; the JavaScript runtime used for source scripts is released after every search.
-- Single file install, no administrator rights, no dependencies.
-- Updates itself: on launch Movio checks the latest GitHub release and offers a one-click update.
+**Light and private**
+- About 35 MB of memory on the home page, low CPU, GPU video decoding, Windows efficiency mode.
+- No ads, no analytics, no accounts. Your data stays on your PC.
+- Checks GitHub releases at launch and offers a one-click update.
+
+## Screenshots
+
+| Title page | Series and episodes |
+| --- | --- |
+| ![Title page](docs/title.png) | ![Series page](docs/series.png) |
+
+| Browse | Settings |
+| --- | --- |
+| ![Browse](docs/browse.png) | ![Settings](docs/settings.png) |
+
+| Player and sources | Installer |
+| --- | --- |
+| ![Player](docs/player.png) | ![Installer](docs/installer.png) |
 
 ## Install
 
 1. Download **Movio-Setup-x.y.z.exe** from the [latest release](../../releases/latest).
-2. Run it: a short wizard lets you pick the folder and shortcuts, shows progress, and can launch Movio when done. Default location is `%LOCALAPPDATA%\Programs\Movio`.
+2. Run it. The wizard lets you pick the folder and shortcuts. Movio installs per user (no administrator rights) to `%LOCALAPPDATA%\Programs\Movio`, adds a Start menu entry (so Windows Search and launchers like Raycast find it), and appears in *Settings → Apps*.
+3. Uninstall from *Settings → Apps* or run `Movio.exe --uninstall`.
 
-<p align="center"><img src="docs/installer.png" alt="Movio setup" width="640"></p>
-3. Uninstall from *Settings → Apps*, or run `Movio.exe --uninstall`.
-
-A portable `Movio.exe` is also attached to each release. Silent install: `Movio-Setup-x.y.z.exe /S`.
+A portable `Movio.exe` is attached to each release too. Silent install: `Movio-Setup-x.y.z.exe /S`.
 
 Requires Windows 10 or 11 (64-bit). Movio unpacks libmpv to `%AppData%\Movio\bin` on first run and keeps your data in `%AppData%\Movio\data.json`.
 
@@ -68,73 +91,42 @@ Requires Windows 10 or 11 (64-bit). Movio unpacks libmpv to `%AppData%\Movio\bin
 | Key | Action | Key | Action |
 | --- | --- | --- | --- |
 | `Space` | Play / pause | `F` | Fullscreen |
-| `←` `→` | Seek 10 s | `Esc` | Leave fullscreen / go back |
+| `←` `→` | Seek 10 s | `Esc` | Leave fullscreen / go back / close dialogs |
 | `↑` `↓` | Volume | `M` | Mute |
+| `Ctrl` `K` | Focus search | | |
 
 Click the video to play or pause, double-click for fullscreen.
 
-## How sources work
+## Documentation
 
-Movio hosts and stores no media. When you press play it asks the sources you configured under **Settings → Sources**:
-
-- **Nuvio provider repos** (default: *Yoru's Repo* and *All-in-One-Nuvio*). Their provider scripts run in an embedded JavaScript interpreter ([goja](https://github.com/dop251/goja)) inside Movio.
-- **Stremio addons**: paste an addon URL or `manifest.json`.
-
-Add only sources you have the right to use. You are responsible for complying with the law and the terms of every source.
-
-## Build from source
-
-You only need the [Go toolchain](https://go.dev/dl/) (the version in `go.mod`) on Windows.
-
-```powershell
-git clone https://github.com/HasibulHasan098/Movio.git
-cd Movio
-.\build.ps1            # writes dist\Movio.exe and dist\Movio-Setup-1.0.0.exe
-```
-
-`go build -ldflags "-H windowsgui" .` builds just the app.
-
-### Project layout
-
-| Path | What it is |
+| Document | What's in it |
 | --- | --- |
-| `main.go` | Entry point (calls `ui.Run`) |
-| `internal/ui` | The Gio interface, one file per component: `home`, `browse`, `library`, `settings`, `title*`, `player*`, `sources_panel`, `trailer`, `updater`, `nav`, `modal`, `router`, `theme`, `widgets` |
-| `internal/sources` | Finds and ranks streams: Nuvio engine and providers (`engine`, `providers`, `streams`, `scrape`), title matching, scoring and ranking |
-| `internal/catalog` | Titles and images (`meta`) and user data: watchlist, progress, profiles (`store`) |
-| `internal/p2p` | Torrent streaming and the rolling 1 GB cache |
-| `internal/proxy` | Local loopback server that proxies streams for the player |
-| `internal/mpv` | libmpv binding (embedded, unpacked on first run) |
-| `internal/winapi` | Win32 helpers: video child window, fullscreen, window icon |
-| `internal/gfx` | SVG icon set and squircle clip |
-| `internal/uninstall`, `internal/util` | Uninstaller; shared helpers and version |
-| `assets/` | Embedded files: libmpv (compressed), logo and icon, icon set, cheerio/crypto-js bundle |
-| `installer/` | The setup program (embeds `Movio.exe`) |
-| `tools/` | Dev helpers: `banner`, `mklogo`, `mksyso` |
-| `docs/` | README images |
+| [docs/FAQ.md](docs/FAQ.md) | Common questions: ads, cost, sources, subtitles, updates, privacy |
+| [docs/SOURCES.md](docs/SOURCES.md) | How sources are found, scored and ranked; adding your own |
+| [docs/BUILDING.md](docs/BUILDING.md) | Build from source, dev helpers, release process |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Code layout and how the pieces fit |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | How to report bugs and send changes |
+| [CHANGELOG.md](CHANGELOG.md) | What changed in each version |
+| [SECURITY.md](SECURITY.md) | Reporting vulnerabilities |
+| [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) | Open-source components and their licenses |
 
-### Dev helpers
+## Credits
 
-Movio can render any screen headlessly to a PNG, which is how the screenshots above were made:
-
-```powershell
-$env:MOVIO_SHOT = "home.png"; .\dist\Movio.exe home                 # also: browse:movie, title:movie:tt0816692, settings, library
-$env:MOVIO_SRCTEST = "movie:tt0816692"; .\dist\Movio.exe            # print the ranked sources for a title
-$env:MOVIO_LOG = "movio.log"                                        # write a debug log
-```
-
-## Credits and third-party software
-
-- [mpv / libmpv](https://mpv.io) (GPL/LGPL) for playback; the embedded build is from [shinchiro/mpv-winbuild-cmake](https://github.com/shinchiro/mpv-winbuild-cmake).
-- [Gio](https://gioui.org) for the UI, [goja](https://github.com/dop251/goja) for the script runtime, [anacrolix/torrent](https://github.com/anacrolix/torrent) for torrents.
+- [mpv / libmpv](https://mpv.io) for playback (build from [shinchiro/mpv-winbuild-cmake](https://github.com/shinchiro/mpv-winbuild-cmake)).
+- [Gio](https://gioui.org) for the UI, [goja](https://github.com/dop251/goja) for the script runtime, [anacrolix/torrent](https://github.com/anacrolix/torrent) for torrents, [kkdai/youtube](https://github.com/kkdai/youtube) for trailers.
 - Metadata from Stremio Cinemeta, subtitles from the OpenSubtitles Stremio addon, posters from Metahub.
-- [cheerio](https://cheerio.js.org) and [crypto-js](https://github.com/brix/crypto-js) are bundled for provider scripts; icons come from the Movio web app's icon set.
-- Source providers are third-party projects and are not affiliated with Movio.
+- Full list in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Author
 
 Made and maintained by [Hasibul Hasan](https://github.com/HasibulHasan098), the main contributor.
 
+## License
+
+Movio's source code is released under the [MIT License](LICENSE). Third-party components keep their own licenses; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
 ## Disclaimer
 
-Movio is a media discovery and playback interface. It does not host, upload or store any content, and it ships with no media. Availability, accuracy and legality of third-party sources are outside the project's control.
+Movio is a media discovery and playback interface. It does not host, upload or store any content, and it ships with no media. Availability, accuracy and legality of third-party sources are outside the project's control. Add only sources you have the right to use, and follow the laws and terms that apply to you.
+
+<sub>Keywords: ad-free movie app for Windows, free streaming app, anime player, TV series app, Stremio alternative, Nuvio, libmpv player, Go desktop app, torrent streaming, Netflix-style interface.</sub>
