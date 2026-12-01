@@ -321,6 +321,9 @@ func loadImage(u string, e *imgEntry, maxW int, redraw func()) {
 		imu.Lock()
 		fb := posterFallback[u]
 		imu.Unlock()
+		if fb == "" {
+			fb = fallbackPoster(u) // other free poster sources (TVmaze, iTunes)
+		}
 		if fb != "" { // metahub has no art for this title: use the catalog's own poster
 			r.Body.Close()
 			r, err = get(fb)

@@ -60,7 +60,19 @@ func (a *App) pageHome(gtx C) D {
 				for _, p := range cont {
 					ms = append(ms, catalog.Meta{ID: p.Mini.ID, Type: p.Mini.Type, Name: p.Mini.Name, Year: p.Mini.Year, Rating: p.Mini.Rating})
 				}
-				return a.rowView(gtx, "cont", "Continue Watching", ms, false)
+				return a.rowWide(gtx, "cont", "Continue Watching", ms, func(k int) cardOpt {
+						p := cont[k]
+						o := cardOpt{}
+						if p.D > 0 {
+							o.pg = p.T / p.D * 100
+						}
+						rt := route{kind: "watch", typ: p.Mini.Type, id: p.Mini.ID, season: p.Season, episode: p.Episode}
+						o.watch = &rt
+						if p.Season > 0 {
+							o.sub = fmt.Sprintf("S%d · E%d", p.Season, p.Episode)
+						}
+						return o
+					})
 			}
 			i--
 		}
@@ -73,7 +85,10 @@ func (a *App) pageHome(gtx C) D {
 		if len(rows) == 0 {
 			return a.skeletonRow(gtx, i)
 		}
-		return a.rowView(gtx, fmt.Sprint(i), rows[i].title, rows[i].items, rows[i].top)
+		if i == 0 && !rows[i].top { // the first catalog row uses wide thumbnails, like Netflix's lead row
+				return a.rowWide(gtx, "r0", rows[i].title, rows[i].items, func(int) cardOpt { return cardOpt{} })
+			}
+			return a.rowView(gtx, fmt.Sprint(i), rows[i].title, rows[i].items, rows[i].top)
 	})
 }
 

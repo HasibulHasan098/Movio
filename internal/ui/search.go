@@ -14,6 +14,7 @@ import (
 func (a *App) enrichSearch(key string, items []catalog.Meta) {
 	sem := make(chan struct{}, 4)
 	var wg sync.WaitGroup
+	art := make([]bool, len(items))
 	for i := 0; i < len(items) && i < 24; i++ {
 		i, m := i, items[i]
 		wg.Add(1)
@@ -21,6 +22,7 @@ func (a *App) enrichSearch(key string, items []catalog.Meta) {
 			defer wg.Done()
 			sem <- struct{}{}
 			defer func() { <-sem }()
+			art[i] = catalog.HasPoster(m.ID, m.Poster)
 			full, err := catalog.GetMeta(m.Type, m.ID)
 			if err != nil || full.ID == "" {
 				return
@@ -36,6 +38,25 @@ func (a *App) enrichSearch(key string, items []catalog.Meta) {
 		}()
 	}
 	wg.Wait()
+	// titles no poster service has art for go to the end of the checked results (order otherwise kept)
+	a.mu.Lock()
+	if a.browse.key == key && len(a.browse.items) == len(items) {
+		n := len(items)
+		if n > 24 {
+			n = 24
+		}
+		var with, without []catalog.Meta
+		for i := 0; i < n; i++ {
+			if art[i] {
+				with = append(with, a.browse.items[i])
+			} else {
+				without = append(without, a.browse.items[i])
+			}
+		}
+		copy(a.browse.items, append(with, without...))
+	}
+	a.mu.Unlock()
+	a.inv()
 }
 
 func typeName(t string) string {
