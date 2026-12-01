@@ -244,6 +244,7 @@ func (a *App) sourcesPanel(gtx C, pl *PlayerState, streams []*sources.Src, sel i
 	if showDead {
 		deadShown = filter(dead)
 	}
+	deadN := len(filter(dead)) // only the unavailable sources that match the chosen category
 	// rows: header, chips, sort line, sources..., more, dead toggle, dead rows, searching
 	n := 3 + len(vis) + 2 + len(deadShown) + 1
 	a.list("pnl-src", layout.Vertical).Layout(gtx, n, func(gtx C, i int) D {
@@ -290,14 +291,14 @@ func (a *App) sourcesPanel(gtx C, pl *PlayerState, streams []*sources.Src, sel i
 		case i == 3+len(vis):
 			return D{}
 		case i == 3+len(vis)+1:
-			if len(dead) == 0 {
+			if deadN == 0 {
 				return D{}
 			}
 			t := "Show"
 			if showDead {
 				t = "Hide"
 			}
-			return a.moreRow(gtx, "srcdead", fmt.Sprintf("%s %d unavailable source%s", t, len(dead), map[bool]string{true: "", false: "s"}[len(dead) == 1]), "Sources that failed or can't be reached", func() {
+			return a.moreRow(gtx, "srcdead", fmt.Sprintf("%s %d unavailable source%s", t, deadN, map[bool]string{true: "", false: "s"}[deadN == 1]), "Sources that failed or can't be reached", func() {
 				pl.mu.Lock()
 				pl.showDead = !pl.showDead
 				pl.mu.Unlock()
