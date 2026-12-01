@@ -152,6 +152,25 @@ func (a *App) tip(gtx C, c *Clk, text string, w int) {
 	st.Pop()
 }
 
+// tipBelow shows the hover name under the control with its right edge aligned to the control, so it never
+// runs past the card or the window edge (used by the banner's poster picker at the top-right).
+func (a *App) tipBelow(gtx C, c *Clk, text string, w, h int) {
+	if !c.Hovered() {
+		return
+	}
+	g := gtx
+	g.Constraints.Min = image.Point{}
+	g.Constraints.Max.X = dp(gtx, 260)
+	m := op.Record(gtx.Ops)
+	d := wrap(g, cInk, -1, func(gtx C) D {
+		return inset(gtx, 10, 4, 10, 4, func(gtx C) D { return a.label(gtx, 12, cBg, text, true, 1) })
+	})
+	call := m.Stop()
+	st := op.Offset(image.Pt(w-d.Size.X, h+dp(gtx, 6))).Push(gtx.Ops)
+	call.Add(gtx.Ops)
+	st.Pop()
+}
+
 // cover draws an image scaled to cover w×h (pixels) with rounded corners.
 func (a *App) cover(gtx C, url string, w, h, r int) D {
 	sz := image.Pt(w, h)

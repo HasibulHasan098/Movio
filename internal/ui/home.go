@@ -85,10 +85,15 @@ func (a *App) pageHome(gtx C) D {
 		if len(rows) == 0 {
 			return a.skeletonRow(gtx, i)
 		}
-		if i == 0 && !rows[i].top { // the first catalog row uses wide thumbnails, like Netflix's lead row
-				return a.rowWide(gtx, "r0", rows[i].title, rows[i].items, func(int) cardOpt { return cardOpt{} })
+		// rows alternate between wide thumbnails, posters and the numbered Top 10, so the page is easy to scan
+			items := rows[i].items
+			if len(items) > 14 {
+				items = items[:14]
 			}
-			return a.rowView(gtx, fmt.Sprint(i), rows[i].title, rows[i].items, rows[i].top)
+			if !rows[i].top && i%3 == 0 {
+				return a.rowWide(gtx, fmt.Sprint("w", i), rows[i].title, items, func(int) cardOpt { return cardOpt{} })
+			}
+			return a.rowView(gtx, fmt.Sprint(i), rows[i].title, items, rows[i].top)
 	})
 }
 
@@ -108,7 +113,7 @@ func (a *App) heroAt(gtx C, heroes []catalog.Meta, idx int, top int) D {
 	rad := dp(gtx, 22)
 	off := op.Offset(image.Pt(mx, top)).Push(gtx.Ops)
 	defer off.Pop()
-	total := D{Size: image.Pt(gtx.Constraints.Max.X, h+top+dp(gtx, 18))}
+	total := D{Size: image.Pt(gtx.Constraints.Max.X, h+top+dp(gtx, 40))}
 	if len(heroes) == 0 {
 		fillRR(gtx, a.pulse(), image.Pt(w, h), rad)
 		g := gtx
@@ -121,6 +126,7 @@ func (a *App) heroAt(gtx C, heroes []catalog.Meta, idx int, top int) D {
 		nx := heroes[(idx+1)%len(heroes)]
 		a.imgOp(catalog.BackdropURL(nx.ID, nx.Background))
 	}
+	a.ambientGlow(gtx, catalog.BackdropURL(m.ID, m.Background), w, h, rad)
 	a.cover(gtx, catalog.BackdropURL(m.ID, m.Background), w, h, rad)
 	// darken the lower-left so the title reads on any art
 	for k := 0; k < 20; k++ {
@@ -202,7 +208,7 @@ func (a *App) heroAt(gtx C, heroes []catalog.Meta, idx int, top int) D {
 							}
 							return d
 						})
-						a.tip(gtx, c, heroes[i].Name, tw)
+						a.tipBelow(gtx, c, heroes[i].Name, tw, th)
 						return d
 					})
 				}))
