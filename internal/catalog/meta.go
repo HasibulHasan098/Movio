@@ -223,10 +223,19 @@ var (
 
 func PosterURL(id, fallback string) string {
 	if strings.HasPrefix(id, "tt") {
-		return "https://images.metahub.space/poster/small/" + id + "/img"
+		u := "https://images.metahub.space/poster/small/" + id + "/img"
+		if fallback != "" {
+			imu.Lock()
+			posterFallback[u] = fallback
+			imu.Unlock()
+		}
+		return u
 	}
 	return fallback
 }
+
+// posterFallback maps a metahub poster URL to the catalog's own poster, used when metahub has no art for the title.
+var posterFallback = map[string]string{}
 
 // ThumbURL is the small backdrop used for the hero picker thumbnails.
 func ThumbURL(id, fallback string) string {
@@ -302,9 +311,21 @@ func loadImage(u string, e *imgEntry, maxW int, redraw func()) {
 	defer func() { <-sem }()
 	c := *util.HttpClient
 	c.Timeout = 15 * time.Second
-	req, _ := http.NewRequest("GET", u, nil)
-	req.Header.Set("User-Agent", util.UserAgent)
-	r, err := c.Do(req)
+	get := func(x string) (*http.Response, error) {
+		req, _ := http.NewRequest("GET", x, nil)
+		req.Header.Set("User-Agent", util.UserAgent)
+		return c.Do(req)
+	}
+	r, err := get(u)
+	if err == nil && r.StatusCode == 404 {
+		imu.Lock()
+		fb := posterFallback[u]
+		imu.Unlock()
+		if fb != "" { // metahub has no art for this title: use the catalog's own poster
+			r.Body.Close()
+			r, err = get(fb)
+		}
+	}
 	if err != nil {
 		fail(err.Error())
 		return

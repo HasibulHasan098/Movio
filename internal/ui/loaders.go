@@ -154,7 +154,7 @@ func (a *App) loadBrowse(r route) {
 	if r.query != "" {
 		q := strings.ToLower(r.query)
 		sort.SliceStable(items, func(i, j int) bool {
-			return relevance(items[i].Name, q) > relevance(items[j].Name, q)
+			return searchScore(items[i], q) > searchScore(items[j], q)
 		})
 	}
 	if r.query != "" && len(items) > 40 {
@@ -172,6 +172,19 @@ func (a *App) loadBrowse(r route) {
 	if r.query != "" {
 		a.enrichSearch(key, items)
 	}
+}
+
+// searchScore ranks a result: titles that start with the query come first, and among those the ones that have
+// artwork (the ones people actually mean) beat obscure entries with none.
+func searchScore(m catalog.Meta, q string) int {
+	r := relevance(m.Name, q)
+	if r == 1000 {
+		r = 800
+	}
+	if m.Poster != "" {
+		r += 100
+	}
+	return r
 }
 
 func relevance(name, q string) int {
