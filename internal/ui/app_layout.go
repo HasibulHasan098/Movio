@@ -66,12 +66,18 @@ func (a *App) layoutApp(gtx C) D {
 	a.layoutTrailer(gtx)
 	if a.trailer.open {
 		for {
-			ev, ok := gtx.Event(key.Filter{Name: key.NameEscape})
+			ev, ok := gtx.Event(key.Filter{Name: key.NameEscape}, key.Filter{Name: key.NameSpace})
 			if !ok {
 				break
 			}
 			if ke, is := ev.(key.Event); is && ke.State == key.Press {
-				a.closeTrailer()
+				if ke.Name == key.NameSpace {
+					if tp := a.trailer.p; tp != nil && a.trailer.playing {
+						tp.TogglePause()
+					}
+				} else {
+					a.closeTrailer()
+				}
 			}
 		}
 	}

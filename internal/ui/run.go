@@ -9,6 +9,7 @@ import (
 	"gioui.org/unit"
 	"movio/internal/catalog"
 	"movio/internal/p2p"
+	"movio/internal/sources"
 	"movio/internal/uninstall"
 	"movio/internal/util"
 	"movio/internal/winapi"
@@ -93,6 +94,9 @@ func Run() {
 	}
 	if os.Getenv("MOVIO_SHOT") == "" {
 		go a.checkUpdate()
+	}
+	if os.Getenv("MOVIO_SHOT") == "" {
+		sources.RefreshManifests()
 	}
 	a.search.SingleLine = true
 	a.search.Submit = true

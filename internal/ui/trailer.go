@@ -9,7 +9,6 @@ import (
 	"gioui.org/op/paint"
 	youtube "github.com/kkdai/youtube/v2"
 	"image"
-	"movio/internal/gfx"
 	"movio/internal/mpv"
 	"movio/internal/proxy"
 	"movio/internal/util"
@@ -181,70 +180,39 @@ func (a *App) layoutTrailer(gtx C) {
 		a.closeTrailer()
 		return
 	}
-	// panel: 16:9 video + 52dp header
-	pw := util.MinInt(W-dp(gtx, 80), int(float64(H-dp(gtx, 180))*16/9))
+	// just the video, centred; a small Close button floats above its top-right corner
+	pw := util.MinInt(W-dp(gtx, 80), int(float64(H-dp(gtx, 150))*16/9))
 	if pw > dp(gtx, 1180) {
 		pw = dp(gtx, 1180)
 	}
 	vh := pw * 9 / 16
-	hh := dp(gtx, 52)
-	ph := vh + hh
-	px, py := (W-pw)/2, (H-ph)/2
+	px, py := (W-pw)/2, (H-vh)/2+dp(gtx, 18)
+	hh := 0
 	st := op.Offset(image.Pt(px, py)).Push(gtx.Ops)
 	g := gtx
-	g.Constraints = layout.Exact(image.Pt(pw, ph))
+	g.Constraints = layout.Exact(image.Pt(pw, vh))
 	a.clk("trpanel").Layout(g, func(gtx C) D {
-		fill := image.Rect(0, 0, pw, ph)
-		paint.FillShape(gtx.Ops, cS1, gfx.SqClip(gtx.Ops, fill, dp(gtx, 26)))
-		paint.FillShape(gtx.Ops, rgb(0, 0, 0), clip.Rect{Min: image.Pt(0, hh), Max: image.Pt(pw, ph)}.Op())
-		layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-			layout.Flexed(1, func(gtx C) D {
-				gtx.Constraints.Min.Y = hh
-				return layout.Center.Layout(gtx, func(gtx C) D {
-					return inset(gtx, 22, 0, 0, 0, func(gtx C) D {
-						return layout.W.Layout(gtx, func(gtx C) D { return a.label(gtx, 16, cInk, "Trailer · "+title, true, 1) })
-					})
-				})
-			}),
-			layout.Rigid(func(gtx C) D {
-				if playing && p != nil {
-					c := a.clk("trplay")
-					if c.Clicked(gtx) {
-						p.TogglePause()
-					}
-					return inset(gtx, 0, 0, 6, 0, func(gtx C) D {
-						return layout.Center.Layout(gtx, func(gtx C) D {
-							ic := "pause"
-							if p.Bool("pause") {
-								ic = "play"
-							}
-							return a.iconBtn(gtx, c, ic, 18, cInk, 40)
-						})
-					})
+		paint.FillShape(gtx.Ops, rgb(0, 0, 0), clip.Rect{Max: image.Pt(pw, vh)}.Op())
+		if status != "" || !playing {
+			layout.Center.Layout(gtx, func(gtx C) D {
+				if status != "" && status != "Loading trailer…" {
+					return a.label(gtx, 15, cMut, status, false, 3)
 				}
-				return D{}
-			}),
-			layout.Rigid(func(gtx C) D {
-				gtx.Constraints.Min.Y = hh
-				return layout.Center.Layout(gtx, func(gtx C) D {
-					return inset(gtx, 0, 0, 10, 0, func(gtx C) D { return a.iconBtn(gtx, a.clk("trclose"), "close", 16, cInk, 40) })
-				})
-			}))
-		return D{Size: image.Pt(pw, ph)}
+				return a.spinner(gtx, dp(gtx, 48), cAcc)
+			})
+		}
+		return D{Size: image.Pt(pw, vh)}
 	})
-	if status != "" || !playing {
-		sv := op.Offset(image.Pt(0, hh)).Push(gtx.Ops)
-		g2 := gtx
-		g2.Constraints = layout.Exact(image.Pt(pw, vh))
-		layout.Center.Layout(g2, func(gtx C) D {
-			if status != "" && status != "Loading trailer…" {
-				return a.label(gtx, 15, cMut, status, false, 3)
-			}
-			return a.spinner(gtx, dp(gtx, 48), cAcc)
-		})
-		sv.Pop()
-	}
 	st.Pop()
+	{
+		cb := op.Offset(image.Pt(px+pw-dp(gtx, 112), py-dp(gtx, 54))).Push(gtx.Ops)
+		g := gtx
+		g.Constraints = layout.Constraints{Max: image.Pt(dp(gtx, 112), dp(gtx, 44))}
+		a.capsuleI(g, a.clk("trclose"), "close", "Close", cS2, cInk, 40)
+		cb.Pop()
+	}
+	_ = title
+	_ = p
 
 	// native video surface sits over the black area
 	rect := image.Rect(px, py+hh, px+pw, py+hh+vh)

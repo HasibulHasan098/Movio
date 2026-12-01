@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"movio/internal/catalog"
+	"movio/internal/util"
 	"net/url"
 	"regexp"
 	"strings"
@@ -60,12 +61,15 @@ func safeURL(raw string) error {
 	return nil
 }
 
-func fetchManifest(u string) (NuvioManifest, error) {
+func fetchManifest(u string) (NuvioManifest, error) { return fetchManifestOpt(u, false) }
+
+// fetchManifestOpt returns the repo manifest; force skips the in-memory copy and re-downloads it.
+func fetchManifestOpt(u string, force bool) (NuvioManifest, error) {
 	if err := safeURL(u); err != nil {
 		return NuvioManifest{}, err
 	}
 	nmu.Lock()
-	if c, ok := mfCache[u]; ok && time.Since(c.t) < 5*time.Minute {
+	if c, ok := mfCache[u]; ok && !force && time.Since(c.t) < 30*time.Minute {
 		nmu.Unlock()
 		return c.m, nil
 	}
@@ -118,4 +122,29 @@ func loadProvider(u string) error {
 	provCache[u] = true
 	nmu.Unlock()
 	return nil
+}
+
+// RefreshManifests re-downloads every configured provider manifest in the background (they can change
+// between releases) at start and then every 30 minutes, so searches never wait for the manifest.
+func RefreshManifests() {
+	go func() {
+		time.Sleep(2 * time.Second) // let the first screen load first
+		for {
+			var wg sync.WaitGroup
+			for _, ad := range catalog.DB.AddonList() {
+				ad := ad
+				wg.Add(1)
+				go func() {
+					defer wg.Done()
+					if _, err := fetchManifestOpt(ad.URL, true); err != nil {
+						util.Dbg("manifest refresh " + ad.Name + ": " + err.Error())
+					} else {
+						util.Dbg("manifest refreshed: " + ad.Name)
+					}
+				}()
+			}
+			wg.Wait()
+			time.Sleep(30 * time.Minute)
+		}
+	}()
 }
