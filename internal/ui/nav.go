@@ -9,7 +9,6 @@ import (
 	"gioui.org/unit"
 	"gioui.org/widget"
 	"image"
-	"movio/internal/catalog"
 	"strings"
 	"time"
 )
@@ -162,22 +161,9 @@ func (a *App) nav(gtx C, r route) {
 }
 
 // submitSearch: Enter on an exact title opens it directly, otherwise show results.
+// submitSearch always shows the list of results (it never jumps straight into one title).
 func (a *App) submitSearch(q string) {
-	var all []catalog.Meta
-	for _, t := range []string{"movie", "series"} {
-		all = append(all, catalog.Search(t, q)...)
-	}
-	best, score := catalog.Meta{}, 0
-	for _, m := range all {
-		if sc := relevance(m.Name, strings.ToLower(q)); sc > score {
-			best, score = m, sc
-		}
-	}
 	a.searchAt = time.Time{}
-	if score >= 800 && best.ID != "" {
-		a.go_(route{kind: "title", typ: best.Type, id: best.ID})
-		return
-	}
 	a.openSearch(q)
 }
 

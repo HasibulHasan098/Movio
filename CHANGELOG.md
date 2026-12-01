@@ -4,6 +4,10 @@ All notable changes to Movio. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Fixed
+- Sources load quickly again: the request cap added in 1.0.2 slowed provider searches, so providers and their scripts are no longer throttled (the first sources appear in about 1.5 seconds). Scripts stay cached on disk and are warmed in the background after a short delay.
+- Pressing Enter in the search box always shows the list of results; it no longer jumps straight into a title that matches exactly.
+
 ## [1.0.2] - 2026-12-02
 
 ### Fixed

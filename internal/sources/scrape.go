@@ -45,7 +45,7 @@ func ScrapeNuvio(source, typ, imdb, s, e string, onBatch func([]*Src)) {
 		return
 	}
 	base := strings.TrimRight(regexp.MustCompile(`/manifest\.json.*$`).ReplaceAllString(source, ""), "/")
-	sem := make(chan struct{}, 8)
+	sem := make(chan struct{}, 16)
 	var wg sync.WaitGroup
 	for _, sc := range scs {
 		sc := sc
@@ -60,7 +60,7 @@ func ScrapeNuvio(source, typ, imdb, s, e string, onBatch func([]*Src)) {
 				return
 			}
 			eng, _ := getEngine()
-			out, err := eng.Run(purl, tmdb, pt, s, e, 18*time.Second)
+			out, err := eng.Run(purl, tmdb, pt, s, e, 12*time.Second)
 			if err != nil {
 				util.Dbg("provider " + sc.ID + ": " + err.Error())
 				return

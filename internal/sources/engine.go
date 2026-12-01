@@ -85,8 +85,6 @@ var scrapeClient = &http.Client{Transport: &http.Transport{
 }}
 
 func jsFetch(u, method string, hdrs map[string]interface{}, body, redirect string) (map[string]interface{}, error) {
-	util.NetAcquire()
-	defer util.NetRelease()
 	var rd io.Reader
 	if body != "" && method != "GET" && method != "HEAD" {
 		rd = strings.NewReader(body)

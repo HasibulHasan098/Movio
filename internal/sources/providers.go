@@ -96,7 +96,7 @@ func fetchManifestOpt(u string, force bool) (NuvioManifest, error) {
 
 // scriptCache keeps provider scripts on disk, so a search does not have to download dozens of files first
 // (that is what made providers time out when many started at once).
-var scriptSem = make(chan struct{}, 5)
+var scriptSem = make(chan struct{}, 16)
 
 func scriptPath(u string) string {
 	h := sha1.Sum([]byte(u))
@@ -190,7 +190,8 @@ func RefreshManifests() {
 					}
 					util.Dbg("manifest refreshed: " + ad.Name)
 					base := strings.TrimRight(regexp.MustCompile(`/manifest\.json.*$`).ReplaceAllString(ad.URL, ""), "/")
-					for _, sc := range mf.Scrapers { // fetch the provider scripts ahead of time, a few at a time
+					time.Sleep(8 * time.Second)
+					for _, sc := range mf.Scrapers { // fetch the provider scripts ahead of time, one at a time
 						if sc.Enabled != nil && !*sc.Enabled || isBlocked(sc.ID, sc.Name) {
 							continue
 						}
