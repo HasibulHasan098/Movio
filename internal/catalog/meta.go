@@ -5,8 +5,11 @@ import (
 	"encoding/json"
 	"fmt"
 	xdraw "golang.org/x/image/draw"
+	_ "golang.org/x/image/webp" // poster/backdrop CDN serves WebP
 	"image"
 	"image/color"
+	_ "image/jpeg"
+	_ "image/png"
 	"io"
 	"movio/internal/util"
 	"net/http"
@@ -157,7 +160,10 @@ func GetMeta(typ, id string) (Meta, error) {
 
 // ---- images: small posters, bounded in-memory cache ----
 type imgEntry struct {
-	img image.Image
+	img     image.Image
+	loading bool
+	fails   int
+	failAt  time.Time
 }
 
 var (
@@ -208,10 +214,17 @@ func Image(u string, redraw func()) image.Image {
 	imu.Lock()
 	if e := icache[u]; e != nil {
 		img := e.img
+		// a failed download is retried (a few times, with a growing pause) instead of staying blank forever
+		if img == nil && !e.loading && e.fails > 0 && e.fails < 5 && time.Since(e.failAt) > time.Duration(e.fails)*3*time.Second {
+			e.loading = true
+			imu.Unlock()
+			go loadImage(u, e, maxW, redraw)
+			return nil
+		}
 		imu.Unlock()
 		return img
 	}
-	e := &imgEntry{}
+	e := &imgEntry{loading: true}
 	icache[u] = e
 	iorder = append(iorder, u)
 	if big { // full-size backdrops are ~8 MB decoded: keep only the 4 most recent
@@ -226,33 +239,47 @@ func Image(u string, redraw func()) image.Image {
 		iorder = iorder[1:]
 	}
 	imu.Unlock()
-	go func() {
-		sem <- struct{}{}
-		defer func() { <-sem }()
-		c := *util.HttpClient
-		c.Timeout = 15 * time.Second
-		req, _ := http.NewRequest("GET", u, nil)
-		req.Header.Set("User-Agent", util.UserAgent)
-		r, err := c.Do(req)
-		if err != nil {
-			return
-		}
-		defer r.Body.Close()
-		if r.StatusCode != 200 {
-			return
-		}
-		if img, _, err := image.Decode(io.LimitReader(r.Body, 8<<20)); err == nil {
-			img = shrink(img, maxW)
-			if strings.Contains(u, "/logo/") {
-				img = whiten(img)
-			}
-			imu.Lock()
-			e.img = img
-			imu.Unlock()
-			redraw()
-		}
-	}()
+	go loadImage(u, e, maxW, redraw)
 	return nil
+}
+
+func loadImage(u string, e *imgEntry, maxW int, redraw func()) {
+	fail := func(why string) {
+		util.Dbg("image " + why + ": " + u)
+		imu.Lock()
+		e.loading, e.fails, e.failAt = false, e.fails+1, time.Now()
+		imu.Unlock()
+		time.AfterFunc(time.Duration(e.fails)*3*time.Second+200*time.Millisecond, redraw) // wake the UI to retry
+	}
+	sem <- struct{}{}
+	defer func() { <-sem }()
+	c := *util.HttpClient
+	c.Timeout = 15 * time.Second
+	req, _ := http.NewRequest("GET", u, nil)
+	req.Header.Set("User-Agent", util.UserAgent)
+	r, err := c.Do(req)
+	if err != nil {
+		fail(err.Error())
+		return
+	}
+	defer r.Body.Close()
+	if r.StatusCode != 200 {
+		fail(fmt.Sprint("HTTP ", r.StatusCode))
+		return
+	}
+	img, _, err := image.Decode(io.LimitReader(r.Body, 8<<20))
+	if err != nil {
+		fail("decode " + err.Error())
+		return
+	}
+	img = shrink(img, maxW)
+	if strings.Contains(u, "/logo/") {
+		img = whiten(img)
+	}
+	imu.Lock()
+	e.img, e.loading = img, false
+	imu.Unlock()
+	redraw()
 }
 
 // shrink downsamples big images so decoded bitmaps stay small in RAM.
