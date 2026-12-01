@@ -12,10 +12,10 @@ import (
 	"regexp"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/anacrolix/torrent"
-	"github.com/anacrolix/torrent/storage"
 )
 
 // Torrent streaming engine: pure Go (anacrolix/torrent), served to mpv over loopback HTTP.
@@ -25,6 +25,9 @@ var (
 	tserver       net.Addr
 	tactive       = map[string]*torrent.Torrent{}
 	tfile         = map[string]*torrent.File{}
+	tpos          = map[string]*atomic.Int64{}
+	tjan          = map[string]*janitor{}
+	tbusy         int // TorrentURL calls in flight (cache must not be purged while one is adding)
 	TorrentStatus = struct {
 		sync.Mutex
 		Text string
@@ -45,11 +48,13 @@ func ensureTorrent() error {
 		return nil
 	}
 	cfg := torrent.NewDefaultClientConfig()
-	cfg.DataDir = filepath.Join(os.TempDir(), "movio-torrents")
+	purgeCache() // leftovers from a crash or kill
+	os.MkdirAll(cacheDir, 0o755)
+	cfg.DataDir = cacheDir
 	cfg.NoUpload = true
 	cfg.Seed = false
 	cfg.ListenPort = 0
-	cfg.DefaultStorage = storage.NewFile(cfg.DataDir)
+	cfg.DefaultStorage = newCacheStorage()
 	c, err := torrent.NewClient(cfg)
 	if err != nil {
 		return err
@@ -75,6 +80,10 @@ func isVideo(p string) bool {
 
 // TorrentURL adds the torrent and returns a loopback URL for the chosen file.
 func TorrentURL(st *Src, season, episode int) (string, error) {
+	tmu.Lock()
+	tbusy++
+	tmu.Unlock()
+	defer func() { tmu.Lock(); tbusy--; tmu.Unlock() }()
 	if err := ensureTorrent(); err != nil {
 		return "", err
 	}
@@ -129,6 +138,9 @@ func TorrentURL(st *Src, season, episode int) (string, error) {
 	tmu.Lock()
 	tactive[key] = t
 	tfile[key] = pick
+	pos := new(atomic.Int64)
+	tpos[key] = pos
+	tjan[key] = startJanitor(t, pick, pos)
 	tmu.Unlock()
 	setTStatus("Buffering…")
 	return "http://" + tserver.String() + "/t/" + key + "/" + url.PathEscape(filepath.Base(pick.Path())), nil
@@ -138,6 +150,7 @@ func serveTorrent(w http.ResponseWriter, r *http.Request) {
 	parts := strings.Split(strings.TrimPrefix(r.URL.Path, "/t/"), "/")
 	tmu.Lock()
 	f := tfile[parts[0]]
+	pos := tpos[parts[0]]
 	tmu.Unlock()
 	if f == nil {
 		http.NotFound(w, r)
@@ -147,7 +160,10 @@ func serveTorrent(w http.ResponseWriter, r *http.Request) {
 	rd.SetResponsive()
 	rd.SetReadahead(24 << 20)
 	defer rd.Close()
-	http.ServeContent(w, r, f.Path(), time.Time{}, rd)
+	if pos == nil {
+		pos = new(atomic.Int64)
+	}
+	http.ServeContent(w, r, f.Path(), time.Time{}, &posReader{Reader: rd, pos: pos})
 }
 
 // TorrentStats returns a one-line progress string and the bytes downloaded so far.
@@ -162,22 +178,49 @@ func TorrentStats() (string, int64) {
 	return "", 0
 }
 
+// StopTorrents drops every active torrent and deletes the cached data.
 func StopTorrents() {
 	tmu.Lock()
 	for k, t := range tactive {
+		if j := tjan[k]; j != nil {
+			j.halt()
+		}
 		t.Drop()
 		delete(tactive, k)
 		delete(tfile, k)
+		delete(tpos, k)
+		delete(tjan, k)
 	}
+	idle := tbusy == 0
 	tmu.Unlock()
+	if idle { // never purge while a new stream is being added (e.g. switching episodes)
+		go func() {
+			time.Sleep(500 * time.Millisecond)
+			tmu.Lock()
+			still := len(tactive) == 0 && tbusy == 0
+			tmu.Unlock()
+			if still {
+				purgeCache()
+			}
+		}()
+	}
 }
 
+// CloseTorrentClient is called on exit: stop everything and remove the cache completely.
 func CloseTorrentClient() {
-	StopTorrents()
+	tmu.Lock()
+	for k, t := range tactive {
+		if j := tjan[k]; j != nil {
+			j.halt()
+		}
+		t.Drop()
+		delete(tactive, k)
+	}
+	tmu.Unlock()
 	if tclient != nil {
 		tclient.Close()
 	}
-	os.RemoveAll(filepath.Join(os.TempDir(), "movio-torrents"))
+	purgeCache()
 }
 
 var defaultTrackers = []string{

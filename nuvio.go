@@ -302,12 +302,19 @@ func serveProxy(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, `{"error":"Unknown or expired stream"}`, 404)
 		return
 	}
-	up, err := upstreamGet(ent.url, ent.headers, r.Header.Get("Range"))
+	rng := r.Header.Get("Range")
+	if strings.Contains(ent.url, "googlevideo.com") {
+		serveYouTube(w, ent, rng)
+		return
+	}
+	up, err := upstreamGet(ent.url, ent.headers, rng)
 	if err != nil {
+		dbg("proxy error: " + err.Error())
 		http.Error(w, err.Error(), 502)
 		return
 	}
 	if up.StatusCode >= 400 {
+		dbg(fmt.Sprintf("proxy upstream %d range=%q url=%.80s", up.StatusCode, rng, ent.url))
 		up.Body.Close()
 		http.Error(w, fmt.Sprintf(`{"error":"Upstream HTTP %d"}`, up.StatusCode), 502)
 		return
@@ -741,4 +748,79 @@ func resetEngine() {
 	provCache = map[string]bool{}
 	nmu.Unlock()
 	debug.FreeOSMemory()
+}
+
+var ytRangeRe = regexp.MustCompile(`^bytes=(\d*)-(\d*)$`)
+
+// serveYouTube answers any Range request for a googlevideo stream by stitching bounded upstream
+// chunks (googlevideo 403s big or open-ended ranges) into one normal 206 response, so mpv sees a plain file.
+func serveYouTube(w http.ResponseWriter, ent *proxyEntry, rng string) {
+	var start, end int64 = 0, -1
+	if m := ytRangeRe.FindStringSubmatch(rng); m != nil {
+		if m[1] != "" {
+			fmt.Sscan(m[1], &start)
+		}
+		if m[2] != "" {
+			fmt.Sscan(m[2], &end)
+		}
+	}
+	const chunk = 1 << 20
+	get := func(a, b int64) (*http.Response, error) {
+		for _, sz := range []int64{chunk, 256 << 10, 64 << 10} {
+			bb := b
+			if bb < 0 || bb-a+1 > sz {
+				bb = a + sz - 1
+			}
+			up, err := upstreamGet(ent.url, ent.headers, fmt.Sprintf("bytes=%d-%d", a, bb))
+			if err != nil {
+				return nil, err
+			}
+			if up.StatusCode != 403 {
+				return up, nil
+			}
+			up.Body.Close()
+			dbg(fmt.Sprintf("proxy 403 bytes=%d-%d", a, bb))
+		}
+		return nil, fmt.Errorf("upstream 403")
+	}
+	up, err := get(start, end)
+	if err != nil || up.StatusCode >= 400 {
+		http.Error(w, "upstream error", 502)
+		if up != nil {
+			up.Body.Close()
+		}
+		return
+	}
+	total := int64(-1)
+	if cr := up.Header.Get("Content-Range"); cr != "" {
+		if i := strings.LastIndex(cr, "/"); i >= 0 {
+			fmt.Sscan(cr[i+1:], &total)
+		}
+	}
+	if total <= 0 {
+		up.Body.Close()
+		http.Error(w, "unknown length", 502)
+		return
+	}
+	last := total - 1
+	if end >= 0 && end < last {
+		last = end
+	}
+	w.Header().Set("Content-Type", up.Header.Get("Content-Type"))
+	w.Header().Set("Accept-Ranges", "bytes")
+	w.Header().Set("Content-Range", fmt.Sprintf("bytes %d-%d/%d", start, last, total))
+	w.Header().Set("Content-Length", fmt.Sprint(last-start+1))
+	w.WriteHeader(206)
+	pos := start
+	for {
+		n, _ := io.Copy(w, up.Body)
+		up.Body.Close()
+		pos += n
+		if n == 0 || pos > last {
+			return
+		}
+		if up, err = get(pos, last); err != nil || up.StatusCode >= 400 {
+			return
+		}
+	}
 }

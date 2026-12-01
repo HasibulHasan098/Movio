@@ -70,6 +70,9 @@ type settingsState struct {
 // ---------- navigation ----------
 
 func (a *App) go_(r route) {
+	if a.trailer.open {
+		a.closeTrailer()
+	}
 	dbg("go " + r.kind + " " + r.typ + " " + r.id)
 	a.mu.Lock()
 	if a.cur.kind != "" {
@@ -352,6 +355,18 @@ func (a *App) layoutApp(gtx C) D {
 	a.toastLayout(gtx)
 	a.maybeTour()
 	a.layoutModal(gtx)
+	a.layoutTrailer(gtx)
+	if a.trailer.open {
+		for {
+			ev, ok := gtx.Event(key.Filter{Name: key.NameEscape})
+			if !ok {
+				break
+			}
+			if ke, is := ev.(key.Event); is && ke.State == key.Press {
+				a.closeTrailer()
+			}
+		}
+	}
 	for {
 		ev, ok := gtx.Event(key.Filter{Name: "K", Required: key.ModCtrl})
 		if !ok {

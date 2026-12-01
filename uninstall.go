@@ -41,6 +41,7 @@ func uninstallApp() {
 	if home, err := os.UserHomeDir(); err == nil {
 		os.Remove(filepath.Join(home, `Desktop\Movio.lnk`))
 	}
+	purgeCache()
 	registry.DeleteKey(registry.CURRENT_USER, uninstallKey)
 	if deleteData {
 		os.RemoveAll(dataDir())

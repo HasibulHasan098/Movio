@@ -756,32 +756,7 @@ func (a *App) pageTitle(gtx C) D {
 		case i == 0:
 			return a.titleHero(gtx, m, r)
 		case i == 1:
-			if len(m.Cast) == 0 && len(m.Director) == 0 {
-				return D{}
-			}
-			chipsOf := func(id, t string, names []string) D {
-				if len(names) == 0 {
-					return D{}
-				}
-				return inset(gtx, 24, 14, 0, 0, func(gtx C) D {
-					return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-						layout.Rigid(func(gtx C) D { return a.label(gtx, 17, cInk, t, true, 1) }),
-						layout.Rigid(func(gtx C) D {
-							return inset(gtx, 0, 6, 0, 0, func(gtx C) D {
-								return a.list(id, layout.Horizontal).Layout(gtx, len(names), func(gtx C, k int) D {
-									return inset(gtx, 0, 0, 6, 0, func(gtx C) D {
-										return wrap(gtx, cS2, -1, func(gtx C) D {
-											return inset(gtx, 14, 6, 14, 6, func(gtx C) D { return a.label(gtx, 14, cInk, names[k], false, 1) })
-										})
-									})
-								})
-							})
-						}))
-				})
-			}
-			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-				layout.Rigid(func(gtx C) D { return chipsOf("cast", "Cast", m.Cast) }),
-				layout.Rigid(func(gtx C) D { return chipsOf("dir", "Director", m.Director) }))
+			return a.aboutPanel(gtx, m)
 		case i == 2:
 			if len(seasons) == 0 {
 				return D{}
@@ -862,17 +837,17 @@ func (a *App) pageTitle(gtx C) D {
 
 func (a *App) titleHero(gtx C, m Meta, r route) D {
 	w := gtx.Constraints.Max.X
-	h := a.size.Y * 55 / 100
-	if h < dp(gtx, 360) {
-		h = dp(gtx, 360)
+	h := a.size.Y * 66 / 100
+	if h < dp(gtx, 440) {
+		h = dp(gtx, 440)
 	}
 	a.cover(gtx, BackdropURL(m.ID, m.Background), w, h, 0)
-	paint.FillShape(gtx.Ops, alpha(rgb(0, 0, 0), 150), clip.Rect{Max: image.Pt(w, h)}.Op())
+	paint.FillShape(gtx.Ops, alpha(rgb(0, 0, 0), 140), clip.Rect{Max: image.Pt(w, h)}.Op())
 	g := gtx
 	g.Constraints = layout.Exact(image.Pt(w, h))
 	layout.Inset{Left: 24, Bottom: 24}.Layout(g, func(gtx C) D {
 		return layout.SW.Layout(gtx, func(gtx C) D {
-			gtx.Constraints.Max.X = dp(gtx, 700)
+			gtx.Constraints.Max.X = dp(gtx, 980)
 			last, has := store.Latest(m.ID)
 			label := "Play"
 			if has && last.T > 10 && last.D > 0 {
@@ -892,7 +867,7 @@ func (a *App) titleHero(gtx C, m Meta, r route) D {
 				a.go_(rt)
 			}
 			if a.clk("ttrailer").Clicked(gtx) && yt != "" {
-				openURL("https://www.youtube.com/watch?v=" + yt)
+				a.openTrailer(yt, m.Name)
 			}
 			if a.clk("tlist").Clicked(gtx) {
 				if store.ToggleList(m.Mini()) {
@@ -920,48 +895,73 @@ func (a *App) titleHero(gtx C, m Meta, r route) D {
 					return inset(gtx, 0, 0, 10, 0, func(gtx C) D { return a.capsuleI(gtx, a.clk(k), ic, label, bg, fg, 44) })
 				})
 			}
-			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-				layout.Rigid(func(gtx C) D {
-					if m.Logo != "" {
-						if _, ok := a.imgOp(m.Logo); ok {
-							return inset(gtx, 0, 0, 0, 4, func(gtx C) D { return a.fit(gtx, m.Logo, dp(gtx, 340), dp(gtx, 110)) })
+			info := func(gtx C) D {
+				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+					layout.Rigid(func(gtx C) D {
+						if m.Logo != "" {
+							if _, ok := a.imgOp(m.Logo); ok {
+								return inset(gtx, 0, 0, 0, 4, func(gtx C) D { return a.fit(gtx, m.Logo, dp(gtx, 340), dp(gtx, 110)) })
+							}
 						}
-					}
-					return a.label(gtx, 36, cInk, m.Name, true, 2)
-				}),
-				layout.Rigid(func(gtx C) D {
-					meta := strings.Join(filterEmpty(m.YearStr(), m.Runtime, strings.Join(firstN(m.Genres, 3), " · ")), "  ·  ")
-					return inset(gtx, 0, 6, 0, 8, func(gtx C) D {
-						return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-							layout.Rigid(func(gtx C) D {
-								if m.Rating == "" {
-									return D{}
-								}
-								return inset(gtx, 0, 0, 10, 0, func(gtx C) D {
+						return a.label(gtx, 36, cInk, m.Name, true, 2)
+					}),
+					layout.Rigid(func(gtx C) D {
+						var kids []layout.FlexChild
+						if m.Rating != "" {
+							kids = append(kids, layout.Rigid(func(gtx C) D {
+								return inset(gtx, 0, 0, 8, 0, func(gtx C) D {
 									return wrap(gtx, cGold, -1, func(gtx C) D {
-										return inset(gtx, 8, 1, 8, 1, func(gtx C) D { return a.label(gtx, 13, rgb(0, 0, 0), "IMDb "+m.Rating, true, 1) })
+										return inset(gtx, 11, 4, 12, 4, func(gtx C) D {
+											return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+												layout.Rigid(func(gtx C) D { return a.ico(gtx, "star", dp(gtx, 14), rgb(0, 0, 0)) }),
+												layout.Rigid(func(gtx C) D {
+													return inset(gtx, 5, 0, 0, 0, func(gtx C) D { return a.label(gtx, 13, rgb(0, 0, 0), m.Rating, true, 1) })
+												}))
+										})
 									})
 								})
-							}),
-							layout.Rigid(func(gtx C) D { return a.label(gtx, 15, rgb(0xdd, 0xd9, 0xd0), meta, false, 1) }))
-					})
-				}),
+							}))
+						}
+						for _, t := range filterEmpty(m.YearStr(), m.Runtime) {
+							t := t
+							kids = append(kids, layout.Rigid(func(gtx C) D {
+								return inset(gtx, 0, 0, 8, 0, func(gtx C) D { return a.chipText(gtx, t, alpha(cS3, 215), cInk) })
+							}))
+						}
+						for _, g := range firstN(m.Genres, 3) {
+							g := g
+							kids = append(kids, layout.Rigid(func(gtx C) D {
+								return inset(gtx, 0, 0, 8, 0, func(gtx C) D { return a.chipText(gtx, g, alpha(cS3, 215), cInk) })
+							}))
+						}
+						return inset(gtx, 0, 8, 0, 12, func(gtx C) D { return layout.Flex{Alignment: layout.Middle}.Layout(gtx, kids...) })
+					}),
+					layout.Rigid(func(gtx C) D {
+						return inset(gtx, 0, 0, 0, 14, func(gtx C) D {
+							gtx.Constraints.Max.X = dp(gtx, 640)
+							return a.label(gtx, 15, rgb(0xee, 0xea, 0xe2), m.Description, false, 5)
+						})
+					}),
+					layout.Rigid(func(gtx C) D {
+						kids := []layout.FlexChild{btn("tplay", "play", label, true)}
+						if yt != "" {
+							kids = append(kids, btn("ttrailer", "playCircle", "Trailer", false))
+						}
+						wic := "add"
+						if inList {
+							wic = "check"
+						}
+						kids = append(kids, btn("tlist", wic, listLabel, false), btn("tpl", "menu", "Playlist", false), btn("timdb", "link", "IMDb", false))
+						return layout.Flex{}.Layout(gtx, kids...)
+					}),
+				)
+			}
+			return layout.Flex{Alignment: layout.End}.Layout(gtx,
 				layout.Rigid(func(gtx C) D {
-					return inset(gtx, 0, 0, 0, 14, func(gtx C) D { return a.label(gtx, 15, rgb(0xdd, 0xd9, 0xd0), m.Description, false, 4) })
+					pw, ph := dp(gtx, 168), dp(gtx, 252)
+					return inset(gtx, 0, 0, 30, 0, func(gtx C) D { return a.cover(gtx, PosterURL(m.ID, m.Poster), pw, ph, dp(gtx, 22)) })
 				}),
-				layout.Rigid(func(gtx C) D {
-					kids := []layout.FlexChild{btn("tplay", "play", label, true)}
-					if yt != "" {
-						kids = append(kids, btn("ttrailer", "playCircle", "Trailer", false))
-					}
-					wic := "add"
-					if inList {
-						wic = "check"
-					}
-					kids = append(kids, btn("tlist", wic, listLabel, false), btn("tpl", "menu", "Playlist", false), btn("timdb", "link", "IMDb", false))
-					return layout.Flex{}.Layout(gtx, kids...)
-				}),
-			)
+				layout.Rigid(info))
 		})
 	})
 	return D{Size: image.Pt(w, h)}

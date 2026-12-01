@@ -9,6 +9,7 @@ import (
 	"gioui.org/io/pointer"
 	"image"
 	"image/png"
+	"net/http"
 	"os"
 	"strconv"
 	"strings"
@@ -165,5 +166,43 @@ func srcTest(arg string) {
 		probeSrc(x)
 		fmt.Printf("%2d %-14s %-6s match=%.2f ok=%v %s ms=%d | %s\n", i+1, x.Source, x.Quality, x.MatchScore, x.OK, x.Health, x.MS, x.Label())
 	}
+	os.Exit(0)
+}
+
+// torrentCacheTest streams a torrent with a small cache cap and prints the cache size (dev:
+// MOVIO_TORRENTTEST=<infohash> MOVIO_CACHE_MB=64). Verifies the rolling cache and the cleanup.
+func torrentCacheTest(hash string) {
+	u, err := TorrentURL(&Src{InfoHash: hash, Torrent: true}, 0, 0)
+	if err != nil {
+		fmt.Println("torrent error:", err)
+		os.Exit(1)
+	}
+	fmt.Println("stream:", u, "cap MB:", cacheCap>>20)
+	go func() {
+		resp, err := http.Get(u)
+		if err != nil {
+			return
+		}
+		defer resp.Body.Close()
+		buf := make([]byte, 256<<10)
+		for {
+			if _, err := resp.Body.Read(buf); err != nil {
+				return
+			}
+			time.Sleep(3 * time.Millisecond) // ~80 MB/s ceiling, mimics a player
+		}
+	}()
+	for i := 0; i < 24; i++ {
+		time.Sleep(5 * time.Second)
+		st, done := TorrentStats()
+		fmt.Printf("t=%3ds downloaded=%4d MB  on-disk=%4d MB  (%s)\n", (i+1)*5, done>>20, cacheBytesOnDisk()>>20, st)
+	}
+	StopTorrents()
+	time.Sleep(3 * time.Second)
+	_, err = os.Stat(cacheDir)
+	fmt.Println("after stop: cache dir exists =", err == nil)
+	CloseTorrentClient()
+	_, err = os.Stat(cacheDir)
+	fmt.Println("after exit cleanup: cache dir exists =", err == nil)
 	os.Exit(0)
 }

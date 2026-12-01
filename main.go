@@ -64,6 +64,7 @@ func main() {
 		uninstallApp()
 		return
 	}
+	go purgeCache()        // remove torrent cache left behind by a crash or kill
 	debug.SetGCPercent(60) // no soft memory limit: a limit below the live heap makes the GC spin at 100% CPU
 	enableEfficiencyMode()
 	store.Load()
@@ -76,6 +77,9 @@ func main() {
 	}
 	if os.Getenv("MOVIO_SHOT") != "" && len(os.Args) > 1 {
 		a.cur = parseRoute(os.Args[1])
+	}
+	if h := os.Getenv("MOVIO_TORRENTTEST"); h != "" {
+		torrentCacheTest(h)
 	}
 	if a := os.Getenv("MOVIO_SRCTEST"); a != "" {
 		srcTest(a)
@@ -125,9 +129,13 @@ func (a *App) loop() error {
 				a.booted = true
 				a.maximized = true
 				setMaximized(e.HWND, true) // open "maximized" like a normal app: taskbar stays visible
+				if id := os.Getenv("MOVIO_TRAILERTEST"); id != "" {
+					go func() { time.Sleep(2 * time.Second); a.openTrailer(id, "Test") }()
+				}
 			}
 			a.inv()
 		case app.DestroyEvent:
+			a.closeTrailer()
 			a.closePlayer()
 			return e.Err
 		case app.FrameEvent:
