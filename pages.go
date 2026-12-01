@@ -353,6 +353,7 @@ func (a *App) layoutApp(gtx C) D {
 	body(gtx)
 	a.nav(gtx, r)
 	a.toastLayout(gtx)
+	a.layoutUpdate(gtx)
 	a.maybeTour()
 	a.layoutModal(gtx)
 	a.layoutTrailer(gtx)

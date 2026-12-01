@@ -49,6 +49,7 @@
 **Small and quick**
 - About 35 MB of memory on the home page; the JavaScript runtime used for source scripts is released after every search.
 - Single file install, no administrator rights, no dependencies.
+- Updates itself: on launch Movio checks the latest GitHub release and offers a one-click update.
 
 ## Install
 

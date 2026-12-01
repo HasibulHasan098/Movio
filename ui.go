@@ -106,6 +106,7 @@ type App struct {
 	modal     modalState
 	maximized bool
 	trailer   trailerState
+	upd       updateState
 	booted    bool
 	needAnim  bool
 	searchAt  time.Time

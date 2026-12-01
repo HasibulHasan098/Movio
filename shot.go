@@ -30,6 +30,9 @@ func (a *App) inv() {
 
 // runShot renders the current route off-screen to a PNG (used to verify the UI without a visible window).
 func runShot(a *App, out string) {
+	if os.Getenv("MOVIO_SHOTUPD") != "" { // dev: show the update card
+		a.upd.stage, a.upd.tag = 1, "1.0.1"
+	}
 	W, H := 1280, 800
 	if v, _ := strconv.Atoi(os.Getenv("MOVIO_SHOTW")); v > 0 {
 		W = v

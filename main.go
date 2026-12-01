@@ -87,6 +87,9 @@ func main() {
 	if out := os.Getenv("MOVIO_SHOT"); out != "" {
 		runShot(a, out)
 	}
+	if os.Getenv("MOVIO_SHOT") == "" {
+		go a.checkUpdate()
+	}
 	a.search.SingleLine = true
 	a.search.Submit = true
 	go func() {
