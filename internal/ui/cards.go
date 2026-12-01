@@ -25,11 +25,11 @@ func (a *App) cardX(gtx C, m catalog.Meta, key string, w int, o cardOpt) D {
 	d := c.Layout(gtx, func(gtx C) D {
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 			layout.Rigid(func(gtx C) D {
-				d := a.cover(gtx, catalog.PosterURL(m.ID, m.Poster), pw, ph, dp(gtx, 14))
+				d := a.cover(gtx, catalog.PosterURL(m.ID, m.Poster), pw, ph, dp(gtx, 18))
 				if m.Rating != "" {
 					st := op.Offset(image.Pt(dp(gtx, 8), ph-dp(gtx, 30))).Push(gtx.Ops)
 					wrap(gtx, cGold, -1, func(gtx C) D {
-						return inset(gtx, 8, 2, 8, 2, func(gtx C) D { return a.label(gtx, 12, rgb(0, 0, 0), m.Rating, true, 1) })
+						return inset(gtx, 9, 3, 9, 3, func(gtx C) D { return a.label(gtx, 12, rgb(0, 0, 0), m.Rating, true, 1) })
 					})
 					st.Pop()
 				}
@@ -41,7 +41,7 @@ func (a *App) cardX(gtx C, m catalog.Meta, key string, w int, o cardOpt) D {
 			}),
 			layout.Rigid(func(gtx C) D {
 				gtx.Constraints.Max.X = pw
-				return inset(gtx, 0, 6, 0, 0, func(gtx C) D { return a.label(gtx, 14, cInk, m.Name, false, 1) })
+				return inset(gtx, 2, 8, 0, 1, func(gtx C) D { return a.label(gtx, 13, cInk, m.Name, true, 1) })
 			}),
 			layout.Rigid(func(gtx C) D {
 				gtx.Constraints.Max.X = pw
@@ -49,7 +49,7 @@ func (a *App) cardX(gtx C, m catalog.Meta, key string, w int, o cardOpt) D {
 				if o.sub != "" {
 					sub = o.sub
 				}
-				return a.label(gtx, 12, cMut, sub, false, 1)
+				return inset(gtx, 2, 0, 0, 0, func(gtx C) D { return a.label(gtx, 12, cMut, sub, false, 1) })
 			}),
 		)
 	})
@@ -77,7 +77,14 @@ func (a *App) cardX(gtx C, m catalog.Meta, key string, w int, o cardOpt) D {
 func (a *App) rowView(gtx C, id, title string, items []catalog.Meta, top bool) D {
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 		layout.Rigid(func(gtx C) D {
-			return inset(gtx, 24, 18, 0, 8, func(gtx C) D { return a.label(gtx, 20, cInk, title, true, 1) })
+			return inset(gtx, 24, 22, 24, 10, func(gtx C) D {
+					return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+						layout.Rigid(func(gtx C) D { // a short accent bar before the heading
+							fillRR(gtx, cAcc, image.Pt(dp(gtx, 4), dp(gtx, 20)), dp(gtx, 2))
+							return D{Size: image.Pt(dp(gtx, 14), dp(gtx, 20))}
+						}),
+						layout.Rigid(func(gtx C) D { return a.label(gtx, 21, cInk, title, true, 1) }))
+				})
 		}),
 		layout.Rigid(func(gtx C) D {
 			l := a.list("row-"+id, layout.Horizontal)

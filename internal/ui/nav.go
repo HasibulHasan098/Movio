@@ -63,7 +63,10 @@ func (a *App) nav(gtx C, r route) {
 				return inset(gtx, 0, 0, 4, 0, func(gtx C) D { return a.capsule(gtx, a.clk("tab"+t.label), t.label, bg, col, 32) })
 			}))
 		}
-		return layout.Flex{}.Layout(gtx, kids...)
+		// the tabs sit together in one soft capsule
+		return wrap(gtx, cS1, -1, func(gtx C) D {
+			return inset(gtx, 4, 3, 0, 3, func(gtx C) D { return layout.Flex{}.Layout(gtx, kids...) })
+		})
 	}
 	right := func(gtx C) D {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
