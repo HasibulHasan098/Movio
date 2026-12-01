@@ -1,6 +1,8 @@
 package main
 
 import (
+	"movio/assets"
+
 	"crypto/rand"
 	"crypto/tls"
 	_ "embed"
@@ -26,11 +28,9 @@ import (
 	urlmod "github.com/dop251/goja_nodejs/url"
 )
 
-//go:embed assets/shims.bundle.js
-var shimsJS string
+var shimsJS = assets.ShimsJS
 
-//go:embed assets/prelude.js
-var preludeJS string
+var preludeJS = assets.PreludeJS
 
 // ---------- JS engine (runs the same Nuvio provider scripts the web adapter runs) ----------
 

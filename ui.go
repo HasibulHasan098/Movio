@@ -1,6 +1,8 @@
 package main
 
 import (
+	"movio/assets"
+
 	"bytes"
 	_ "embed"
 	"image"
@@ -359,8 +361,7 @@ func (a *App) toast(msg string) {
 	a.inv()
 }
 
-//go:embed assets/logo.png
-var logoPNG []byte
+var logoPNG = assets.LogoPNG
 
 var logoOp paint.ImageOp
 var logoOK bool

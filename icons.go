@@ -4,6 +4,8 @@ package main
 // Data is generated at build time by jsrc/icons.mjs into assets/icons.json.
 
 import (
+	"movio/assets"
+
 	_ "embed"
 	"encoding/json"
 	"image"
@@ -20,8 +22,7 @@ import (
 	"gioui.org/op/paint"
 )
 
-//go:embed assets/icons.json
-var iconsJSON []byte
+var iconsJSON = assets.IconsJSON
 
 type iconItem struct {
 	D    string  `json:"d"`

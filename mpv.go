@@ -1,6 +1,8 @@
 package main
 
 import (
+	"movio/assets"
+
 	"compress/gzip"
 	_ "embed"
 	"errors"
@@ -13,8 +15,7 @@ import (
 	"unsafe"
 )
 
-//go:embed assets/libmpv-2.dll.gz
-var mpvDLLgz []byte
+var mpvDLLgz = assets.MpvDLLgz
 
 var (
 	dll                                                                    *syscall.LazyDLL

@@ -1,6 +1,8 @@
 package main
 
 import (
+	"movio/assets"
+
 	_ "embed"
 	"fmt"
 	"image"
@@ -86,8 +88,7 @@ func destroyChild(h uintptr) {
 	go func() { vch <- func() { pDestroyWindow.Call(h) } }()
 }
 
-//go:embed assets/movio.ico
-var icoBytes []byte
+var icoBytes = assets.IcoBytes
 
 var (
 	pCreateIconFromResourceEx = user32.NewProc("CreateIconFromResourceEx")

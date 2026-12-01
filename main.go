@@ -48,7 +48,7 @@ func parseRoute(arg string) route {
 	return route{kind: "home"}
 }
 
-func main() {
+func Run() {
 	if pf := os.Getenv("MOVIO_PPROF"); pf != "" { // dev: CPU profile of seconds 60-75
 		go func() {
 			time.Sleep(60 * time.Second)
