@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://hasibulhasan098.github.io/Movio/sitemap.xml
