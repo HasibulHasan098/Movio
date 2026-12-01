@@ -1,4 +1,4 @@
-package ui
+package gfx
 
 import (
 	"gioui.org/f32"
@@ -14,7 +14,7 @@ const sqSteps = 22
 var sqExp = 2 / math.Pow(2, 1.5)
 
 // sqClip returns a clip shape for a rectangle with superellipse-rounded corners.
-func sqClip(ops *op.Ops, r image.Rectangle, rad int) clip.Op {
+func SqClip(ops *op.Ops, r image.Rectangle, rad int) clip.Op {
 	if rad <= 0 {
 		return clip.Rect(r).Op()
 	}

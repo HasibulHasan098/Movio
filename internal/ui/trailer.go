@@ -9,6 +9,7 @@ import (
 	"gioui.org/op/paint"
 	youtube "github.com/kkdai/youtube/v2"
 	"image"
+	"movio/internal/gfx"
 	"movio/internal/mpv"
 	"movio/internal/proxy"
 	"movio/internal/util"
@@ -194,7 +195,7 @@ func (a *App) layoutTrailer(gtx C) {
 	g.Constraints = layout.Exact(image.Pt(pw, ph))
 	a.clk("trpanel").Layout(g, func(gtx C) D {
 		fill := image.Rect(0, 0, pw, ph)
-		paint.FillShape(gtx.Ops, cS1, sqClip(gtx.Ops, fill, dp(gtx, 26)))
+		paint.FillShape(gtx.Ops, cS1, gfx.SqClip(gtx.Ops, fill, dp(gtx, 26)))
 		paint.FillShape(gtx.Ops, rgb(0, 0, 0), clip.Rect{Min: image.Pt(0, hh), Max: image.Pt(pw, ph)}.Op())
 		layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 			layout.Flexed(1, func(gtx C) D {

@@ -1,3 +1,4 @@
+// Package p2p streams torrent sources through a pure-Go engine; cache.go keeps the on-disk cache under 1 GB and wipes it on exit.
 package p2p
 
 import (

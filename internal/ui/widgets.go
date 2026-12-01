@@ -2,206 +2,25 @@ package ui
 
 import (
 	"bytes"
-	"gioui.org/app"
 	"gioui.org/f32"
 	"gioui.org/font"
-	"gioui.org/font/gofont"
-	"gioui.org/font/opentype"
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/op/paint"
-	"gioui.org/text"
 	"gioui.org/unit"
-	"gioui.org/widget"
 	"gioui.org/widget/material"
 	"image"
 	"image/color"
 	"image/png"
 	"movio/assets"
-	"movio/internal/catalog"
+	"movio/internal/gfx"
 	"movio/internal/sources"
-	"os"
-	"strings"
-	"sync"
-	"time"
 )
-
-type (
-	C = layout.Context
-	D = layout.Dimensions
-)
-
-// PLAINspoken palette (flat, no gradients/shadows) on a Netflix dark base.
-var (
-	cBg   = rgb(0x12, 0x12, 0x12)
-	cS1   = rgb(0x1b, 0x1b, 0x1a)
-	cS2   = rgb(0x24, 0x24, 0x23)
-	cS3   = rgb(0x2e, 0x2e, 0x2c)
-	cInk  = rgb(0xf2, 0xef, 0xe9)
-	cMut  = rgb(0x9a, 0x96, 0x8d)
-	cAcc  = rgb(0xe5, 0x09, 0x14)
-	cGold = rgb(0xff, 0x9f, 0x0a)
-	cOk   = rgb(0x32, 0xd7, 0x4b)
-)
-
-func rgb(r, g, b uint8) color.NRGBA { return color.NRGBA{r, g, b, 255} }
-
-func alpha(c color.NRGBA, a uint8) color.NRGBA { c.A = a; return c }
-
-var iconFace = font.Font{Typeface: "Segoe MDL2 Assets"}
-
-func newTheme() *material.Theme {
-	th := material.NewTheme()
-	var coll []font.FontFace
-	load := func(path string, f font.Font) {
-		b, err := os.ReadFile(path)
-		if err != nil {
-			return
-		}
-		face, err := opentype.Parse(b)
-		if err != nil {
-			return
-		}
-		coll = append(coll, font.FontFace{Font: f, Face: face})
-	}
-	load(`C:\Windows\Fonts\segoeui.ttf`, font.Font{Typeface: "Segoe UI"})
-	load(`C:\Windows\Fonts\segoeuib.ttf`, font.Font{Typeface: "Segoe UI", Weight: font.Bold})
-	load(`C:\Windows\Fonts\segmdl2.ttf`, iconFace)
-	if len(coll) < 2 {
-		coll = append(coll, gofont.Collection()...)
-		th.Face = ""
-	} else {
-		th.Face = "Segoe UI"
-	}
-	baseColl = coll
-	th.Shaper = text.NewShaper(text.NoSystemFonts(), text.WithCollection(coll))
-	th.Palette = material.Palette{Fg: cInk, Bg: cBg, ContrastBg: cAcc, ContrastFg: cInk}
-	return th
-}
-
-type App struct {
-	w    *app.Window
-	th   *material.Theme
-	hwnd uintptr
-	size image.Point
-
-	mu    sync.Mutex
-	stack []route
-	cur   route
-
-	clicks   map[string]*Clk
-	lists    map[string]*layout.List
-	page     layout.List
-	search   widget.Editor
-	imgOps   map[string]paint.ImageOp
-	imgOrder []string
-	bigKeys  []string
-	toastMsg string
-	toastAt  int64
-
-	home      homeState
-	browse    browseState
-	title     titleState
-	lib       libState
-	setting   settingsState
-	pl        *PlayerState
-	modal     modalState
-	maximized bool
-	trailer   trailerState
-	upd       updateState
-	booted    bool
-	needAnim  bool
-	searchAt  time.Time
-	searchQ   string
-}
-
-// Clk wraps widget.Clickable so a click is never lost: Clickable.Layout consumes
-// click events, which broke "Layout first, Clicked afterwards" code paths.
-type Clk struct {
-	widget.Clickable
-	n int
-}
-
-func (c *Clk) drain(gtx C) {
-	for {
-		if _, ok := c.Clickable.Update(gtx); !ok {
-			break
-		}
-		c.n++
-	}
-}
-
-func (c *Clk) Layout(gtx C, w layout.Widget) D {
-	c.drain(gtx)
-	return c.Clickable.Layout(gtx, w)
-}
-
-func (c *Clk) Clicked(gtx C) bool {
-	c.drain(gtx)
-	if c.n > 0 {
-		c.n--
-		return true
-	}
-	return false
-}
-
-func (a *App) clk(k string) *Clk {
-	if c, ok := a.clicks[k]; ok {
-		return c
-	}
-	c := new(Clk)
-	a.clicks[k] = c
-	return c
-}
-
-func (a *App) list(k string, axis layout.Axis) *layout.List {
-	if l, ok := a.lists[k]; ok {
-		return l
-	}
-	l := &layout.List{Axis: axis}
-	a.lists[k] = l
-	return l
-}
-
-func (a *App) imgOp(u string) (paint.ImageOp, bool) {
-	big := strings.Contains(u, "/background/large/")
-	if big {
-		// the decoded image can be evicted by the 4-image cache: drop our op with it
-		if catalog.Image(u, a.inv) == nil {
-			delete(a.imgOps, u)
-			return paint.ImageOp{}, false
-		}
-	}
-	if op, ok := a.imgOps[u]; ok {
-		return op, true
-	}
-	img := catalog.Image(u, a.inv)
-	if img == nil {
-		return paint.ImageOp{}, false
-	}
-	if big {
-		a.bigKeys = append(a.bigKeys, u)
-		if len(a.bigKeys) > 4 {
-			delete(a.imgOps, a.bigKeys[0])
-			a.bigKeys = a.bigKeys[1:]
-		}
-	}
-	o := paint.NewImageOp(img)
-	a.imgOps[u] = o
-	a.imgOrder = append(a.imgOrder, u)
-	if len(a.imgOrder) > 150 { // evict the oldest quarter, never the whole cache (that flickered)
-		for _, k := range a.imgOrder[:40] {
-			delete(a.imgOps, k)
-		}
-		a.imgOrder = a.imgOrder[40:]
-	}
-	return o, true
-}
 
 func dp(gtx C, v int) int { return gtx.Dp(unit.Dp(v)) }
 
 func fillRR(gtx C, col color.NRGBA, sz image.Point, r int) {
-	defer sqClip(gtx.Ops, image.Rectangle{Max: sz}, r).Push(gtx.Ops).Pop()
+	defer gfx.SqClip(gtx.Ops, image.Rectangle{Max: sz}, r).Push(gtx.Ops).Pop()
 	paint.Fill(gtx.Ops, col)
 }
 
@@ -234,10 +53,10 @@ func (a *App) label(gtx C, sz float32, col color.NRGBA, s string, bold bool, lin
 
 func (a *App) icon(gtx C, glyph string, sz float32, col color.NRGBA) D {
 	name := glyph
-	if n, ok := glyphIcon[glyph]; ok {
+	if n, ok := gfx.GlyphIcon[glyph]; ok {
 		name = n
 	}
-	if hasIcon(name) {
+	if gfx.HasIcon(name) {
 		return a.ico(gtx, name, int(float32(gtx.Metric.PxPerSp)*sz*1.05), col)
 	}
 	l := material.Label(a.th, unit.Sp(sz), glyph)
@@ -329,7 +148,7 @@ func (a *App) tip(gtx C, c *Clk, text string, w int) {
 // cover draws an image scaled to cover w×h (pixels) with rounded corners.
 func (a *App) cover(gtx C, url string, w, h, r int) D {
 	sz := image.Pt(w, h)
-	defer sqClip(gtx.Ops, image.Rectangle{Max: sz}, r).Push(gtx.Ops).Pop()
+	defer gfx.SqClip(gtx.Ops, image.Rectangle{Max: sz}, r).Push(gtx.Ops).Pop()
 	paint.Fill(gtx.Ops, a.pulse())
 	if o, ok := a.imgOp(url); ok {
 		is := o.Size()
@@ -349,14 +168,6 @@ func (a *App) cover(gtx C, url string, w, h, r int) D {
 		}
 	}
 	return D{Size: sz}
-}
-
-func (a *App) toast(msg string) {
-	a.mu.Lock()
-	a.toastMsg = msg
-	a.toastAt = nowMs() + 2200
-	a.mu.Unlock()
-	a.inv()
 }
 
 var logoPNG = assets.LogoPNG

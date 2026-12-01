@@ -1,0 +1,162 @@
+package ui
+
+import (
+	"fmt"
+	"gioui.org/layout"
+	"gioui.org/op"
+	"gioui.org/op/clip"
+	"gioui.org/op/paint"
+	"image"
+	"movio/internal/catalog"
+)
+
+func (a *App) card(gtx C, m catalog.Meta, key string, w int) D {
+	return a.cardX(gtx, m, key, w, cardOpt{})
+}
+
+func (a *App) cardX(gtx C, m catalog.Meta, key string, w int, o cardOpt) D {
+	pw := dp(gtx, w)
+	ph := pw * 3 / 2
+	c := a.clk(key)
+	rm := a.clk(key + "-x")
+	if o.remove != nil && rm.Clicked(gtx) {
+		o.remove()
+	}
+	d := c.Layout(gtx, func(gtx C) D {
+		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+			layout.Rigid(func(gtx C) D {
+				d := a.cover(gtx, catalog.PosterURL(m.ID, m.Poster), pw, ph, dp(gtx, 14))
+				if m.Rating != "" {
+					st := op.Offset(image.Pt(dp(gtx, 8), ph-dp(gtx, 30))).Push(gtx.Ops)
+					wrap(gtx, cGold, -1, func(gtx C) D {
+						return inset(gtx, 8, 2, 8, 2, func(gtx C) D { return a.label(gtx, 12, rgb(0, 0, 0), m.Rating, true, 1) })
+					})
+					st.Pop()
+				}
+				if o.pg > 0 {
+					bw := int(float64(pw) * o.pg / 100)
+					paint.FillShape(gtx.Ops, cAcc, clip.Rect{Min: image.Pt(0, ph-dp(gtx, 4)), Max: image.Pt(bw, ph)}.Op())
+				}
+				return d
+			}),
+			layout.Rigid(func(gtx C) D {
+				gtx.Constraints.Max.X = pw
+				return inset(gtx, 0, 6, 0, 0, func(gtx C) D { return a.label(gtx, 14, cInk, m.Name, false, 1) })
+			}),
+			layout.Rigid(func(gtx C) D {
+				gtx.Constraints.Max.X = pw
+				sub := m.YearStr()
+				if o.sub != "" {
+					sub = o.sub
+				}
+				return a.label(gtx, 12, cMut, sub, false, 1)
+			}),
+		)
+	})
+	if o.remove != nil {
+		st := op.Offset(image.Pt(pw-dp(gtx, 32), dp(gtx, 8))).Push(gtx.Ops)
+		rm.Layout(gtx, func(gtx C) D {
+			gtx.Constraints = layout.Exact(image.Pt(dp(gtx, 24), dp(gtx, 24)))
+			return wrap(gtx, alpha(rgb(0, 0, 0), 190), -1, func(gtx C) D {
+				gtx.Constraints = layout.Exact(image.Pt(dp(gtx, 24), dp(gtx, 24)))
+				return layout.Center.Layout(gtx, func(gtx C) D { return a.icon(gtx, "", 12, cInk) })
+			})
+		})
+		st.Pop()
+	}
+	if c.Clicked(gtx) {
+		if o.watch != nil {
+			a.go_(*o.watch)
+		} else {
+			a.go_(route{kind: "title", typ: m.Type, id: m.ID})
+		}
+	}
+	return d
+}
+
+func (a *App) rowView(gtx C, id, title string, items []catalog.Meta, top bool) D {
+	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+		layout.Rigid(func(gtx C) D {
+			return inset(gtx, 24, 18, 0, 8, func(gtx C) D { return a.label(gtx, 20, cInk, title, true, 1) })
+		}),
+		layout.Rigid(func(gtx C) D {
+			l := a.list("row-"+id, layout.Horizontal)
+			prev, next := a.clk("rowl-"+id), a.clk("rowr-"+id)
+			if prev.Clicked(gtx) {
+				l.ScrollBy(-4)
+			}
+			if next.Clicked(gtx) {
+				l.ScrollBy(4)
+			}
+			d := layout.Inset{Left: 24}.Layout(gtx, func(gtx C) D {
+				return l.Layout(gtx, len(items), func(gtx C, i int) D {
+					return inset(gtx, 0, 0, 10, 0, func(gtx C) D {
+						if top {
+							return layout.Flex{Alignment: layout.End}.Layout(gtx,
+								layout.Rigid(func(gtx C) D {
+									return a.label(gtx, 72, cS3, fmt.Sprint(i+1), true, 1)
+								}),
+								layout.Rigid(func(gtx C) D { return a.card(gtx, items[i], fmt.Sprintf("c-%s-%d", id, i), catalog.DB.CardWidth()) }))
+						}
+						return a.card(gtx, items[i], fmt.Sprintf("c-%s-%d", id, i), catalog.DB.CardWidth())
+					})
+				})
+			})
+			// scroll arrows, vertically centred on the posters
+			bs := dp(gtx, 44)
+			y := (d.Size.Y - bs) / 2
+			arrow := func(c *Clk, ic string, x int) {
+				st := op.Offset(image.Pt(x, y)).Push(gtx.Ops)
+				g := gtx
+				g.Constraints = layout.Exact(image.Pt(bs, bs))
+				c.Layout(g, func(gtx C) D {
+					fillRR(gtx, alpha(rgb(0, 0, 0), 230), image.Pt(bs, bs), bs/2)
+					return layout.Center.Layout(gtx, func(gtx C) D { return a.ico(gtx, ic, dp(gtx, 20), cInk) })
+				})
+				st.Pop()
+			}
+			if l.Position.First > 0 || l.Position.Offset > 0 {
+				arrow(prev, "arrowLeft", dp(gtx, 8))
+			}
+			if l.Position.BeforeEnd {
+				arrow(next, "arrowRight", gtx.Constraints.Max.X-bs-dp(gtx, 8))
+			}
+			return d
+		}),
+	)
+}
+
+func firstN(s []string, n int) []string {
+	if len(s) > n {
+		return s[:n]
+	}
+	return s
+}
+
+// skeletonRow: breathing placeholder cards shown while a catalog row loads.
+func (a *App) skeletonRow(gtx C, i int) D {
+	cw := catalog.DB.CardWidth()
+	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+		layout.Rigid(func(gtx C) D {
+			return inset(gtx, 24, 18, 0, 8, func(gtx C) D {
+				sz := image.Pt(dp(gtx, 170+30*(i%2)), dp(gtx, 20))
+				fillRR(gtx, a.pulse(), sz, dp(gtx, 10))
+				return D{Size: sz}
+			})
+		}),
+		layout.Rigid(func(gtx C) D {
+			return inset(gtx, 24, 0, 0, 0, func(gtx C) D {
+				var kids []layout.FlexChild
+				for k := 0; k < 9; k++ {
+					kids = append(kids, layout.Rigid(func(gtx C) D {
+						return inset(gtx, 0, 0, 10, 0, func(gtx C) D {
+							sz := image.Pt(dp(gtx, cw), dp(gtx, cw)*3/2)
+							fillRR(gtx, a.pulse(), sz, dp(gtx, 14))
+							return D{Size: sz}
+						})
+					}))
+				}
+				return layout.Flex{}.Layout(gtx, kids...)
+			})
+		}))
+}

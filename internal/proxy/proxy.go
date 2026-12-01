@@ -1,3 +1,4 @@
+// Package proxy is the local loopback server: it proxies stream URLs with custom headers (and YouTube range stitching) for the player.
 package proxy
 
 import (

@@ -1,3 +1,4 @@
+// Package catalog fetches titles and images (Cinemeta, posters) and stores the user data (watchlist, progress, profiles).
 package catalog
 
 import (

@@ -1,3 +1,4 @@
+// Package winapi wraps the Win32 calls Movio needs: the native video child window, fullscreen, window icon, efficiency mode.
 package winapi
 
 import (

@@ -9,6 +9,7 @@ import (
 	"gioui.org/unit"
 	"movio/internal/catalog"
 	"movio/internal/p2p"
+	"movio/internal/uninstall"
 	"movio/internal/util"
 	"movio/internal/winapi"
 	"os"
@@ -64,7 +65,7 @@ func Run() {
 		}()
 	}
 	if len(os.Args) > 1 && os.Args[1] == "--uninstall" {
-		uninstallApp()
+		uninstall.UninstallApp()
 		return
 	}
 	go p2p.PurgeCache()    // remove torrent cache left behind by a crash or kill

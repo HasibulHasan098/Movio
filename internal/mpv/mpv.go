@@ -1,3 +1,4 @@
+// Package mpv loads libmpv (embedded, unpacked on first run) and exposes a small Player API.
 package mpv
 
 import (

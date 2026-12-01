@@ -1,0 +1,103 @@
+// Package ui is the Gio user interface: the App, router, pages, player and dialogs.
+package ui
+
+import (
+	"gioui.org/app"
+	"gioui.org/layout"
+	"gioui.org/op/paint"
+	"gioui.org/widget"
+	"gioui.org/widget/material"
+	"image"
+	"movio/internal/catalog"
+	"strings"
+	"sync"
+	"time"
+)
+
+type App struct {
+	w    *app.Window
+	th   *material.Theme
+	hwnd uintptr
+	size image.Point
+
+	mu    sync.Mutex
+	stack []route
+	cur   route
+
+	clicks   map[string]*Clk
+	lists    map[string]*layout.List
+	page     layout.List
+	search   widget.Editor
+	imgOps   map[string]paint.ImageOp
+	imgOrder []string
+	bigKeys  []string
+	toastMsg string
+	toastAt  int64
+
+	home      homeState
+	browse    browseState
+	title     titleState
+	lib       libState
+	setting   settingsState
+	pl        *PlayerState
+	modal     modalState
+	maximized bool
+	trailer   trailerState
+	upd       updateState
+	booted    bool
+	needAnim  bool
+	searchAt  time.Time
+	searchQ   string
+}
+
+func (a *App) list(k string, axis layout.Axis) *layout.List {
+	if l, ok := a.lists[k]; ok {
+		return l
+	}
+	l := &layout.List{Axis: axis}
+	a.lists[k] = l
+	return l
+}
+
+func (a *App) imgOp(u string) (paint.ImageOp, bool) {
+	big := strings.Contains(u, "/background/large/")
+	if big {
+		// the decoded image can be evicted by the 4-image cache: drop our op with it
+		if catalog.Image(u, a.inv) == nil {
+			delete(a.imgOps, u)
+			return paint.ImageOp{}, false
+		}
+	}
+	if op, ok := a.imgOps[u]; ok {
+		return op, true
+	}
+	img := catalog.Image(u, a.inv)
+	if img == nil {
+		return paint.ImageOp{}, false
+	}
+	if big {
+		a.bigKeys = append(a.bigKeys, u)
+		if len(a.bigKeys) > 4 {
+			delete(a.imgOps, a.bigKeys[0])
+			a.bigKeys = a.bigKeys[1:]
+		}
+	}
+	o := paint.NewImageOp(img)
+	a.imgOps[u] = o
+	a.imgOrder = append(a.imgOrder, u)
+	if len(a.imgOrder) > 150 { // evict the oldest quarter, never the whole cache (that flickered)
+		for _, k := range a.imgOrder[:40] {
+			delete(a.imgOps, k)
+		}
+		a.imgOrder = a.imgOrder[40:]
+	}
+	return o, true
+}
+
+func (a *App) toast(msg string) {
+	a.mu.Lock()
+	a.toastMsg = msg
+	a.toastAt = nowMs() + 2200
+	a.mu.Unlock()
+	a.inv()
+}

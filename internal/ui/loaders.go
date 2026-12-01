@@ -1,0 +1,201 @@
+package ui
+
+import (
+	"movio/internal/catalog"
+	"sort"
+	"strings"
+	"time"
+)
+
+func (a *App) loadHome() {
+	a.mu.Lock()
+	if a.home.loaded {
+		a.mu.Unlock()
+		return
+	}
+	a.home.loaded = true
+	a.mu.Unlock()
+	type job struct {
+		title, typ, cat, genre string
+		top                    bool
+	}
+	jobs := []job{
+		{"Top 10 Today", "movie", "top", "", true},
+		{"Trending Movies", "movie", "top", "", false},
+		{"Trending Series", "series", "top", "", false},
+		{"Anime & Animation", "series", "top", "Animation", false},
+	}
+	for _, g := range []string{"Action", "Comedy", "Horror", "Sci-Fi", "Thriller", "Romance", "Documentary", "Fantasy"} {
+		jobs = append(jobs, job{g + " Movies", "movie", "top", g, false})
+	}
+	jobs = append(jobs, job{"Drama Series", "series", "top", "Drama", false}, job{"Crime Series", "series", "top", "Crime", false}, job{"Comedy Series", "series", "top", "Comedy", false})
+	for i, j := range jobs {
+		extra := map[string]string{}
+		if j.genre != "" {
+			extra["genre"] = j.genre
+		}
+		items, err := catalog.Catalog(j.typ, j.cat, extra)
+		if err != nil || len(items) == 0 {
+			continue
+		}
+		if j.top && len(items) > 10 {
+			items = items[:10]
+		}
+		a.mu.Lock()
+		a.home.rows = append(a.home.rows, row{j.title, items, j.top})
+		if i == 2 { // movies + series loaded: build hero list
+			var hs []catalog.Meta
+			for _, r := range a.home.rows {
+				if r.title == "Trending Movies" || r.title == "Trending Series" {
+					for k := 0; k < len(r.items) && k < 4; k++ {
+						if r.items[k].Background != "" {
+							hs = append(hs, r.items[k])
+						}
+					}
+				}
+			}
+			sort.SliceStable(hs, func(x, y int) bool { return hs[x].Rating > hs[y].Rating })
+			if len(hs) > 7 {
+				hs = hs[:7]
+			}
+			a.home.heroes = hs
+			a.home.heroAt = time.Now()
+		}
+		a.mu.Unlock()
+		a.inv()
+	}
+}
+
+func (a *App) loadBrowse(r route) {
+	key := r.typ + "|" + r.genre + "|" + r.query + "|" + r.year
+	a.mu.Lock()
+	if a.browse.key == key && len(a.browse.items) > 0 {
+		a.mu.Unlock()
+		return
+	}
+	a.browse.key, a.browse.loading, a.browse.items = key, true, nil
+	a.mu.Unlock()
+	var items []catalog.Meta
+	seen := map[string]bool{}
+	add := func(l []catalog.Meta) {
+		for _, m := range l {
+			if !seen[m.ID] {
+				seen[m.ID] = true
+				items = append(items, m)
+			}
+		}
+	}
+	types := []string{"movie", "series"}
+	if r.typ == "movie" || r.typ == "series" {
+		types = []string{r.typ}
+	}
+	genre := r.genre
+	if r.typ == "anime" {
+		types = []string{"series", "movie"}
+		genre = "Animation"
+	}
+	for _, t := range types {
+		extra := map[string]string{}
+		if r.query != "" {
+			extra["search"] = r.query
+		} else if genre != "" {
+			extra["genre"] = genre
+		}
+		if l, err := catalog.Catalog(t, "top", extra); err == nil {
+			add(l)
+		}
+		if r.query == "" {
+			for _, skip := range []string{"50", "100"} {
+				e2 := map[string]string{"skip": skip}
+				if genre != "" {
+					e2["genre"] = genre
+				}
+				if l, err := catalog.Catalog(t, "top", e2); err == nil {
+					add(l)
+				}
+			}
+		}
+	}
+	if r.year != "" {
+		var f []catalog.Meta
+		for _, m := range items {
+			if strings.HasPrefix(m.YearStr(), r.year) {
+				f = append(f, m)
+			}
+		}
+		items = f
+	}
+	if r.query != "" {
+		q := strings.ToLower(r.query)
+		sort.SliceStable(items, func(i, j int) bool {
+			return relevance(items[i].Name, q) > relevance(items[j].Name, q)
+		})
+	}
+	a.mu.Lock()
+	a.browse.items = items
+	a.browse.loading = false
+	a.mu.Unlock()
+	a.inv()
+}
+
+func relevance(name, q string) int {
+	n := strings.ToLower(name)
+	switch {
+	case n == q:
+		return 1000
+	case strings.HasPrefix(n, q):
+		return 800
+	case strings.Contains(n, q):
+		return 600
+	}
+	return 0
+}
+
+func (a *App) loadTitle(r route) {
+	a.mu.Lock()
+	if a.title.id == r.id && a.title.meta != nil {
+		a.mu.Unlock()
+		return
+	}
+	a.title = titleState{id: r.id, loading: true}
+	a.mu.Unlock()
+	m, err := catalog.GetMeta(r.typ, r.id)
+	a.mu.Lock()
+	a.title.loading = false
+	if err != nil || m.Name == "" {
+		a.title.err = "Couldn't load this title."
+	} else {
+		a.title.meta = &m
+		a.title.season = 1
+		if lp, ok := catalog.DB.Latest(m.ID); ok && lp.Season > 0 {
+			a.title.season = lp.Season
+		}
+		for _, v := range m.Videos {
+			if lp, ok := catalog.DB.Latest(m.ID); ok && lp.Season > 0 {
+				break
+			}
+			if v.Season > 0 {
+				a.title.season = v.Season
+				break
+			}
+		}
+	}
+	a.mu.Unlock()
+	a.inv()
+	if err == nil && len(m.Genres) > 0 {
+		if l, e := catalog.Catalog(r.typ, "top", map[string]string{"genre": m.Genres[0]}); e == nil {
+			var f []catalog.Meta
+			for _, x := range l {
+				if x.ID != m.ID {
+					f = append(f, x)
+				}
+			}
+			a.mu.Lock()
+			if a.title.id == r.id {
+				a.title.more = f
+			}
+			a.mu.Unlock()
+			a.inv()
+		}
+	}
+}

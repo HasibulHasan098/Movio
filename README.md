@@ -98,10 +98,19 @@ cd Movio
 
 | Path | What it is |
 | --- | --- |
-| `*.go` | The app: UI (`ui.go`, `pages*.go`, `player*.go`), sources (`nuvio.go`, `rank.go`, `player_core.go`), libmpv binding (`mpv.go`), torrents (`torrent.go`) |
-| `assets/` | Embedded files: libmpv (compressed), logo and icon, icon set, cheerio/crypto-js bundle used by Nuvio scripts |
+| `main.go` | Entry point (calls `ui.Run`) |
+| `internal/ui` | The Gio interface, one file per component: `home`, `browse`, `library`, `settings`, `title*`, `player*`, `sources_panel`, `trailer`, `updater`, `nav`, `modal`, `router`, `theme`, `widgets` |
+| `internal/sources` | Finds and ranks streams: Nuvio engine and providers (`engine`, `providers`, `streams`, `scrape`), title matching, scoring and ranking |
+| `internal/catalog` | Titles and images (`meta`) and user data: watchlist, progress, profiles (`store`) |
+| `internal/p2p` | Torrent streaming and the rolling 1 GB cache |
+| `internal/proxy` | Local loopback server that proxies streams for the player |
+| `internal/mpv` | libmpv binding (embedded, unpacked on first run) |
+| `internal/winapi` | Win32 helpers: video child window, fullscreen, window icon |
+| `internal/gfx` | SVG icon set and squircle clip |
+| `internal/uninstall`, `internal/util` | Uninstaller; shared helpers and version |
+| `assets/` | Embedded files: libmpv (compressed), logo and icon, icon set, cheerio/crypto-js bundle |
 | `installer/` | The setup program (embeds `Movio.exe`) |
-| `tools/` | Dev helpers: `banner` (README banner), `mklogo` (logo and icon from SVG), `mksyso` (exe icon resource) |
+| `tools/` | Dev helpers: `banner`, `mklogo`, `mksyso` |
 | `docs/` | README images |
 
 ### Dev helpers

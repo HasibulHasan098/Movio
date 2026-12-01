@@ -1,4 +1,5 @@
-package ui
+// Package uninstall removes Movio (shortcuts, registry entry, cache, files) when run with --uninstall.
+package uninstall
 
 import (
 	"golang.org/x/sys/windows/registry"
@@ -23,7 +24,7 @@ func messageBox(title, text string, flags uintptr) int {
 }
 
 // uninstallApp is run by "Movio.exe --uninstall" (the entry Windows shows in Apps & features).
-func uninstallApp() {
+func UninstallApp() {
 	const mbYesNo, mbIconQuestion, idYes = 0x4, 0x20, 6
 	if messageBox("Uninstall Movio", "Remove Movio from this PC?", mbYesNo|mbIconQuestion) != idYes {
 		return

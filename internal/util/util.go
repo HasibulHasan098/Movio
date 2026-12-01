@@ -1,3 +1,4 @@
+// Package util holds small shared helpers: logging, HTTP client, data directory, version.
 package util
 
 import (
