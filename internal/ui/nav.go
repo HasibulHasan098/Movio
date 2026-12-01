@@ -58,7 +58,7 @@ func (a *App) nav(gtx C, r route) {
 			kids = append(kids, layout.Rigid(func(gtx C) D {
 				col, bg := cMut, alpha(cS2, 0)
 				if on {
-					col, bg = cInk, cS2
+					col, bg = cBg, cInk
 				}
 				return inset(gtx, 0, 0, 4, 0, func(gtx C) D { return a.capsule(gtx, a.clk("tab"+t.label), t.label, bg, col, 32) })
 			}))
