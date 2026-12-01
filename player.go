@@ -288,7 +288,10 @@ func (a *App) layoutPlayer(gtx C) D {
 	if panel != "" {
 		panelW = dp(gtx, 420)
 	}
-	if pl.full || pl.pip || pl.lock {
+	if pl.full {
+		topH = 0 // fullscreen has no title bar, but the side panels still open
+	}
+	if pl.pip || pl.lock {
 		topH, panelW = 0, 0
 	}
 	if !visible {
