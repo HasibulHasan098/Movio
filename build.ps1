@@ -3,7 +3,7 @@
 param([string]$Version = "1.0.0")
 $ErrorActionPreference = "Stop"
 $env:CGO_ENABLED = "0"
-$flags = "-s -w -H windowsgui -X main.version=$Version"
+$flags = "-s -w -H windowsgui -X main.version=$Version -X movio/internal/util.Version=$Version"
 
 New-Item -ItemType Directory -Force dist, installer/payload | Out-Null
 
