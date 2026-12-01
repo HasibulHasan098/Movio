@@ -62,7 +62,8 @@ h1,h2,h3,p{margin:0}
 .btn svg{width:16px;height:16px;flex:none}
 
 /* top bar */
-.top{position:fixed;top:env(safe-area-inset-top,0px);left:0;right:0;z-index:40;height:50px;display:flex;align-items:center;justify-content:space-between;gap:16px;padding-inline:max(14px,env(safe-area-inset-left,0px));color:var(--ink);transition:background .3s,color .3s}
+.top{position:fixed;top:env(safe-area-inset-top,0px);left:0;right:0;z-index:40;height:50px;display:flex;align-items:center;justify-content:space-between;gap:16px;padding-inline:max(14px,env(safe-area-inset-left,0px));color:#fff;transition:background .3s,color .3s}
+.top.solid{color:var(--ink)}
 .top.solid{background:var(--paper);color:var(--ink)}
 .top .l{display:flex;align-items:center;gap:26px}
 .top .brand{display:flex;align-items:center;gap:8px;text-decoration:none;font-weight:700;font-size:15px}
@@ -216,6 +217,37 @@ body{transition:background-color .9s ease}
 .thint{position:absolute;left:50%;top:80px;transform:translateX(-50%);color:#fff;font-size:15px;opacity:.8}
 .tfade{position:absolute;inset:0;background:#dcdccf;opacity:0;pointer-events:none}
 @media (max-width:900px){.tun{height:420vh}}
+
+/* painted-style hero: layered depth, figure that blinks, camera dives in on scroll */
+.hero{height:260vh;perspective:none;overflow:visible;background:var(--forest);min-height:0}
+.mini{opacity:0;transition:opacity .4s,color .3s}.past .mini{opacity:1}
+.hsticky{position:sticky;top:0;height:100svh;overflow:hidden;background:#1b2a25}
+.scene{position:absolute;inset:0;perspective:1400px;perspective-origin:50% 42%}
+.rig{position:absolute;inset:0;transform-style:preserve-3d;transform-origin:50% 40%;
+  transform:rotateY(calc(var(--mx,0)*7deg)) rotateX(calc(var(--my,0)*-5deg)) translateZ(calc(var(--pz,0)*1px));will-change:transform}
+.ly{position:absolute;inset:0;transform-style:preserve-3d;transform:translateZ(calc(var(--zn)*1px)) scale(calc((1400 - var(--zn))/1400));pointer-events:none}
+.bgsvg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.sc{position:absolute;border-radius:12px;display:block;transform:rotateY(var(--ry,0deg)) rotateZ(var(--rz,0deg));animation:bob 9s ease-in-out infinite;will-change:transform,filter}
+.ly:nth-child(3) .sc{animation-delay:-3s}.ly:nth-child(5) .sc{animation-delay:-5s}.ly:nth-child(6) .sc{animation-delay:-7s}
+@keyframes bob{50%{translate:0 -14px}}
+.fig svg{position:absolute;left:50%;bottom:-2vh;height:96vh;width:auto;max-width:96vw;transform:translateX(-50%)}
+#dust{position:absolute;inset:0;width:100%;height:100%}
+.htext{position:absolute;left:max(14px,env(safe-area-inset-left,0px));bottom:10vh;z-index:5;color:#fff;max-width:340px;display:flex;flex-direction:column;gap:14px;align-items:flex-start;transition:opacity .2s}
+.htext .ht{font-weight:700;font-size:clamp(26px,3.4vw,44px);line-height:1;letter-spacing:-.025em}
+.htext .ht em{font-family:var(--serif);font-style:italic;font-weight:400}
+.htext p{font-size:16px;opacity:.85;max-width:28ch}
+.hdive{position:absolute;right:max(16px,env(safe-area-inset-right,0px));bottom:8vh;color:#fff;font-size:14px;opacity:.7}
+.hfade{position:absolute;inset:0;background:var(--forest);opacity:0;pointer-events:none}
+/* torn, pixelated section edges that drift with the scroll */
+.ch,.end{position:relative;margin-top:-140px;padding-top:calc(clamp(90px,13vh,150px) + 140px)}
+.end{padding-top:calc(clamp(90px,14vh,160px) + 140px)}
+.torn{-webkit-mask:var(--edge) var(--off,0px) 0/1200px 140px repeat-x,linear-gradient(#000,#000) 0 139px/100% calc(100% - 139px) no-repeat;mask:var(--edge) var(--off,0px) 0/1200px 140px repeat-x,linear-gradient(#000,#000) 0 139px/100% calc(100% - 139px) no-repeat}
+.ch.c1,.ch.c2,.ch.c3,.ch.c4,.ch.c5,.ch.c6,.ch.c7{background:revert-layer}
+.c1{background:var(--sage)!important}.c2{background:var(--paper)!important}.c3{background:var(--mist)!important}.c4{background:var(--blush)!important}.c5{background:var(--sand)!important}.c6{background:var(--sage)!important}.c7{background:var(--mist)!important}
+.tun{z-index:1}
+.ch:nth-of-type(n){z-index:2}
+@media (max-width:900px){.hero{height:230vh}.fig svg{height:80vh}.sc{width:40vw!important}.htext{bottom:6vh}.hdive{display:none}}
+@media (prefers-reduced-motion:reduce){.sc{animation:none}}
 </style>
 </head>
 <body>
@@ -244,14 +276,55 @@ body{transition:background-color .9s ease}
 
 <main>
 <section class="hero" id="hero" aria-label="Movio">
-  <figure class="scr s1"><img src="img/home.jpg" alt="Movio home screen" width="1600" height="1000" fetchpriority="high"></figure>
-  <figure class="scr s2"><img src="img/title.jpg" alt="Movio title page for Inception" width="1600" height="1000" fetchpriority="high"></figure>
-  <figure class="scr s3"><img src="img/series.jpg" alt="Movio series page" width="1600" height="1000"></figure>
-  <figure class="scr s4"><img src="img/browse.jpg" alt="Movio browse page" width="1600" height="1000"></figure>
-  <div class="tint"></div>
-  <div class="frame">
-    <svg viewBox="0 0 340 460" preserveAspectRatio="none" aria-hidden="true"><rect x=".5" y=".5" width="339" height="459"/></svg>
-    <div class="t">The Ad-<em>fr</em>ee<br>Edition<small>Movies, series and anime on Windows. A native app with a real player inside.</small></div>
+  <div class="hsticky">
+    <div class="scene" id="scene">
+      <div class="rig" id="rig">
+        <div class="ly" style="--zn:-420"><svg class="bgsvg" id="curtains" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg></div>
+        <div class="ly" style="--zn:-230"><img class="sc" style="left:5vw;top:15vh;width:30vw;--rz:-7deg;--ry:22deg" src="img/home.jpg" alt="Movio home screen" width="1600" height="1000" fetchpriority="high"></div>
+        <div class="ly" style="--zn:-130"><img class="sc" style="right:4vw;top:9vh;width:28vw;--rz:6deg;--ry:-24deg" src="img/title.jpg" alt="Movio title page" width="1600" height="1000" fetchpriority="high"></div>
+        <div class="ly fig" style="--zn:0">
+          <svg id="figure" viewBox="0 0 600 760" preserveAspectRatio="xMidYMax meet" role="img" aria-label="A person watching movies, blinking and following your cursor">
+            <defs>
+              <clipPath id="eyeLc"><path d="M225 318 Q255 294 285 318 Q255 338 225 318Z"/></clipPath>
+              <clipPath id="eyeRc"><path d="M315 318 Q345 294 375 318 Q345 338 315 318Z"/></clipPath>
+              <clipPath id="headc"><ellipse cx="300" cy="300" rx="108" ry="135"/></clipPath>
+            </defs>
+            <g id="body">
+              <path d="M40 760 C52 636 140 596 232 580 L368 580 C460 596 548 636 560 760Z" fill="#7b1f2b"/>
+              <path d="M255 440 L345 440 L350 585 C322 612 278 612 250 585Z" fill="#d9a58d"/>
+              <path d="M232 580 L300 664 L368 580 L346 566 L300 622 L254 566Z" fill="#efe6d6"/>
+              <path d="M40 760 C52 636 140 596 232 580 L254 566 L300 622 L300 760Z" fill="#661a25"/>
+            </g>
+            <g id="head">
+              <ellipse cx="192" cy="322" rx="17" ry="29" fill="#e0aa92"/><ellipse cx="408" cy="322" rx="17" ry="29" fill="#e0aa92"/>
+              <ellipse cx="300" cy="300" rx="108" ry="135" fill="#ecbfa6"/>
+              <g clip-path="url(#headc)">
+                <path d="M192 160 L300 160 L300 440 L190 440Z" fill="#dba78e" opacity=".55"/>
+                <path id="wash" d="M396 226 L414 262 L416 366 L398 404 Q378 320 396 226Z" fill="#7aa8ff" opacity=".2"/>
+              </g>
+              <path d="M184 292 C172 168 238 114 305 114 C384 114 436 170 416 292 C402 236 372 204 332 198 C292 214 236 214 206 244 C196 260 190 274 184 292Z" fill="#1d1612"/>
+              <path d="M196 232 C190 200 206 160 250 140" stroke="#33261e" stroke-width="5" fill="none" stroke-linecap="round" opacity=".7"/>
+            </g>
+            <g id="feat">
+              <path d="M220 283 Q254 266 289 281" stroke="#1d1612" stroke-width="8" fill="none" stroke-linecap="round" id="browL"/>
+              <path d="M311 281 Q346 266 380 283" stroke="#1d1612" stroke-width="8" fill="none" stroke-linecap="round" id="browR"/>
+              <g clip-path="url(#eyeLc)"><rect x="215" y="290" width="80" height="52" fill="#f7f3ea"/><g id="pupL"><circle cx="255" cy="318" r="12" fill="#4a2e1d"/><circle cx="255" cy="318" r="6" fill="#120b07"/><circle cx="259" cy="313" r="3" fill="#fff"/></g><rect id="lidL" x="215" y="290" width="80" height="0" fill="#ecbfa6"/></g>
+              <g clip-path="url(#eyeRc)"><rect x="305" y="290" width="80" height="52" fill="#f7f3ea"/><g id="pupR"><circle cx="345" cy="318" r="12" fill="#4a2e1d"/><circle cx="345" cy="318" r="6" fill="#120b07"/><circle cx="349" cy="313" r="3" fill="#fff"/></g><rect id="lidR" x="305" y="290" width="80" height="0" fill="#ecbfa6"/></g>
+              <path d="M225 318 Q255 294 285 318" stroke="#1d1612" stroke-width="3.5" fill="none" stroke-linecap="round"/><path d="M315 318 Q345 294 375 318" stroke="#1d1612" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+              <path d="M300 322 L291 376 Q300 386 311 376" stroke="#c78a71" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+              <path id="mouth" d="M267 414 Q300 430 333 414" stroke="#a63f49" stroke-width="6" fill="none" stroke-linecap="round"/>
+              <circle cx="238" cy="378" r="20" fill="#e58b7a" opacity=".25"/><circle cx="362" cy="378" r="20" fill="#e58b7a" opacity=".25"/>
+            </g>
+          </svg>
+        </div>
+        <div class="ly" style="--zn:190"><img class="sc" style="left:10vw;bottom:6vh;width:17vw;--rz:5deg;--ry:30deg" src="img/series.jpg" alt="Movio series page" width="1600" height="1000"></div>
+        <div class="ly" style="--zn:260"><img class="sc" style="right:9vw;bottom:10vh;width:15vw;--rz:-5deg;--ry:-30deg" src="img/browse.jpg" alt="Movio browse page" width="1600" height="1000"></div>
+        <div class="ly" style="--zn:330"><canvas id="dust" aria-hidden="true"></canvas></div>
+      </div>
+    </div>
+    <div class="htext"><div class="ht">The Ad-<em>fr</em>ee<br>Edition</div><p>Movies, series and anime on Windows. A native app with a real player inside.</p><a class="btn cta white" href="https://github.com/HasibulHasan098/Movio/releases/latest">Download Movio</a></div>
+    <div class="hdive">Scroll to dive in</div>
+    <div class="hfade" id="hfade"></div>
   </div>
 </section>
 
@@ -267,7 +340,7 @@ body{transition:background-color .9s ease}
 </section>
 
 <!-- I -->
-<section class="ch c1" id="player" data-i="0">
+<section class="ch c1 torn" id="player" data-i="0">
   <div class="in">
     <h2 class="rv"><i>A</i> player that stays out of the way</h2>
     <div class="sub rv"><b>mpv inside</b><p>Movio plays video in an embedded mpv player with hardware decoding, so the picture is smooth and the app stays light.</p><a class="btn tint" href="https://github.com/HasibulHasan098/Movio#features">Read the feature list ↗</a></div>
@@ -281,7 +354,7 @@ body{transition:background-color .9s ease}
 </section>
 
 <!-- II -->
-<section class="ch c2" id="sources" data-i="1">
+<section class="ch c2 torn" id="sources" data-i="1">
   <div class="in">
     <h2 class="rv"><i>T</i>he best source, picked for you</h2>
     <div class="sub rv"><b>Ranked results</b><p>Every result is matched to the title, scored and health-checked. The best one starts. If it stalls, the next takes over.</p><a class="btn tint" href="https://github.com/HasibulHasan098/Movio/blob/main/docs/SOURCES.md">How sources work ↗</a></div>
@@ -301,7 +374,7 @@ body{transition:background-color .9s ease}
 </section>
 
 <!-- III -->
-<section class="ch c3" id="browse" data-i="2">
+<section class="ch c3 torn" id="browse" data-i="2">
   <div class="in">
     <h2 class="rv"><i>E</i>verything in reach</h2>
     <div class="sub rv"><b>Browse and search</b><p>Movies, series and anime with genre and year filters. Search results appear as you type, and Ctrl+K jumps to the box from anywhere.</p></div>
@@ -314,7 +387,7 @@ body{transition:background-color .9s ease}
 </section>
 
 <!-- IV -->
-<section class="ch c4" id="series" data-i="3">
+<section class="ch c4 torn" id="series" data-i="3">
   <div class="in">
     <h2 class="rv"><i>E</i>pisodes come first</h2>
     <div class="sub rv"><b>Series pages</b><p>Seasons and episodes lead the page, with progress on every episode and a Resume button that remembers where you stopped.</p></div>
@@ -327,7 +400,7 @@ body{transition:background-color .9s ease}
 </section>
 
 <!-- V -->
-<section class="ch c5" id="cache" data-i="4">
+<section class="ch c5 torn" id="cache" data-i="4">
   <div class="in">
     <h2 class="rv"><i>A</i> cache that cleans up after itself</h2>
     <div class="sub rv"><b>Torrent streaming</b><p>Torrent sources stream through a built-in engine. Past 1 GB the oldest watched pieces are deleted, and everything is removed when you close Movio.</p><a class="btn tint" href="https://github.com/HasibulHasan098/Movio/blob/main/docs/FAQ.md">Read the FAQ ↗</a></div>
@@ -340,7 +413,7 @@ body{transition:background-color .9s ease}
 </section>
 
 <!-- VI -->
-<section class="ch c6" id="privacy" data-i="5">
+<section class="ch c6 torn" id="privacy" data-i="5">
   <div class="in">
     <h2 class="rv"><i>N</i>othing watching you watch</h2>
     <div class="sub rv"><b>Private by default</b><p>No ads, no trackers, no accounts. Profiles, watchlist and playlists stay on your PC, and you can back them up or restore them in one click.</p></div>
@@ -356,7 +429,7 @@ body{transition:background-color .9s ease}
 </section>
 
 <!-- VII -->
-<section class="ch c7" id="install" data-i="6">
+<section class="ch c7 torn" id="install" data-i="6">
   <div class="in">
     <h2 class="rv"><i>I</i>nstalls like an app, updates itself</h2>
     <div class="sub rv"><b>One file</b><p>The setup works per user and needs no administrator rights. Movio appears in the Start menu and Windows Search, and offers new versions when it starts.</p></div>
@@ -369,7 +442,7 @@ body{transition:background-color .9s ease}
 </section>
 
 <!-- VIII -->
-<section class="end" id="download" data-i="7">
+<section class="end torn" id="download" data-i="7">
   <div class="in">
     <h2 class="rv"><i>G</i>et Movio</h2>
     <p class="l rv">Free and open source for Windows 10 and 11. One installer, no administrator rights.</p>
@@ -437,7 +510,7 @@ body{transition:background-color .9s ease}
     ticking=false;
     var y=scrollY, vh=innerHeight, vw=innerWidth, hh=hero.offsetHeight, H=document.documentElement.scrollHeight-vh;
     pbar.style.transform='scaleX('+(y/(H||1)).toFixed(4)+')';
-    var past=y>hh-60;
+    var past=hero.getBoundingClientRect().bottom<60;
     topbar.classList.toggle('solid',past); body.classList.toggle('past',chs[0].getBoundingClientRect().top<vh*.7);
     var cur=0; chs.forEach(function(c,i){if(c.getBoundingClientRect().top<vh*.55) cur=i});
     items.forEach(function(li,i){li.classList.toggle('on',i===cur)});
@@ -453,7 +526,7 @@ body{transition:background-color .9s ease}
         s.style.setProperty('--r',(-start[i]*e).toFixed(2));s.style.setProperty('--sc',(1+c[3]*e).toFixed(3));
       });
     }
-    frame.style.setProperty('--fs',(1+e*.35).toFixed(3)); frame.style.setProperty('--fo',(1-clamp((p-.55)/.4,0,1)).toFixed(3));
+    
 
     // the marquee slides with the scroll
     var mr=mq.parentNode.getBoundingClientRect();
@@ -489,14 +562,14 @@ body{transition:background-color .9s ease}
   function bg(){
     var vh=innerHeight, cur=-1;
     chs.forEach(function(c,i){if(c.getBoundingClientRect().top<vh*.9) cur=i});
-    if(cur!==lastBg){lastBg=cur;body.style.backgroundColor=cur<0?'#16211b':colors[cur]}
+    
   }
 
   /* ---- hero screens tilt toward the pointer ---- */
   if(!reduce && matchMedia('(hover:hover)').matches){
     addEventListener('pointermove',function(e){
-      hero.style.setProperty('--mx',((e.clientX/innerWidth-.5)*2).toFixed(3));
-      hero.style.setProperty('--my',((e.clientY/innerHeight-.5)*2).toFixed(3));
+      
+      
     });
   }
 
@@ -549,7 +622,7 @@ body{transition:background-color .9s ease}
         renderer.render(scene,cam);
         // words appear as you travel, the last frame melts into the first chapter
         caps.forEach(function(s,i){var a=[.04,.3,.62][i],b=[.26,.58,.86][i];var o=clamp((p-a)/.06,0,1)*clamp((b-p)/.06,0,1);s.style.opacity=o.toFixed(2);s.style.translate='-50% '+((1-o)*22).toFixed(1)+'px'});
-        fade.style.opacity=clamp((p-.9)/.1,0,1).toFixed(3);
+        
         hint.style.opacity=(1-clamp(p*12,0,1)).toFixed(2);
       }
       draw();
@@ -560,6 +633,113 @@ body{transition:background-color .9s ease}
   function t(){ticking=false;bg()}
   addEventListener('scroll',function(){if(!ticking){ticking=true;requestAnimationFrame(t)}},{passive:true});
   bg();
+})();
+</script>
+<script>
+(function(){
+  var $=function(s,r){return (r||document).querySelector(s)}, $$=function(s,r){return [].slice.call((r||document).querySelectorAll(s))};
+  var clamp=function(v,a,b){return Math.max(a,Math.min(b,v))}, lerp=function(a,b,t){return a+(b-a)*t};
+  var reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var hero=$('#hero'), rig=$('#rig'), hfade=$('#hfade'), htext=$('.htext'), root=document.documentElement;
+
+  /* ---- cinema curtains behind the figure (flat folds, three shades) ---- */
+  (function(){
+    var svg=$('#curtains'), NS='http://www.w3.org/2000/svg', shades=['#7b1f2b','#8c2533','#691823'];
+    function add(tag,a){var e=document.createElementNS(NS,tag);for(var k in a)e.setAttribute(k,a[k]);svg.appendChild(e);return e}
+    add('rect',{x:0,y:0,width:1600,height:900,fill:'#1b2a25'});
+    add('rect',{x:0,y:700,width:1600,height:200,fill:'#16221e'});
+    function side(x0,dir){
+      for(var i=0;i<8;i++){
+        var w=70+((i*37)%30), x=x0+dir*i*72, top=0, bot=900, sag=(i%2?40:20);
+        add('path',{d:'M'+x+' 0 L'+(x+dir*w)+' 0 L'+(x+dir*(w+sag))+' 900 L'+(x+dir*sag*.3)+' 900Z',fill:shades[i%3]});
+      }
+    }
+    side(-30,1); side(1630,-1);
+    add('path',{d:'M-30 0 Q 400 150 800 70 Q 1200 150 1630 0 L1630 -10 L-30 -10Z',fill:'#5a1220'});
+    add('path',{d:'M-30 0 Q 400 130 800 52 Q 1200 130 1630 0',fill:'none',stroke:'#c9a46a','stroke-width':6});
+  })();
+
+  /* ---- the figure: eyes follow the pointer, blinks, breathes, light flickers ---- */
+  var pupL=$('#pupL'), pupR=$('#pupR'), lidL=$('#lidL'), lidR=$('#lidR'), feat=$('#feat'), head=$('#head'), body=$('#body'), wash=$('#wash'), mouth=$('#mouth'), browL=$('#browL'), browR=$('#browR');
+  var tx=0, ty=0, mx=0, my=0, blink=0, nextBlink=1.6, blinkT=-1, idleAt=0, gx=0, gy=0, t0=performance.now();
+  addEventListener('pointermove',function(e){tx=(e.clientX/innerWidth-.5)*2;ty=(e.clientY/innerHeight-.5)*2;idleAt=performance.now()});
+  addEventListener('deviceorientation',function(e){if(e.gamma!=null){tx=clamp(e.gamma/30,-1,1);ty=clamp((e.beta-45)/30,-1,1)}});
+
+  var dust=$('#dust'), dc=dust.getContext('2d'), P=[];
+  function dsize(){dust.width=dust.clientWidth;dust.height=dust.clientHeight}
+  dsize(); addEventListener('resize',dsize);
+  for(var i=0;i<90;i++) P.push({x:Math.random(),y:Math.random(),r:Math.random()*1.8+.6,s:Math.random()*.00006+.00002,a:Math.random()*.6+.2});
+
+  var heroOn=true;
+  if('IntersectionObserver' in window) new IntersectionObserver(function(e){heroOn=e[0].isIntersecting}).observe(hero);
+
+  function loop(now){
+    requestAnimationFrame(loop);
+    if(!heroOn||reduce) return;
+    var t=(now-t0)/1000;
+    mx=lerp(mx,tx,.07); my=lerp(my,ty,.07);
+    rig.style.setProperty('--mx',mx.toFixed(3)); rig.style.setProperty('--my',my.toFixed(3));
+
+    // eyes: follow the pointer, wander a little when it is idle
+    if(now-idleAt>3500){ if(Math.floor(t*.5)!==Math.floor((t-.016)*.5)){gx=(Math.random()-.5)*1.6;gy=(Math.random()-.5)*.8} } else {gx=tx;gy=ty}
+    var ex=clamp(gx,-1,1)*9, ey=clamp(gy,-1,1)*4;
+    var tr='translate('+ex.toFixed(2)+' '+ey.toFixed(2)+')'; pupL.setAttribute('transform',tr); pupR.setAttribute('transform',tr);
+
+    // blink every few seconds (sometimes twice)
+    if(t>nextBlink && blinkT<0){blinkT=t; nextBlink=t+2.5+Math.random()*3.5; if(Math.random()<.2) nextBlink=t+.35}
+    if(blinkT>=0){var u=(t-blinkT)/.16; blink=u<.5?u*2:(u<1?(1-u)*2:0); if(u>=1){blinkT=-1;blink=0}}
+    var lh=(blink*44).toFixed(1); lidL.setAttribute('height',lh); lidR.setAttribute('height',lh);
+
+    // the head turns a little with the pointer (features slide more than the outline), body breathes
+    var br=Math.sin(t*1.6)*3;
+    feat.setAttribute('transform','translate('+(mx*9).toFixed(2)+' '+(my*4+br*.4).toFixed(2)+')');
+    head.setAttribute('transform','translate('+(mx*4).toFixed(2)+' '+(my*2+br*.4).toFixed(2)+')');
+    body.setAttribute('transform','translate(0 '+br.toFixed(2)+')');
+    browL.setAttribute('transform','translate(0 '+(-blink*2-Math.max(0,Math.sin(t*.7))*1.5).toFixed(2)+')'); browR.setAttribute('transform','translate(0 '+(-blink*2).toFixed(2)+')');
+    // light from the screens flickers on one side of the face
+    wash.setAttribute('opacity',(.14+Math.abs(Math.sin(t*2.3)*Math.sin(t*.9))*.2).toFixed(3));
+    mouth.setAttribute('d','M267 414 Q300 '+(430+Math.sin(t*.5)*2).toFixed(1)+' 333 414');
+
+    // dust
+    dc.clearRect(0,0,dust.width,dust.height);
+    dc.fillStyle='#fff';
+    P.forEach(function(p){p.y-=p.s*16; if(p.y<-.02){p.y=1.02;p.x=Math.random()} dc.globalAlpha=p.a;dc.beginPath();dc.arc((p.x+mx*.02)*dust.width,p.y*dust.height,p.r,0,6.283);dc.fill()});
+  }
+  requestAnimationFrame(loop);
+
+  /* ---- scroll: the camera dives toward the face, the text lets go, the frame fades into the tunnel ---- */
+  function hscroll(){
+    var r=hero.getBoundingClientRect(), p=clamp(-r.top/(r.height-innerHeight),0,1);
+    rig.style.setProperty('--pz',(Math.pow(p,1.5)*1180).toFixed(1));
+    htext.style.opacity=(1-clamp(p*5,0,1)).toFixed(2);
+    hfade.style.opacity=clamp((p-.72)/.28,0,1).toFixed(3);
+  }
+
+  /* ---- torn, pixelated section edges ---- */
+  (function(){
+    var c=document.createElement('canvas'); c.width=1200; c.height=140; var g=c.getContext('2d'), cell=8;
+    function vn(x,seed){var i=Math.floor(x),f=x-i,a=Math.sin((i+seed)*127.1)*43758.5453,b=Math.sin((i+1+seed)*127.1)*43758.5453;a-=Math.floor(a);b-=Math.floor(b);var u=f*f*(3-2*f);return a+(b-a)*u}
+    for(var x=0;x<1200;x+=cell){
+      // the pattern repeats seamlessly: noise is sampled on a circle-less wrap by blending with the start
+      var h=60+vn(x*.012,1)*36+vn(x*.05,7)*20+vn(x*.2,3)*8, edge=Math.floor(h/cell)*cell;
+      g.fillStyle='#000'; g.fillRect(x,edge,cell,140-edge);
+      for(var k=1;k<5;k++){ if(Math.random()<.55/k){ g.globalAlpha=1; g.fillRect(x,edge-k*cell,cell,cell) } }
+      if(Math.random()<.18) g.fillRect(x,edge+cell*(1+Math.floor(Math.random()*2)),cell,cell);
+    }
+    // make the tile wrap: copy the first 40px column strip over the last
+    var strip=g.getImageData(0,0,40,140); g.putImageData(strip,1160,0);
+    root.style.setProperty('--edge','url('+c.toDataURL('image/png')+')');
+  })();
+  var torns=$$('.torn');
+  function edges(){
+    var y=scrollY;
+    torns.forEach(function(el,i){var r=el.getBoundingClientRect(); if(r.bottom<-50||r.top>innerHeight+50) return; el.style.setProperty('--off',(((y*.35)+(i*173))%1200).toFixed(0)+'px')});
+  }
+
+  var ticking=false;
+  function tick(){ticking=false;hscroll();if(!reduce) edges()}
+  addEventListener('scroll',function(){if(!ticking){ticking=true;requestAnimationFrame(tick)}},{passive:true});
+  addEventListener('resize',tick); tick();
 })();
 </script>
 </body>
