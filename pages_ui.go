@@ -751,11 +751,19 @@ func (a *App) pageTitle(gtx C) D {
 	more := ts.more
 
 	a.page.Axis = layout.Vertical
-	return a.page.Layout(gtx, 5+len(eps), func(gtx C, i int) D {
+	isSeries := m.Type == "series"
+	n := 5 + len(eps)
+	if isSeries {
+		n++ // About moves below the episodes
+	}
+	return a.page.Layout(gtx, n, func(gtx C, i int) D {
 		switch {
 		case i == 0:
 			return a.titleHero(gtx, m, r)
 		case i == 1:
+			if isSeries {
+				return D{}
+			}
 			return a.aboutPanel(gtx, m)
 		case i == 2:
 			if len(seasons) == 0 {
@@ -825,7 +833,9 @@ func (a *App) pageTitle(gtx C) D {
 					})
 				})
 			})
-		case i == 3+len(eps):
+		case isSeries && i == 3+len(eps):
+			return a.aboutPanel(gtx, m)
+		case i == n-2:
 			if len(more) == 0 {
 				return D{}
 			}
@@ -840,6 +850,12 @@ func (a *App) titleHero(gtx C, m Meta, r route) D {
 	h := a.size.Y * 66 / 100
 	if h < dp(gtx, 440) {
 		h = dp(gtx, 440)
+	}
+	if m.Type == "series" { // keep the seasons and episodes in view
+		h = a.size.Y * 46 / 100
+		if h < dp(gtx, 360) {
+			h = dp(gtx, 360)
+		}
 	}
 	a.cover(gtx, BackdropURL(m.ID, m.Background), w, h, 0)
 	paint.FillShape(gtx.Ops, alpha(rgb(0, 0, 0), 140), clip.Rect{Max: image.Pt(w, h)}.Op())
