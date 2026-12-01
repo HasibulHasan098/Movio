@@ -199,6 +199,23 @@ details p{margin-top:10px;opacity:.78;max-width:66ch;font-size:16px}
 .btn:hover{transform:translateY(-2px)}
 .win{transform-origin:50% 100%}
 @media (prefers-reduced-motion:reduce){.card.in{animation:none}.w>span{transform:none;transition:none}.pbar{display:none}}
+
+/* 3D */
+body{transition:background-color .9s ease}
+.ch.c1,.ch.c2,.ch.c3,.ch.c4,.ch.c5,.ch.c6,.ch.c7{background:transparent}
+.hero{perspective:1400px}
+.hero .scr{transform:translate(calc(var(--tx,0)*1vw),calc(var(--ty,0)*1vh)) rotateY(calc(var(--mx,0)*6deg)) rotateX(calc(var(--my,0)*-4deg)) rotate(calc((var(--r0,0) + var(--r,0))*1deg)) scale(var(--sc,1))}
+.stage{perspective:1400px}
+.win{backface-visibility:hidden}
+.tun{position:relative;height:540vh;background:var(--forest)}
+.tstage{position:sticky;top:0;height:100svh;overflow:hidden}
+.tstage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.tcap{position:absolute;left:0;right:0;bottom:12vh;text-align:center;color:#fff;pointer-events:none;height:1.2em;font-family:var(--serif);font-size:clamp(38px,6.5vw,92px);line-height:1;letter-spacing:-.02em}
+.tcap span{position:absolute;left:50%;right:auto;white-space:nowrap;opacity:0;background:var(--forest);padding:.1em .42em .2em;translate:-50% 0}
+.tcap i{font-style:italic;font-size:1.15em;line-height:.6}
+.thint{position:absolute;left:50%;top:80px;transform:translateX(-50%);color:#fff;font-size:15px;opacity:.8}
+.tfade{position:absolute;inset:0;background:#dcdccf;opacity:0;pointer-events:none}
+@media (max-width:900px){.tun{height:420vh}}
 </style>
 </head>
 <body>
@@ -239,6 +256,15 @@ details p{margin-top:10px;opacity:.78;max-width:66ch;font-size:16px}
 </section>
 
 <div class="mq" aria-hidden="true"><div id="mq"><span>No ads</span><i>·</i><span>No trackers</span><i>·</i><span>No accounts</span><i>·</i><span>Hardware decoding</span><i>·</i><span>Ranked sources</span><i>·</i><span>1 GB cache</span><i>·</i><span>Open source</span><i>·</i><span>No ads</span><i>·</i><span>No trackers</span><i>·</i><span>No accounts</span><i>·</i><span>Hardware decoding</span><i>·</i><span>Ranked sources</span><i>·</i><span>1 GB cache</span><i>·</i><span>Open source</span><i>·</i></div></div>
+
+<section class="tun" id="tun" aria-label="A flight through the app">
+  <div class="tstage">
+    <canvas id="tc" aria-hidden="true"></canvas>
+    <div class="thint">Scroll to step inside</div>
+    <div class="tcap" aria-hidden="true"><span><i>E</i>very title.</span><span><i>E</i>very source.</span><span>One quiet <i>p</i>lace.</span></div>
+    <div class="tfade"></div>
+  </div>
+</section>
 
 <!-- I -->
 <section class="ch c1" id="player" data-i="0">
@@ -412,7 +438,7 @@ details p{margin-top:10px;opacity:.78;max-width:66ch;font-size:16px}
     var y=scrollY, vh=innerHeight, vw=innerWidth, hh=hero.offsetHeight, H=document.documentElement.scrollHeight-vh;
     pbar.style.transform='scaleX('+(y/(H||1)).toFixed(4)+')';
     var past=y>hh-60;
-    topbar.classList.toggle('solid',past); body.classList.toggle('past',y>hh-vh*.5);
+    topbar.classList.toggle('solid',past); body.classList.toggle('past',chs[0].getBoundingClientRect().top<vh*.7);
     var cur=0; chs.forEach(function(c,i){if(c.getBoundingClientRect().top<vh*.55) cur=i});
     items.forEach(function(li,i){li.classList.toggle('on',i===cur)});
     body.classList.toggle('lt',cur===7); body.classList.toggle('lt2',chs[7].getBoundingClientRect().top<70);
@@ -433,21 +459,107 @@ details p{margin-top:10px;opacity:.78;max-width:66ch;font-size:16px}
     var mr=mq.parentNode.getBoundingClientRect();
     mq.style.transform='translateX('+(-(mr.top*.9)-300).toFixed(1)+'px)';
 
-    if(vw<=900){par.forEach(function(q){q.style.translate=''});wins.forEach(function(w){w.style.scale='';w.style.rotate=''});return}
+    if(vw<=900){par.forEach(function(q){q.style.translate=''});wins.forEach(function(w){w.style.scale='';w.style.rotate='';w.style.transform=''});return}
     // cards drift at their own speed
     par.forEach(function(q){
       var r=q.getBoundingClientRect(); if(r.bottom<-200||r.top>vh+200) return;
-      var d=(r.top+r.height/2-vh/2); q.style.translate='0 '+(-d*parseFloat(q.dataset.p)).toFixed(1)+'px';
+      var d=(r.top+r.height/2-vh/2); q.style.translate='0 '+(-d*parseFloat(q.dataset.p)).toFixed(1)+'px '+((1-Math.min(1,Math.abs(d)/vh))*(+q.dataset.z||70)).toFixed(0)+'px';
     });
     // screens grow and straighten as they arrive
     wins.forEach(function(w){
       var r=w.getBoundingClientRect(); if(r.bottom<-100||r.top>vh+100) return;
       var t=clamp(1-(r.top-vh*.15)/(vh*.65),0,1), k=ease(t);
-      w.style.scale=(.88+.12*k).toFixed(3); w.style.rotate=((1-k)*2.2).toFixed(2)+'deg';
+      w.style.scale=(.88+.12*k).toFixed(3); w.style.rotate=((1-k)*2.2).toFixed(2)+'deg'; var sd=(wins.indexOf(w)%2?1:-1); w.style.transform='perspective(1400px) rotateX('+((1-k)*24).toFixed(2)+'deg) rotateY('+(sd*(1-k)*14).toFixed(2)+'deg)';
     });
   }
   function req(){if(!ticking){ticking=true;requestAnimationFrame(tick)}}
   addEventListener('scroll',req,{passive:true}); addEventListener('resize',req); tick();
+})();
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function(){
+  var $=function(s,r){return (r||document).querySelector(s)}, $$=function(s,r){return [].slice.call((r||document).querySelectorAll(s))};
+  var clamp=function(v,a,b){return Math.max(a,Math.min(b,v))}, lerp=function(a,b,t){return a+(b-a)*t};
+  var reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var body=document.body, hero=$('#hero'), chs=$$('[data-i]');
+
+  /* ---- the page changes colour as you move between chapters ---- */
+  var colors=['#dcdccf','#f1ece0','#d9e0e1','#eddcd5','#ece3d2','#dcdccf','#d9e0e1','#16211b'], lastBg=-2;
+  function bg(){
+    var vh=innerHeight, cur=-1;
+    chs.forEach(function(c,i){if(c.getBoundingClientRect().top<vh*.9) cur=i});
+    if(cur!==lastBg){lastBg=cur;body.style.backgroundColor=cur<0?'#16211b':colors[cur]}
+  }
+
+  /* ---- hero screens tilt toward the pointer ---- */
+  if(!reduce && matchMedia('(hover:hover)').matches){
+    addEventListener('pointermove',function(e){
+      hero.style.setProperty('--mx',((e.clientX/innerWidth-.5)*2).toFixed(3));
+      hero.style.setProperty('--my',((e.clientY/innerHeight-.5)*2).toFixed(3));
+    });
+  }
+
+  /* ---- 3D tunnel: the camera flies through the app's screens as you scroll ---- */
+  var wrap=$('#tun'), canvas=$('#tc'), st=$('.tstage'), caps=$$('.tcap span'), fade=$('.tfade'), hint=$('.thint');
+  var run=null;
+  if(wrap && window.THREE && !reduce){
+    var renderer;
+    try{renderer=new THREE.WebGLRenderer({canvas:canvas,antialias:true})}catch(e){renderer=null}
+    if(renderer){
+      renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));
+      renderer.setClearColor(0x16211b,1);
+      var scene=new THREE.Scene(); scene.fog=new THREE.Fog(0x16211b,9,48);
+      var cam=new THREE.PerspectiveCamera(50,1,.1,120);
+      var loader=new THREE.TextureLoader(), names=['home','title','series','browse','settings'], GAP=15, planes=[];
+      names.forEach(function(n,i){
+        var tex=loader.load('img/'+n+'.jpg'); tex.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
+        var geo=new THREE.PlaneGeometry(16,10);
+        var m=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({map:tex}));
+        var side=i%2?1:-1;
+        m.userData={bx:side*5.4,by:(i%3-1)*1.5,ry:-side*.42};
+        m.position.set(m.userData.bx,m.userData.by,-i*GAP);
+        m.rotation.y=m.userData.ry;
+        var edges=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(16.5,10.5)),new THREE.LineBasicMaterial({color:0xffffff,transparent:true,opacity:.5}));
+        m.add(edges); scene.add(m); planes.push(m);
+      });
+      var N=1000, pos=new Float32Array(N*3);
+      for(var k=0;k<N;k++){pos[k*3]=(Math.random()-.5)*46;pos[k*3+1]=(Math.random()-.5)*28;pos[k*3+2]=12-Math.random()*(GAP*5+28)}
+      var pg=new THREE.BufferGeometry(); pg.setAttribute('position',new THREE.BufferAttribute(pos,3));
+      var pts=new THREE.Points(pg,new THREE.PointsMaterial({color:0xffffff,size:.08,transparent:true,opacity:.75})); scene.add(pts);
+      var mx=0,my=0; addEventListener('pointermove',function(e){mx=(e.clientX/innerWidth-.5)*2;my=(e.clientY/innerHeight-.5)*2});
+      function size(){var w=st.clientWidth,h=st.clientHeight;renderer.setSize(w,h,false);cam.aspect=w/h;cam.fov=w/h<1?72:50;cam.updateProjectionMatrix()}
+      size(); addEventListener('resize',size);
+      var visible=false, cx=0, cy=0;
+      new IntersectionObserver(function(e){visible=e[0].isIntersecting},{threshold:0}).observe(wrap);
+      var END=-4*GAP+11.5;
+      function draw(){
+        requestAnimationFrame(draw); if(!visible) return;
+        var r=wrap.getBoundingClientRect(), p=clamp(-r.top/(r.height-innerHeight),0,1);
+        var z=lerp(9,END,p);
+        cx=lerp(cx,mx,.06); cy=lerp(cy,my,.06);
+        cam.position.set(Math.sin(p*Math.PI*5)*1.8*(1-p*.7)+cx*.9, Math.sin(p*7)*.7*(1-p*.6)-cy*.5, z);
+        cam.lookAt(cam.position.x*.35, cam.position.y*.35, z-10);
+        planes.forEach(function(m){
+          var d=cam.position.z-m.position.z, t=clamp(1-(d-7)/16,0,1), e=t*t*(3-2*t);
+          m.position.x=m.userData.bx*(1-e*.95); m.position.y=m.userData.by*(1-e);
+          m.rotation.y=m.userData.ry*(1-e);
+        });
+        pts.rotation.z=p*.7; pts.position.y=p*2;
+        renderer.render(scene,cam);
+        // words appear as you travel, the last frame melts into the first chapter
+        caps.forEach(function(s,i){var a=[.04,.3,.62][i],b=[.26,.58,.86][i];var o=clamp((p-a)/.06,0,1)*clamp((b-p)/.06,0,1);s.style.opacity=o.toFixed(2);s.style.translate='-50% '+((1-o)*22).toFixed(1)+'px'});
+        fade.style.opacity=clamp((p-.9)/.1,0,1).toFixed(3);
+        hint.style.opacity=(1-clamp(p*12,0,1)).toFixed(2);
+      }
+      draw();
+    }
+  } else if(wrap){ wrap.style.display='none'; }
+
+  var ticking=false;
+  function t(){ticking=false;bg()}
+  addEventListener('scroll',function(){if(!ticking){ticking=true;requestAnimationFrame(t)}},{passive:true});
+  bg();
 })();
 </script>
 </body>
