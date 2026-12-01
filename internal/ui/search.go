@@ -58,7 +58,13 @@ func (a *App) searchRow(gtx C, m catalog.Meta, key string) D {
 				return inset(gtx, 12, 12, 18, 12, func(gtx C) D {
 					return layout.Flex{}.Layout(gtx,
 						layout.Rigid(func(gtx C) D {
-							return a.cover(gtx, catalog.PosterURL(m.ID, m.Poster), dp(gtx, 84), dp(gtx, 126), dp(gtx, 10))
+							d := a.cover(gtx, catalog.PosterURL(m.ID, m.Poster), dp(gtx, 84), dp(gtx, 126), dp(gtx, 14))
+							if _, ok := a.imgOp(catalog.PosterURL(m.ID, m.Poster)); !ok && m.Name != "" { // no art: show the initial
+								g := gtx
+								g.Constraints = layout.Exact(d.Size)
+								layout.Center.Layout(g, func(gtx C) D { return a.label(gtx, 30, cMut, strings.ToUpper(string([]rune(m.Name)[:1])), true, 1) })
+							}
+							return d
 						}),
 						layout.Flexed(1, func(gtx C) D {
 							return inset(gtx, 16, 2, 0, 0, func(gtx C) D {

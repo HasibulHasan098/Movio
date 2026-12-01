@@ -6,6 +6,7 @@ import (
 	"gioui.org/unit"
 	"gioui.org/widget"
 	"gioui.org/widget/material"
+	"image"
 )
 
 func affineScale(s float32) f32.Affine2D { return f32.Affine2D{}.Scale(f32.Point{}, f32.Pt(s, s)) }
@@ -39,7 +40,14 @@ func (a *App) pageHeader(gtx C, title string) D {
 }
 
 func (a *App) sectionTitle(gtx C, t string) D {
-	return inset(gtx, 24, 18, 24, 8, func(gtx C) D { return a.label(gtx, 20, cInk, t, true, 1) })
+	return inset(gtx, 24, 22, 24, 10, func(gtx C) D {
+		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+			layout.Rigid(func(gtx C) D { // short accent bar before every section heading
+				fillRR(gtx, cAcc, image.Pt(dp(gtx, 4), dp(gtx, 20)), dp(gtx, 2))
+				return D{Size: image.Pt(dp(gtx, 14), dp(gtx, 20))}
+			}),
+			layout.Rigid(func(gtx C) D { return a.label(gtx, 21, cInk, t, true, 1) }))
+	})
 }
 
 func (a *App) chips(gtx C, prefix string, labels []string, cur string, onPick func(string)) D {

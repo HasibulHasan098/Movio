@@ -7,6 +7,7 @@ import (
 	"gioui.org/op/paint"
 	"image"
 	"movio/internal/catalog"
+	"movio/internal/gfx"
 	"movio/internal/util"
 )
 
@@ -33,22 +34,30 @@ func (a *App) fit(gtx C, url string, maxW, maxH int) D {
 }
 
 func (a *App) titleHero(gtx C, m catalog.Meta, r route) D {
-	w := gtx.Constraints.Max.X
-	h := a.size.Y * 66 / 100
+	// a floating rounded card below the top bar, like the home banner
+	mx, top := dp(gtx, 24), dp(gtx, 66)
+	w := gtx.Constraints.Max.X - 2*mx
+	h := a.size.Y * 58 / 100
 	if h < dp(gtx, 440) {
 		h = dp(gtx, 440)
 	}
 	if m.Type == "series" { // keep the seasons and episodes in view
-		h = a.size.Y * 46 / 100
+		h = a.size.Y * 42 / 100
 		if h < dp(gtx, 360) {
 			h = dp(gtx, 360)
 		}
 	}
-	a.cover(gtx, catalog.BackdropURL(m.ID, m.Background), w, h, 0)
-	paint.FillShape(gtx.Ops, alpha(rgb(0, 0, 0), 140), clip.Rect{Max: image.Pt(w, h)}.Op())
+	off := op.Offset(image.Pt(mx, top)).Push(gtx.Ops)
+	defer off.Pop()
+	rad := dp(gtx, 22)
+	a.cover(gtx, catalog.BackdropURL(m.ID, m.Background), w, h, rad)
+	paint.FillShape(gtx.Ops, alpha(rgb(0, 0, 0), 110), gfx.SqClip(gtx.Ops, image.Rect(0, 0, w, h), rad))
+	for k := 0; k < 6; k++ { // darker toward the bottom so the text reads on any art
+		paint.FillShape(gtx.Ops, alpha(rgb(0, 0, 0), 28), gfx.SqClip(gtx.Ops, image.Rect(0, h*(k+1)/12, w, h), rad))
+	}
 	g := gtx
 	g.Constraints = layout.Exact(image.Pt(w, h))
-	layout.Inset{Left: 24, Bottom: 24}.Layout(g, func(gtx C) D {
+	layout.Inset{Left: 28, Bottom: 26}.Layout(g, func(gtx C) D {
 		return layout.SW.Layout(gtx, func(gtx C) D {
 			gtx.Constraints.Max.X = dp(gtx, 980)
 			last, has := catalog.DB.Latest(m.ID)
@@ -167,5 +176,5 @@ func (a *App) titleHero(gtx C, m catalog.Meta, r route) D {
 				layout.Rigid(info))
 		})
 	})
-	return D{Size: image.Pt(w, h)}
+	return D{Size: image.Pt(gtx.Constraints.Max.X, h+top+dp(gtx, 18))}
 }
