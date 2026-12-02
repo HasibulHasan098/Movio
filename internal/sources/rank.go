@@ -260,6 +260,15 @@ func RankSources(in []*Src, pref int, hints *Hints, failed map[string]bool) []*S
 	}
 	sort.SliceStable(list, func(i, j int) bool {
 		a, b := list[i], list[j]
+		// 1. titles that really match come before ones that do not
+		if (matchTier(a) == 3) != (matchTier(b) == 3) {
+			return matchTier(a) != 3
+		}
+		// 2. direct links always come before torrents (a torrent needs time to find peers and buffer), however good
+		//    the torrent's match is; torrents form the bottom of the list, best-seeded first
+		if a.IsTorrent() != b.IsTorrent() {
+			return !a.IsTorrent()
+		}
 		if d := matchTier(a) - matchTier(b); d != 0 {
 			return d < 0
 		}

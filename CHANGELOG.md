@@ -9,6 +9,7 @@ All notable changes to Movio. The format follows [Keep a Changelog](https://keep
 - Top 10 Today, Trending Movies and Trending Series follow JustWatch's daily popularity ranking (no key needed); the catalog's ranking is the fallback.
 
 ### Changed
+- Source ranking: direct links always come before torrents (a torrent needs time to find peers and buffer), however good the torrent's match is. Torrents sit at the bottom, best-seeded first.
 - The mouse pointer hides together with the player controls when they auto-hide, and comes back when you move the mouse.
 - The TMDB key setting is gone: trending needs no key. Top 10 rows list only released titles that have a poster.
 
