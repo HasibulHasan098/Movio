@@ -4,6 +4,15 @@ All notable changes to Movio. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [1.0.6] - 2026-12-02
+
+### Changed
+- Going to the next episode starts on the same provider the last episode played from (it waits a few seconds for it to answer) instead of picking a new server.
+
+### Fixed
+- Picture-in-picture shows its controls only while the pointer is over the small window; they no longer stay on after the pointer leaves, when paused or while loading.
+- Moving to the next episode in picture-in-picture keeps the small window, and the small window no longer shows the "Choose another source" and "Episodes" buttons.
+
 ## [1.0.5] - 2026-12-02
 
 ### Added

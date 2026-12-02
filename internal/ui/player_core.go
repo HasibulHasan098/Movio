@@ -201,7 +201,7 @@ func (a *App) probeTop(pl *PlayerState, list []*sources.Src, limit, conc int) {
 			a.inv()
 			pl.mu.Lock()
 			closed := pl.closed
-			start := cs.playbackAt.IsZero() && !cs.explicit && x.OK && sources.IsPrimeCandidate(x, cs.pref, len(pl.streams) > 0 && pl.streams[0] == x) && inPool(autoPool(pl), x) && langOK(autoPool(pl), x)
+			start := cs.playbackAt.IsZero() && !cs.explicit && x.OK && sources.IsPrimeCandidate(x, cs.pref, len(pl.streams) > 0 && pl.streams[0] == x) && inPool(autoPool(pl), x) && langOK(autoPool(pl), x) && (pl.wantSrc == "" || x.Source == pl.wantSrc || !pl.searching || time.Since(pl.openedAt) > 9*time.Second)
 			pl.mu.Unlock()
 			if closed {
 				return
@@ -271,6 +271,22 @@ func (a *App) tryFastStart(pl *PlayerState) {
 	pool := alive
 	if len(confirmed) > 0 {
 		pool = confirmed
+	}
+	if want := pl.wantSrc; want != "" {
+		var same []*sources.Src
+		for _, x := range pool {
+			if x.Source == want {
+				same = append(same, x)
+			}
+		}
+		if len(same) > 0 {
+			pool = same
+		} else if pl.searching && time.Since(pl.openedAt) < 9*time.Second {
+			// the provider of the previous episode has not answered yet: give it a moment instead of jumping elsewhere
+			pl.mu.Unlock()
+			time.AfterFunc(500*time.Millisecond, func() { a.tryFastStart(pl) })
+			return
+		}
 	}
 	pool = englishFirst(pool)
 	var best *sources.Src

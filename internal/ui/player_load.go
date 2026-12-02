@@ -72,6 +72,7 @@ func (a *App) loadSrc(pl *PlayerState, x *sources.Src, at float64) {
 			}()
 			pl.mu.Lock()
 			cs.frameAt = time.Now()
+			a.lastSource = x.Source
 			cs.switching = false
 			pl.mu.Unlock()
 			a.inv()

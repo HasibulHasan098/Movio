@@ -122,8 +122,11 @@ func (a *App) layoutPlayer(gtx C) D {
 	}
 	loadingNow := status != "" || pl.core == nil || pl.core.frameAt.IsZero()
 	overBars := inWin && (cur.Y >= H-dp(gtx, 128) || cur.Y <= dp(gtx, 52)) && cur.X >= 0 && cur.X <= W
-	pipHover := pl.pip && inWin && cur.X >= 0 && cur.Y >= 0 && cur.X < W && cur.Y < H
+	pipHover := pl.pip && inWin && cur.X >= 0 && cur.Y >= 0 && cur.X < W && cur.Y < H && winapi.CursorOver(a.hwnd)
 	visible := pl.paused || panel != "" || loadingNow || pl.lock || pipHover || (!pl.pip && overBars) || now.Sub(pl.lastActive) < 3*time.Second
+	if pl.pip { // the small window shows its controls only while the pointer is over it (not paused, not after leaving)
+		visible = pipHover || pl.pipHeld || pl.ovDrag != ""
+	}
 
 	topH, ctlH, panelW := dp(gtx, 52), 0, 0
 	if pl.lock {
@@ -276,12 +279,15 @@ func (a *App) layoutPlayer(gtx C) D {
 						msg = "Starting player…"
 					}
 					gtx.Constraints.Max.X = util.MinInt(gtx.Constraints.Max.X, dp(gtx, 560))
-					return inset(gtx, 0, 16, 0, 0, func(gtx C) D { return a.label(gtx, 15, cMut, msg, false, 3) })
+					if pl.pip { // the small window shows no text or source choice
+							return D{}
+						}
+						return inset(gtx, 0, 16, 0, 0, func(gtx C) D { return a.label(gtx, 15, cMut, msg, false, 3) })
 				}))
 		})
 		// While a source is still opening or buffering (a torrent can take a while) the film is hidden and so are the
 		// on-picture controls, so the choice of source must stay reachable here.
-		if !pl.pip {
+		if !pl.pip && rect.Dx() >= 520 {
 			layout.S.Layout(g, func(gtx C) D {
 				return inset(gtx, 0, 0, 0, 40, func(gtx C) D {
 					srcB, epB := a.clk("loadsrc"), a.clk("loadeps")

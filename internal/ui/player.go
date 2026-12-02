@@ -77,6 +77,8 @@ type PlayerState struct {
 	extSubs    []ExtSub
 	subSize    int
 	streamURL  string
+	wantSrc    string    // provider to stay on (the one the previous episode played from)
+	openedAt   time.Time
 }
 
 var speeds = []float64{0.5, 0.75, 1, 1.25, 1.5, 2}
@@ -89,8 +91,11 @@ func (pl *PlayerState) setStatus(s string) {
 }
 
 func (a *App) openPlayer(r route) {
+	wasPip := a.pl != nil && a.pl.pip
 	a.closePlayer()
-	pl := &PlayerState{r: r, speedIdx: 2, status: "Starting player…"}
+	pl := &PlayerState{r: r, speedIdx: 2, status: "Starting player…", wantSrc: a.nextWant, openedAt: time.Now()}
+	a.nextWant = ""
+	pl.pip = wasPip // moving to another episode keeps the small window small
 	pl.vol.Value = 1
 	a.pl = pl
 	a.ensurePlayer(pl)
@@ -194,6 +199,7 @@ func (a *App) gotoEpisode(pl *PlayerState, season, ep int) {
 	a.mu.Lock()
 	a.cur = rt
 	a.mu.Unlock()
+	a.nextWant = a.lastSource // stay connected to the provider that was playing
 	a.openPlayer(rt)
 }
 
