@@ -15,10 +15,12 @@ import (
 )
 
 type App struct {
-	w    *app.Window
-	th   *material.Theme
-	hwnd uintptr
-	size image.Point
+	photoMu sync.Mutex
+	photos  map[string]string // cast and crew photo URLs found so far
+	w       *app.Window
+	th      *material.Theme
+	hwnd    uintptr
+	size    image.Point
 
 	mu    sync.Mutex
 	stack []route

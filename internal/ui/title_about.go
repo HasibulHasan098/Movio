@@ -49,69 +49,121 @@ func (a *App) flowChips(gtx C, names []string, maxW int) D {
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, kids...)
 }
 
-// aboutPanel is the section under the hero: cast and crew on the left, key facts on the right.
+// photoFor returns the picture of a person once it has been looked up (the lookup runs in the background).
+func (a *App) photoFor(name string) string {
+	a.photoMu.Lock()
+	v, ok := a.photos[name]
+	if !ok {
+		if a.photos == nil {
+			a.photos = map[string]string{}
+		}
+		a.photos[name] = ""
+		a.photoMu.Unlock()
+		go func() {
+			u := catalog.PersonPhoto(name)
+			a.photoMu.Lock()
+			a.photos[name] = u
+			a.photoMu.Unlock()
+			a.inv()
+		}()
+		return ""
+	}
+	a.photoMu.Unlock()
+	return v
+}
+
+// personCard is a round photo with the name (and role) underneath, like Netflix's cast row.
+func (a *App) personCard(gtx C, name, role string) D {
+	sz := dp(gtx, 112)
+	return layout.Flex{Axis: layout.Vertical, Alignment: layout.Middle}.Layout(gtx,
+		layout.Rigid(func(gtx C) D {
+			if u := a.photoFor(name); u != "" {
+				return a.cover(gtx, u, sz, sz, sz/2)
+			}
+			fillRR(gtx, cS2, image.Pt(sz, sz), sz/2)
+			g := gtx
+			g.Constraints = layout.Exact(image.Pt(sz, sz))
+			layout.Center.Layout(g, func(gtx C) D {
+				return a.label(gtx, 34, cMut, strings.ToUpper(string([]rune(name)[:1])), true, 1)
+			})
+			return D{Size: image.Pt(sz, sz)}
+		}),
+		layout.Rigid(func(gtx C) D {
+			gtx.Constraints.Max.X = dp(gtx, 124)
+			gtx.Constraints.Min.X = dp(gtx, 124)
+			return inset(gtx, 0, 10, 0, 0, func(gtx C) D {
+				return layout.Center.Layout(gtx, func(gtx C) D { return a.label(gtx, 13, cInk, name, true, 1) })
+			})
+		}),
+		layout.Rigid(func(gtx C) D {
+			if role == "" {
+				return D{}
+			}
+			gtx.Constraints.Max.X = dp(gtx, 124)
+			gtx.Constraints.Min.X = dp(gtx, 124)
+			return layout.Center.Layout(gtx, func(gtx C) D { return a.label(gtx, 12, cMut, role, false, 1) })
+		}))
+}
+
+// aboutPanel is the section under the billboard, Netflix style: a row of cast photos, then the key facts in plain
+// columns (no big box, so no wasted space).
 func (a *App) aboutPanel(gtx C, m catalog.Meta) D {
+	type person struct{ name, role string }
+	var people []person
+	for _, d := range firstN(m.Director, 2) {
+		people = append(people, person{d, "Director"})
+	}
+	for _, c := range firstN(m.Cast, 14) {
+		people = append(people, person{c, ""})
+	}
 	facts := [][2]string{}
 	add := func(k, v string) {
 		if strings.TrimSpace(v) != "" {
 			facts = append(facts, [2]string{k, v})
 		}
 	}
+	add("Genres", strings.Join(firstN(m.Genres, 4), ", "))
 	add("Released", m.YearStr())
 	add("Runtime", m.Runtime)
-	add("Genres", strings.Join(m.Genres, ", "))
 	if m.Rating != "" {
-		add("IMDb rating", m.Rating+" / 10")
+		add("IMDb", m.Rating+" / 10")
 	}
-	add("Type", map[string]string{"movie": "Movie", "series": "Series"}[m.Type])
-	if len(m.Cast) == 0 && len(m.Director) == 0 && len(facts) == 0 {
+	if len(people) == 0 && len(facts) == 0 {
 		return D{}
 	}
-	return inset(gtx, 24, 22, 24, 6, func(gtx C) D {
-		return wrap(gtx, cS1, dp(gtx, 28), func(gtx C) D {
-			gtx.Constraints.Min.X = gtx.Constraints.Max.X
-			return inset(gtx, 26, 22, 26, 14, func(gtx C) D {
-				total := gtx.Constraints.Max.X
-				leftW := total * 6 / 10
-				return layout.Flex{}.Layout(gtx,
-					layout.Flexed(6, func(gtx C) D {
-						return inset(gtx, 0, 0, 24, 0, func(gtx C) D {
-							sec := func(title string, names []string) layout.FlexChild {
-								return layout.Rigid(func(gtx C) D {
-									if len(names) == 0 {
-										return D{}
-									}
-									return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-										layout.Rigid(func(gtx C) D {
-											return inset(gtx, 0, 0, 0, 10, func(gtx C) D { return a.label(gtx, 17, cInk, title, true, 1) })
-										}),
-										layout.Rigid(func(gtx C) D { return a.flowChips(gtx, names, leftW-dp(gtx, 50)) }),
-										layout.Rigid(func(gtx C) D { return D{Size: image.Pt(1, dp(gtx, 8))} }))
-								})
-							}
+	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+		layout.Rigid(func(gtx C) D {
+			if len(facts) == 0 {
+				return D{}
+			}
+			return inset(gtx, 48, 6, 48, 4, func(gtx C) D {
+				var cols []layout.FlexChild
+				for _, f := range facts {
+					f := f
+					cols = append(cols, layout.Rigid(func(gtx C) D {
+						return inset(gtx, 0, 0, 44, 0, func(gtx C) D {
 							return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-								sec("Cast", firstN(m.Cast, 14)),
-								sec("Director", m.Director))
+								layout.Rigid(func(gtx C) D { return a.label(gtx, 12, cMut, f[0], false, 1) }),
+								layout.Rigid(func(gtx C) D { return a.label(gtx, 15, cInk, f[1], true, 1) }))
 						})
-					}),
-					layout.Flexed(4, func(gtx C) D {
-						var rows []layout.FlexChild
-						rows = append(rows, layout.Rigid(func(gtx C) D {
-							return inset(gtx, 0, 0, 0, 10, func(gtx C) D { return a.label(gtx, 17, cInk, "Details", true, 1) })
-						}))
-						for _, f := range facts {
-							f := f
-							rows = append(rows, layout.Rigid(func(gtx C) D {
-								return inset(gtx, 0, 0, 0, 12, func(gtx C) D {
-									return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-										layout.Rigid(func(gtx C) D { return a.label(gtx, 12, cMut, f[0], false, 1) }),
-										layout.Rigid(func(gtx C) D { return a.label(gtx, 15, cInk, f[1], false, 2) }))
-								})
-							}))
-						}
-						return layout.Flex{Axis: layout.Vertical}.Layout(gtx, rows...)
 					}))
+				}
+				return layout.Flex{}.Layout(gtx, cols...)
 			})
-		})
-	})
+		}),
+		layout.Rigid(func(gtx C) D {
+			if len(people) == 0 {
+				return D{}
+			}
+			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+				layout.Rigid(func(gtx C) D { return a.sectionTitle(gtx, "Cast") }),
+				layout.Rigid(func(gtx C) D {
+					l := a.list("cast-row", layout.Horizontal)
+					return inset(gtx, 48, 0, 0, 12, func(gtx C) D {
+						return l.Layout(gtx, len(people), func(gtx C, i int) D {
+							return inset(gtx, 0, 0, 22, 0, func(gtx C) D { return a.personCard(gtx, people[i].name, people[i].role) })
+						})
+					})
+				}))
+		}))
 }

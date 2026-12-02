@@ -5,6 +5,7 @@ All notable changes to Movio. The format follows [Keep a Changelog](https://keep
 ## [Unreleased]
 
 ### Added
+- Title pages show round photos of the cast and director (found through IMDb) in a row under the banner, with the key facts in plain columns instead of a big box.
 - Picture-in-picture: shrink the player into a small window in the screen corner that stays on top of other apps. Controls appear when the pointer is over it; drag the picture to move it, drag the right or bottom edge to resize it, double-click or use the expand button to go back.
 - The episodes panel has a season switcher.
 - Hover names on every player control.

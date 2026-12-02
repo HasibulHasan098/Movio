@@ -84,7 +84,7 @@ func (a *App) pageTitle(gtx C) D {
 			return inset(gtx, 0, 18, 0, 0, func(gtx C) D {
 				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 					layout.Rigid(func(gtx C) D {
-						return inset(gtx, 24, 0, 0, 8, func(gtx C) D { return a.label(gtx, 20, cInk, "Episodes", true, 1) })
+						return inset(gtx, 48, 0, 0, 8, func(gtx C) D { return a.label(gtx, 21, cInk, "Episodes", true, 1) })
 					}),
 					layout.Rigid(func(gtx C) D {
 						return a.chips(gtx, "season", labs, cur, func(l string) {
@@ -110,7 +110,7 @@ func (a *App) pageTitle(gtx C) D {
 				title = fmt.Sprintf("Episode %d", v.Episode)
 			}
 			pr, hasPr := catalog.DB.Get(fmt.Sprintf("%s:%d:%d", m.ID, v.Season, v.Episode))
-			return inset(gtx, 24, 0, 24, 8, func(gtx C) D {
+			return inset(gtx, 48, 0, 48, 8, func(gtx C) D {
 				return c.Layout(gtx, func(gtx C) D {
 					return wrap(gtx, cS1, dp(gtx, 14), func(gtx C) D {
 						gtx.Constraints.Min.X = gtx.Constraints.Max.X
