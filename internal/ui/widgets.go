@@ -30,8 +30,8 @@ func wrap(gtx C, bg color.NRGBA, r int, w layout.Widget) D {
 	d := w(gtx)
 	call := m.Stop()
 	rr := r
-	if r < 0 {
-		rr = d.Size.Y / 2
+	if r < 0 { // Netflix buttons and chips are rectangles with small rounded corners, not pills
+		rr = minInt(d.Size.Y/2, dp(gtx, 4))
 	}
 	fillRR(gtx, bg, d.Size, rr)
 	call.Add(gtx.Ops)
@@ -171,6 +171,9 @@ func (a *App) tipBelow(gtx C, c *Clk, text string, w, h int) {
 	st.Pop()
 }
 
+// tipAbove shows a name above a control (centred).
+func (a *App) tipAbove(gtx C, c *Clk, text string, w int) { a.tip(gtx, c, text, w) }
+
 // cover draws an image scaled to cover w×h (pixels) with rounded corners.
 func (a *App) cover(gtx C, url string, w, h, r int) D {
 	sz := image.Pt(w, h)
@@ -228,4 +231,11 @@ func cleanText(s string) string {
 		}
 	}
 	return s
+}
+
+func minInt(a, b int) int {
+	if a < b {
+		return a
+	}
+	return b
 }

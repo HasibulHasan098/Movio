@@ -113,7 +113,7 @@ func (a *App) layoutPlayer(gtx C) D {
 	overBars := inWin && (cur.Y >= H-dp(gtx, 128) || cur.Y <= dp(gtx, 52)) && cur.X >= 0 && cur.X <= W
 	visible := pl.paused || panel != "" || loadingNow || pl.lock || pl.pip || overBars || now.Sub(pl.lastActive) < 3*time.Second
 
-	topH, ctlH, panelW := dp(gtx, 52), dp(gtx, 128), 0
+	topH, ctlH, panelW := dp(gtx, 52), 0, 0
 	if pl.pip || pl.lock {
 		ctlH = dp(gtx, 56)
 	}
@@ -130,6 +130,8 @@ func (a *App) layoutPlayer(gtx C) D {
 		topH, ctlH, panelW = 0, 0, 0
 	}
 	rect := image.Rect(0, topH, W-panelW, H-ctlH)
+	ovShow := visible && !pl.pip && !pl.lock && !loadingNow
+	a.playerOverlay(pl, rect, float64(dp(gtx, 1)), ovShow, cur, inWin, panel)
 	if rect != pl.rect && pl.child != 0 {
 		pl.rect = rect
 		winapi.MoveChild(pl.child, rect.Min.X, rect.Min.Y, rect.Dx(), rect.Dy())
@@ -142,7 +144,18 @@ func (a *App) layoutPlayer(gtx C) D {
 	}
 	// click on the video: single = play/pause, double = fullscreen (child window eats Gio pointer events)
 	down := winapi.LeftButtonDown()
-	if down && !pl.lbtn && inWin && winapi.IsForeground(a.hwnd) && cur.In(rect) && !pl.lock && pl.p != nil {
+	if pl.ovDrag != "" {
+		if down {
+			a.ovDrag(pl, rect, cur)
+			pl.lastActive = now
+		} else {
+			a.ovRelease(pl)
+		}
+	}
+	if down && !pl.lbtn && inWin && winapi.IsForeground(a.hwnd) && cur.In(rect) && !pl.lock && pl.p != nil && ovShow && a.ovPress(pl, rect, cur) {
+		pl.lastActive = now
+		winapi.FocusWindow(a.hwnd)
+	} else if down && !pl.lbtn && inWin && winapi.IsForeground(a.hwnd) && cur.In(rect) && !pl.lock && pl.p != nil {
 		pl.lastActive = now
 		winapi.FocusWindow(a.hwnd)
 		if now.Sub(pl.lastClick) < 350*time.Millisecond {
@@ -214,6 +227,13 @@ func (a *App) layoutPlayer(gtx C) D {
 					})
 				}),
 				layout.Flexed(1, a.moveArea),
+				layout.Rigid(func(gtx C) D {
+					c := a.clk("pminimize")
+					if c.Clicked(gtx) {
+						a.miniPlayer()
+					}
+					return layout.Center.Layout(gtx, func(gtx C) D { return a.iconBtn(gtx, c, "fullscreenExit", 20, cInk, 40) })
+				}),
 				layout.Rigid(func(gtx C) D { return a.winControls(gtx, topH) }),
 			)
 		})
@@ -233,8 +253,8 @@ func (a *App) layoutPlayer(gtx C) D {
 		st.Pop()
 	}
 
-	// --- control bar ---
-	if visible {
+	// --- control bar (only in the small window and when locked: the full player draws its controls over the picture) ---
+	if visible && (pl.pip || pl.lock) {
 		st := op.Offset(image.Pt(0, H-ctlH)).Push(gtx.Ops)
 		g := gtx
 		g.Constraints = layout.Exact(image.Pt(W, ctlH))

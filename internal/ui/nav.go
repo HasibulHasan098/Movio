@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"gioui.org/f32"
 	"gioui.org/io/key"
 	"gioui.org/layout"
 	"gioui.org/op"
@@ -30,6 +31,12 @@ func (a *App) nav(gtx C, r route) {
 	if na > 0 {
 		paint.FillShape(gtx.Ops, alpha(cBg, na), clip.Rect{Max: image.Pt(w, h)}.Op())
 	}
+	if na < 255 { // Netflix's top bar: a black fade from the top edge while the page is at the top
+		stk := clip.Rect(image.Rect(0, 0, w, h+dp(gtx, 30))).Push(gtx.Ops)
+		paint.LinearGradientOp{Stop1: f32.Pt(0, 0), Stop2: f32.Pt(0, float32(h+dp(gtx, 30))), Color1: alpha(rgb(0, 0, 0), uint8(190*(255-int(na))/255)), Color2: alpha(rgb(0, 0, 0), 0)}.Add(gtx.Ops)
+		paint.PaintOp{}.Add(gtx.Ops)
+		stk.Pop()
+	}
 	g := gtx
 	g.Constraints = layout.Exact(image.Pt(w, h))
 	wide := w >= dp(gtx, 1000)
@@ -56,7 +63,7 @@ func (a *App) nav(gtx C, r route) {
 				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 					layout.Rigid(func(gtx C) D { return logo(gtx, dp(gtx, 40)) }),
 					layout.Rigid(func(gtx C) D {
-						return inset(gtx, 8, 0, 8, 0, func(gtx C) D { return a.label(gtx, 22, cAcc, "Movio", true, 1) })
+						return inset(gtx, 8, 0, 8, 0, func(gtx C) D { return a.label(gtx, 24, cAcc, "MOVIO", true, 1) })
 					}))
 			})
 		})
@@ -68,17 +75,22 @@ func (a *App) nav(gtx C, r route) {
 			t := t
 			on := r.kind == t.k && (t.k != "browse" || (r.typ == t.typ && r.query == ""))
 			kids = append(kids, layout.Rigid(func(gtx C) D {
-				col, bg := cMut, alpha(cS2, 0)
+				col := rgb(0xe5, 0xe5, 0xe5)
 				if on {
-					col, bg = cBg, cInk
+					col = cInk
 				}
-				return inset(gtx, 0, 0, 4, 0, func(gtx C) D { return a.capsule(gtx, a.clk("tab"+t.label), t.label, bg, col, 32) })
+				c := a.clk("tab" + t.label)
+				return c.Layout(gtx, func(gtx C) D {
+					hov := c.Hovered()
+					cc := col
+					if !on && !hov {
+						cc = alpha(col, 200)
+					}
+					return inset(gtx, 10, 0, 10, 0, func(gtx C) D { return a.label(gtx, 14, cc, t.label, on, 1) })
+				})
 			}))
 		}
-		// the tabs sit together in one soft capsule
-		return wrap(gtx, cS1, -1, func(gtx C) D {
-			return inset(gtx, 4, 3, 0, 3, func(gtx C) D { return layout.Flex{}.Layout(gtx, kids...) })
-		})
+		return layout.Flex{Alignment: layout.Middle}.Layout(gtx, kids...)
 	}
 	right := func(gtx C) D {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,

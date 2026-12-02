@@ -18,7 +18,7 @@ type cardOpt struct {
 
 func (a *App) grid(gtx C, id string, items []catalog.Meta, opts func(i int) cardOpt, extra ...layout.Widget) D {
 	cwDp := catalog.DB.CardWidth()
-	w := gtx.Constraints.Max.X - dp(gtx, 48)
+	w := gtx.Constraints.Max.X - dp(gtx, 96)
 	gap := dp(gtx, 12)
 	cols := (w + gap) / (dp(gtx, cwDp) + gap)
 	if cols < 2 {
@@ -54,7 +54,7 @@ func (a *App) grid(gtx C, id string, items []catalog.Meta, opts func(i int) card
 				return inset(gtx, 0, 0, r, 14, func(gtx C) D { return a.cardX(gtx, m, key, cardDp, o) })
 			}))
 		}
-		return inset(gtx, 24, 0, 0, 0, func(gtx C) D { return layout.Flex{}.Layout(gtx, kids...) })
+		return inset(gtx, 48, 0, 0, 0, func(gtx C) D { return layout.Flex{}.Layout(gtx, kids...) })
 	})
 }
 
@@ -154,8 +154,8 @@ func (a *App) pageBrowse(gtx C) D {
 		})
 	}
 	if !loading && len(items) > 0 { // Netflix style: a featured banner for the first title, the rest as a grid
-		feat := func(gtx C) D { return a.heroAt(gtx, items[:1], 0, dp(gtx, 4)) }
-		return a.grid(gtx, "browse", items[1:], nil, head, filters, feat)
+		feat := func(gtx C) D { return a.heroAt(gtx, items[:1], 0, 0) }
+		return a.grid(gtx, "browse", items[1:], nil, feat, head, filters)
 	}
 	return a.grid(gtx, "browse", items, nil, head, filters, note)
 }

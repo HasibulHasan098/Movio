@@ -16,11 +16,11 @@ func (a *App) pageLibrary(gtx C) D {
 	return a.page.Layout(gtx, n, func(gtx C, i int) D {
 		strip := func(id string, ms []catalog.Meta, optf func(k int) cardOpt, empty string) D {
 			if len(ms) == 0 {
-				return inset(gtx, 24, 0, 0, 12, func(gtx C) D { return a.label(gtx, 15, cMut, empty, false, 1) })
+				return inset(gtx, 48, 0, 0, 12, func(gtx C) D { return a.label(gtx, 15, cMut, empty, false, 1) })
 			}
 			cw := catalog.DB.CardWidth()
 			l := a.list("lib-"+id, layout.Horizontal)
-			return inset(gtx, 24, 0, 0, 10, func(gtx C) D {
+			return inset(gtx, 48, 0, 0, 10, func(gtx C) D {
 				return l.Layout(gtx, len(ms), func(gtx C, k int) D {
 					return inset(gtx, 0, 0, 10, 0, func(gtx C) D { return a.cardX(gtx, ms[k], fmt.Sprintf("lib-%s-%d", id, k), cw, optf(k)) })
 				})
@@ -28,7 +28,7 @@ func (a *App) pageLibrary(gtx C) D {
 		}
 		switch i {
 		case 0:
-			return inset(gtx, 24, 76, 24, 0, func(gtx C) D {
+			return inset(gtx, 48, 80, 48, 0, func(gtx C) D {
 				return layout.Flex{Alignment: layout.End}.Layout(gtx,
 					layout.Rigid(func(gtx C) D { return a.label(gtx, 32, cInk, "My List", true, 1) }),
 					layout.Rigid(func(gtx C) D {
@@ -62,7 +62,7 @@ func (a *App) pageLibrary(gtx C) D {
 			}
 			if len(ms) > 0 { // wide thumbnails with a progress bar, like Netflix's Continue Watching
 					l := a.list("lib-hist", layout.Horizontal)
-					return inset(gtx, 24, 0, 0, 10, func(gtx C) D {
+					return inset(gtx, 48, 0, 0, 10, func(gtx C) D {
 						return l.Layout(gtx, len(ms), func(gtx C, k int) D {
 							p := hist[k]
 							o := cardOpt{}

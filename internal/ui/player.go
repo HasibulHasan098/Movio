@@ -52,6 +52,11 @@ type PlayerState struct {
 	searching  bool
 	lock       bool
 	pip        bool
+	ovShown    bool
+	ovBtns     []ovBtn
+	ovDrag     string
+	ovSeek     float64
+	mini       bool // playing in the small corner card while the app is browsed
 	remain     bool
 	sleepAt    time.Time
 	sleepEOE   bool
@@ -70,6 +75,11 @@ func (pl *PlayerState) setStatus(s string) {
 }
 
 func (a *App) openPlayer(r route) {
+	if pl := a.pl; pl != nil && pl.mini && pl.r.id == r.id && pl.r.season == r.season && pl.r.episode == r.episode {
+		pl.mini = false // the same title is already playing in the corner: just bring it back
+		pl.rect = image.Rectangle{}
+		return
+	}
 	a.closePlayer()
 	pl := &PlayerState{r: r, speedIdx: 2, status: "Starting player…"}
 	pl.vol.Value = 1
