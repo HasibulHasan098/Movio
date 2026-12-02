@@ -375,7 +375,6 @@ func Dpi(hwnd uintptr) int {
 var (
 	pGetDpiForWindow = user32.NewProc("GetDpiForWindow")
 	pReleaseCapture  = user32.NewProc("ReleaseCapture")
-
 )
 
 // DragWindow starts the system's move (ht 2 = caption) or resize (ht 10..17 = an edge or corner) loop, as if the
@@ -403,4 +402,31 @@ func WindowOrigin(hwnd uintptr) image.Point {
 // MoveWindowTo moves the window without waiting for it (safe to call inside a frame).
 func MoveWindowTo(hwnd uintptr, x, y int) {
 	PSetWindowPos.Call(hwnd, 0, uintptr(x), uintptr(y), 0, 0, swpNoSize|swpNoZOrder|0x0010|0x4000) // NOACTIVATE | ASYNCWINDOWPOS
+}
+
+var (
+	pLoadCursor      = user32.NewProc("LoadCursorW")
+	pSetClassLongPtr = user32.NewProc("SetClassLongPtrW")
+)
+
+// Cursor kinds for SetChildCursor (Windows IDC_* ids).
+const (
+	CursorArrow   = 32512
+	CursorSizeWE  = 32644
+	CursorSizeNS  = 32645
+	CursorSizeNW  = 32642 // north-west / south-east diagonal
+	CursorSizeAll = 32646
+	CursorHand    = 32649
+)
+
+// SetChildCursor changes the mouse cursor shown over the video surface (the child window decides the cursor there,
+// so it cannot be changed from the interface layer).
+func SetChildCursor(child uintptr, kind int) {
+	if child == 0 {
+		return
+	}
+	h, _, _ := pLoadCursor.Call(0, uintptr(kind))
+	if h != 0 {
+		pSetClassLongPtr.Call(child, ^uintptr(11), h) // GCLP_HCURSOR (-12)
+	}
 }

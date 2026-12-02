@@ -129,9 +129,9 @@ func (a *App) heroBackdrop(gtx C, url string, w, h int) {
 
 func (a *App) heroAt(gtx C, heroes []catalog.Meta, idx int, top int) D {
 	w := gtx.Constraints.Max.X
-	h := a.size.Y * 70 / 100
-	if h < dp(gtx, 440) {
-		h = dp(gtx, 440)
+	h := a.size.Y * 52 / 100
+	if h < dp(gtx, 330) {
+		h = dp(gtx, 330)
 	}
 	off := op.Offset(image.Pt(0, top)).Push(gtx.Ops)
 	defer off.Pop()
@@ -151,7 +151,7 @@ func (a *App) heroAt(gtx C, heroes []catalog.Meta, idx int, top int) D {
 	a.heroBackdrop(gtx, catalog.BackdropURL(m.ID, m.Background), w, h)
 	g := gtx
 	g.Constraints = layout.Exact(image.Pt(w, h))
-	layout.Inset{Left: unit.Dp(48), Bottom: unit.Dp(96), Right: unit.Dp(48)}.Layout(g, func(gtx C) D {
+	layout.Inset{Left: unit.Dp(48), Bottom: unit.Dp(48), Right: unit.Dp(48)}.Layout(g, func(gtx C) D {
 		return layout.SW.Layout(gtx, func(gtx C) D {
 			gtx.Constraints.Max.X = dp(gtx, 560)
 			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
@@ -195,7 +195,7 @@ func (a *App) heroAt(gtx C, heroes []catalog.Meta, idx int, top int) D {
 		})
 	})
 	// small poster picker at the right edge
-	layout.Inset{Right: unit.Dp(48), Bottom: unit.Dp(104)}.Layout(g, func(gtx C) D {
+	layout.Inset{Right: unit.Dp(48), Bottom: unit.Dp(54)}.Layout(g, func(gtx C) D {
 		return layout.SE.Layout(gtx, func(gtx C) D {
 			var kids []layout.FlexChild
 			for i := range heroes {

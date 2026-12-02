@@ -61,6 +61,8 @@ func (a *App) layoutPlayer(gtx C) D {
 	every := 70 * time.Millisecond
 	if pl.ovDrag != "" || pl.pipHeld || pl.lbtn {
 		every = 12 * time.Millisecond // follow a drag or a click without lag
+	} else if pl.pip && !pl.paused {
+		every = 120 * time.Millisecond // the small window needs little: it only has to notice the pointer
 	}
 	gtx.Execute(op.InvalidateCmd{At: time.Now().Add(every)})
 
@@ -171,6 +173,31 @@ func (a *App) layoutPlayer(gtx C) D {
 			if ht := pipEdge(cur, W, H, dp(gtx, 10)); ht == 11 || ht == 15 || ht == 17 {
 				pl.pipMode, pl.pipEdgeHT = 2, ht
 			}
+		}
+		// the cursor tells what a drag would do
+		want := winapi.CursorArrow
+		if pipHover {
+			switch ht := pipEdge(cur, W, H, dp(gtx, 10)); {
+			case pl.pipMode == 1:
+				want = winapi.CursorSizeAll
+			case pl.pipMode == 2 || ht == 11:
+				want = winapi.CursorSizeWE
+				if pl.pipEdgeHT == 17 || ht == 17 {
+					want = winapi.CursorSizeNW
+				} else if pl.pipEdgeHT == 15 || ht == 15 {
+					want = winapi.CursorSizeNS
+				}
+			case ht == 17:
+				want = winapi.CursorSizeNW
+			case ht == 15:
+				want = winapi.CursorSizeNS
+			case a.ovOnButton(pl, rect, cur):
+				want = winapi.CursorHand
+			}
+		}
+		if want != pl.pipCursor {
+			pl.pipCursor = want
+			winapi.SetChildCursor(pl.child, want)
 		}
 		if pl.pipHeld {
 			sc := winapi.CursorScreen()

@@ -67,6 +67,8 @@ func (a *App) togglePip(pl *PlayerState) {
 		}()
 	} else {
 		hwnd := a.hwnd
+		pl.pipCursor = winapi.CursorArrow
+		winapi.SetChildCursor(pl.child, winapi.CursorArrow)
 		go func() {
 			w, h := winapi.PipRestore(hwnd)
 			dpi := winapi.Dpi(hwnd)

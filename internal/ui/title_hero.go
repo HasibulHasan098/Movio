@@ -36,14 +36,14 @@ func (a *App) titleHero(gtx C, m catalog.Meta, r route) D {
 	// Netflix billboard: the artwork runs edge to edge and melts into the page
 	mx, top := 0, 0
 	w := gtx.Constraints.Max.X
-	h := a.size.Y * 66 / 100
-	if h < dp(gtx, 440) {
-		h = dp(gtx, 440)
+	h := a.size.Y * 52 / 100
+	if h < dp(gtx, 340) {
+		h = dp(gtx, 340)
 	}
 	if m.Type == "series" { // keep the seasons and episodes in view
-		h = a.size.Y * 42 / 100
-		if h < dp(gtx, 360) {
-			h = dp(gtx, 360)
+		h = a.size.Y * 40 / 100
+		if h < dp(gtx, 300) {
+			h = dp(gtx, 300)
 		}
 	}
 	off := op.Offset(image.Pt(mx, top)).Push(gtx.Ops)

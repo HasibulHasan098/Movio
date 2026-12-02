@@ -120,15 +120,22 @@ func (a *App) playerOverlay(pl *PlayerState, rect image.Rectangle, s float64, sh
 	if pipMode {
 		gh = px(110)
 	}
-	const bands = 40
+	bands := 40
+	if pipMode {
+		bands = 14
+	}
 	for i := 0; i < bands; i++ {
 		y0, y1 := H-gh+gh*i/bands, H-gh+gh*(i+1)/bands
-		g.shape(assRect(0, y0, W, y1-y0), "000000", int(215*float64(i+1)/bands*float64(i+1)/bands))
+		g.shape(assRect(0, y0, W, y1-y0), "000000", int(215*float64(i+1)/float64(bands)*float64(i+1)/float64(bands)))
 	}
 	th := px(110)
-	for i := 0; i < 24; i++ {
-		y0, y1 := th*i/24, th*(i+1)/24
-		g.shape(assRect(0, y0, W, y1-y0), "000000", int(120*float64(24-i)/24*float64(24-i)/24))
+	nt := 24
+	if pipMode {
+		nt = 8
+	}
+	for i := 0; i < nt; i++ {
+		y0, y1 := th*i/nt, th*(i+1)/nt
+		g.shape(assRect(0, y0, W, y1-y0), "000000", int(120*float64(nt-i)/float64(nt)*float64(nt-i)/float64(nt)))
 	}
 	pl.ovSend(1, strings.Join(g.lines, "\n"), W, H)
 
@@ -262,12 +269,12 @@ func (a *App) playerOverlay(pl *PlayerState, rect image.Rectangle, s float64, sh
 			if it.id == "speed" {
 				bt := add("speed", rx-px(26), ry-px(26), px(52), px(52))
 				op := 235
-				if hov(bt) || panel == "speed" {
+				if hov(bt) || (panel != "" && panel == "speed") {
 					op = 255
 				}
 				b.text(rx, ry, 5, px(22), "Segoe UI", "FFFFFF", op, true, fmt.Sprintf("%gx", speeds[pl.speedIdx]))
 			} else {
-				icon(it.id, it.glyph, rx, ry, px(27), panel == map[string]string{"subs": "subs", "sources": "sources", "eps": "episodes", "audio": "audio", "settings": "settings"}[it.id])
+				icon(it.id, it.glyph, rx, ry, px(27), panel != "" && panel == map[string]string{"subs": "subs", "sources": "sources", "eps": "episodes", "audio": "audio", "settings": "settings"}[it.id])
 			}
 			rx -= step
 		}

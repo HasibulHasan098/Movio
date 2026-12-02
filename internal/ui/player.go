@@ -62,6 +62,7 @@ type PlayerState struct {
 	pipWin     image.Point
 	pipSize    image.Point
 	pipEdgeHT  int
+	pipCursor  int
 	ovBtns     []ovBtn
 	ovDrag     string
 	ovSeek     float64
