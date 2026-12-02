@@ -164,33 +164,36 @@ func (a *App) layoutPlayer(gtx C) D {
 			a.ovRelease(pl)
 		}
 	}
+	over := winapi.IsForeground(a.hwnd) || winapi.CursorOver(a.hwnd) // the small window sits on top of other apps and is clicked without being active
 	if pl.pip {
-		// the small window has no frame: dragging the picture moves it, its right and bottom edges resize it
-		if press && inWin && winapi.IsForeground(a.hwnd) && !a.ovOnButton(pl, rect, cur) {
+		// the small window has no frame: dragging the picture moves it, any edge or corner resizes it
+		edge := dp(gtx, 12)
+		if press && inWin && over && !a.ovOnButton(pl, rect, cur) {
 			pl.pipDown, pl.pipHeld = cur, true
 			pl.pipCur, pl.pipWin, pl.pipSize = winapi.CursorScreen(), winapi.WindowOrigin(a.hwnd), image.Pt(W, H)
 			pl.pipMode, pl.pipEdgeHT = 0, 0
-			if ht := pipEdge(cur, W, H, dp(gtx, 10)); ht == 11 || ht == 15 || ht == 17 {
+			if ht := pipEdge(cur, W, H, edge); ht != 0 {
 				pl.pipMode, pl.pipEdgeHT = 2, ht
 			}
 		}
 		// the cursor tells what a drag would do
 		want := winapi.CursorArrow
 		if pipHover {
-			switch ht := pipEdge(cur, W, H, dp(gtx, 10)); {
+			ht := pipEdge(cur, W, H, edge)
+			if pl.pipMode == 2 {
+				ht = pl.pipEdgeHT
+			}
+			switch {
 			case pl.pipMode == 1:
 				want = winapi.CursorSizeAll
-			case pl.pipMode == 2 || ht == 11:
+			case ht == 10 || ht == 11:
 				want = winapi.CursorSizeWE
-				if pl.pipEdgeHT == 17 || ht == 17 {
-					want = winapi.CursorSizeNW
-				} else if pl.pipEdgeHT == 15 || ht == 15 {
-					want = winapi.CursorSizeNS
-				}
-			case ht == 17:
-				want = winapi.CursorSizeNW
-			case ht == 15:
+			case ht == 12 || ht == 15:
 				want = winapi.CursorSizeNS
+			case ht == 13 || ht == 17:
+				want = winapi.CursorSizeNW
+			case ht == 14 || ht == 16:
+				want = winapi.CursorSizeNE
 			case a.ovOnButton(pl, rect, cur):
 				want = winapi.CursorHand
 			}
@@ -200,6 +203,7 @@ func (a *App) layoutPlayer(gtx C) D {
 			winapi.SetChildCursor(pl.child, want)
 		}
 		if pl.pipHeld {
+			press = false
 			sc := winapi.CursorScreen()
 			d := sc.Sub(pl.pipCur)
 			switch {
@@ -214,11 +218,21 @@ func (a *App) layoutPlayer(gtx C) D {
 				}
 				pl.pipHeld, pl.pipMode = false, 0
 			case pl.pipMode == 2:
+				ht := pl.pipEdgeHT
 				w, h := pl.pipSize.X, pl.pipSize.Y
-				if pl.pipEdgeHT == 11 || pl.pipEdgeHT == 17 {
+				x, y := pl.pipWin.X, pl.pipWin.Y
+				left, right := ht == 10 || ht == 13 || ht == 16, ht == 11 || ht == 14 || ht == 17
+				top, bottom := ht == 12 || ht == 13 || ht == 14, ht == 15 || ht == 16 || ht == 17
+				if left {
+					w -= d.X
+				}
+				if right {
 					w += d.X
 				}
-				if pl.pipEdgeHT == 15 || pl.pipEdgeHT == 17 {
+				if top {
+					h -= d.Y
+				}
+				if bottom {
 					h += d.Y
 				}
 				if w < dp(gtx, 320) {
@@ -227,8 +241,17 @@ func (a *App) layoutPlayer(gtx C) D {
 				if h < dp(gtx, 190) {
 					h = dp(gtx, 190)
 				}
+				if left { // keep the opposite edge where it is
+					x = pl.pipWin.X + pl.pipSize.X - w
+				}
+				if top {
+					y = pl.pipWin.Y + pl.pipSize.Y - h
+				}
 				k := float32(dp(gtx, 1))
 				a.opt(app.Size(unit.Dp(float32(w)/k), unit.Dp(float32(h)/k)))
+				if left || top {
+					winapi.MoveWindowTo(a.hwnd, x, y)
+				}
 			case pl.pipMode == 1:
 				winapi.MoveWindowTo(a.hwnd, pl.pipWin.X+d.X, pl.pipWin.Y+d.Y)
 			default:
@@ -237,12 +260,11 @@ func (a *App) layoutPlayer(gtx C) D {
 				}
 			}
 		}
-		press = false
 	}
-	if press && inWin && winapi.IsForeground(a.hwnd) && cur.In(rect) && !pl.lock && pl.p != nil && ovShow && a.ovPress(pl, rect, cur) {
+	if press && inWin && over && cur.In(rect) && !pl.lock && pl.p != nil && ovShow && a.ovPress(pl, rect, cur) {
 		pl.lastActive = now
 		winapi.FocusWindow(a.hwnd)
-	} else if press && inWin && winapi.IsForeground(a.hwnd) && cur.In(rect) && !pl.lock && pl.p != nil {
+	} else if press && inWin && over && cur.In(rect) && !pl.lock && pl.p != nil {
 		pl.lastActive = now
 		winapi.FocusWindow(a.hwnd)
 		if now.Sub(pl.lastClick) < 350*time.Millisecond {

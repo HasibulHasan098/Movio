@@ -430,3 +430,23 @@ func SetChildCursor(child uintptr, kind int) {
 		pSetClassLongPtr.Call(child, ^uintptr(11), h) // GCLP_HCURSOR (-12)
 	}
 }
+
+var (
+	pWindowFromPoint = user32.NewProc("WindowFromPoint")
+	pGetAncestor     = user32.NewProc("GetAncestor")
+)
+
+// CursorOver reports whether the mouse is over this window or one of its children (even when another app is the
+// active one, which is the normal case for the small always-on-top window).
+func CursorOver(hwnd uintptr) bool {
+	var pt struct{ X, Y int32 }
+	pGetCursorPos.Call(uintptr(unsafe.Pointer(&pt)))
+	h, _, _ := pWindowFromPoint.Call(uintptr(*(*int64)(unsafe.Pointer(&pt))))
+	if h == 0 {
+		return false
+	}
+	root, _, _ := pGetAncestor.Call(h, 2) // GA_ROOT
+	return root == hwnd || h == hwnd
+}
+
+const CursorSizeNE = 32643

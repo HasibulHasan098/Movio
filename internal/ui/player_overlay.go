@@ -170,7 +170,7 @@ func (a *App) playerOverlay(pl *PlayerState, rect image.Rectangle, s float64, sh
 	sx0, sx1 := margin, W-margin-timeW
 	sy := H - px(116)
 	if pipMode {
-		sy = H - px(54)
+		sy = H - px(62)
 	}
 	seekHit := add("seek", sx0-px(8), sy-px(16), sx1-sx0+px(16), px(32))
 	seekOn := hov(seekHit) || pl.ovDrag == "seek"
@@ -204,11 +204,39 @@ func (a *App) playerOverlay(pl *PlayerState, rect image.Rectangle, s float64, sh
 		play = icoPause
 	}
 	if pipMode {
-		// picture-in-picture: play/pause bottom-left, restore and close top-right
-		icon("play", play, margin+px(20), H-px(20), px(26), false)
-		rx := W - px(16) - px(26)
-		icon("pipclose", "\uE711", rx, px(32), px(22), false)
-		icon("pipexit", icoFull, rx-px(54), px(32), px(24), false)
+		// picture-in-picture: title top-left, restore and close top-right; play, -10/+10, mute bottom-left, next and
+		// speed bottom-right (nothing here needs a side panel, which the small window does not have)
+		ry := H - px(24)
+		x := margin + px(18)
+		icon("play", play, x, ry, px(24), false)
+		x += px(46)
+		icon("back10", icoUndo, x, ry, px(22), false)
+		b.text(x, ry+px(1), 5, px(8), "Segoe UI", "FFFFFF", 235, true, "10")
+		x += px(46)
+		icon("fwd10", icoRedo, x, ry, px(22), false)
+		b.text(x, ry+px(1), 5, px(8), "Segoe UI", "FFFFFF", 235, true, "10")
+		x += px(46)
+		vg := icoVolume
+		if p.Bool("mute") || p.Float("volume") <= 0 {
+			vg = icoMute
+		}
+		icon("mute", vg, x, ry, px(22), false)
+		rx := W - margin - px(18)
+		bt := add("speedcycle", rx-px(22), ry-px(22), px(44), px(44))
+		op := 235
+		if hov(bt) {
+			op = 255
+			b.shape(assCircle(rx, ry, px(20)), "FFFFFF", 36)
+		}
+		b.text(rx, ry, 5, px(17), "Segoe UI", "FFFFFF", op, true, fmt.Sprintf("%gx", speeds[pl.speedIdx]))
+		if pl.r.season > 0 || pl.r.typ == "series" {
+			rx -= px(46)
+			icon("next", icoNext, rx, ry, px(22), false)
+		}
+		b.text(margin, px(34), 4, px(17), "Segoe UI", "FFFFFF", 235, true, strings.ReplaceAll(pl.title, "{", "("))
+		tr := W - px(16) - px(24)
+		icon("pipclose", "", tr, px(32), px(20), false)
+		icon("pipexit", icoFull, tr-px(48), px(32), px(22), false)
 	} else {
 		ry := H - px(56)
 		x := margin + px(26)
@@ -290,7 +318,7 @@ func (a *App) playerOverlay(pl *PlayerState, rect image.Rectangle, s float64, sh
 		"play": map[bool]string{true: "Pause", false: "Play"}[!pl.paused], "back10": "Back 10 seconds", "fwd10": "Forward 10 seconds",
 		"mute": "Mute", "full": "Fullscreen", "pip": "Picture in picture", "settings": "Player settings", "speed": "Playback speed",
 		"audio": "Audio", "subs": "Subtitles", "sources": "Sources", "eps": "Episodes", "next": "Next episode",
-		"pipexit": "Back to full player", "pipclose": "Close",
+		"pipexit": "Back to full player", "pipclose": "Close", "speedcycle": "Playback speed",
 	}
 	for _, bt := range btns {
 		tip, ok := tips[bt.id]
@@ -368,6 +396,9 @@ func (a *App) ovPress(pl *PlayerState, rect image.Rectangle, cur image.Point) bo
 		a.togglePip(pl)
 	case "pipexit":
 		a.togglePip(pl)
+	case "speedcycle":
+		pl.speedIdx = (pl.speedIdx + 1) % len(speeds)
+		p.Set("speed", fmt.Sprint(speeds[pl.speedIdx]))
 	case "pipclose":
 		a.togglePip(pl)
 		a.back()
