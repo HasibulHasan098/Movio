@@ -210,17 +210,21 @@ func (a *App) playerOverlay(pl *PlayerState, rect image.Rectangle, s float64, sh
 		x := margin + px(18)
 		icon("play", play, x, ry, px(24), false)
 		x += px(46)
-		icon("back10", icoUndo, x, ry, px(22), false)
-		b.text(x, ry+px(1), 5, px(8), "Segoe UI", "FFFFFF", 235, true, "10")
-		x += px(46)
-		icon("fwd10", icoRedo, x, ry, px(22), false)
-		b.text(x, ry+px(1), 5, px(8), "Segoe UI", "FFFFFF", 235, true, "10")
-		x += px(46)
-		vg := icoVolume
-		if p.Bool("mute") || p.Float("volume") <= 0 {
-			vg = icoMute
+		if W >= px(300) {
+			icon("back10", icoUndo, x, ry, px(22), false)
+			b.text(x, ry+px(1), 5, px(8), "Segoe UI", "FFFFFF", 235, true, "10")
+			x += px(46)
+			icon("fwd10", icoRedo, x, ry, px(22), false)
+			b.text(x, ry+px(1), 5, px(8), "Segoe UI", "FFFFFF", 235, true, "10")
+			x += px(46)
 		}
-		icon("mute", vg, x, ry, px(22), false)
+		if W >= px(420) {
+			vg := icoVolume
+			if p.Bool("mute") || p.Float("volume") <= 0 {
+				vg = icoMute
+			}
+			icon("mute", vg, x, ry, px(22), false)
+		}
 		rx := W - margin - px(18)
 		bt := add("speedcycle", rx-px(22), ry-px(22), px(44), px(44))
 		op := 235
@@ -229,11 +233,13 @@ func (a *App) playerOverlay(pl *PlayerState, rect image.Rectangle, s float64, sh
 			b.shape(assCircle(rx, ry, px(20)), "FFFFFF", 36)
 		}
 		b.text(rx, ry, 5, px(17), "Segoe UI", "FFFFFF", op, true, fmt.Sprintf("%gx", speeds[pl.speedIdx]))
-		if pl.r.season > 0 || pl.r.typ == "series" {
+		if W >= px(340) && (pl.r.season > 0 || pl.r.typ == "series") {
 			rx -= px(46)
 			icon("next", icoNext, rx, ry, px(22), false)
 		}
-		b.text(margin, px(34), 4, px(17), "Segoe UI", "FFFFFF", 235, true, strings.ReplaceAll(pl.title, "{", "("))
+		if W >= px(300) {
+			b.text(margin, px(34), 4, px(17), "Segoe UI", "FFFFFF", 235, true, strings.ReplaceAll(pl.title, "{", "("))
+		}
 		tr := W - px(16) - px(24)
 		icon("pipclose", "", tr, px(32), px(20), false)
 		icon("pipexit", icoFull, tr-px(48), px(32), px(22), false)

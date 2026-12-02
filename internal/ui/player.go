@@ -53,6 +53,10 @@ type PlayerState struct {
 	lock       bool
 	pip        bool
 	ovShown    bool
+	inputOff   bool // mpv's own window (created after the first frame) has been told to ignore the mouse
+	mpos       image.Point // mouse position and button from Gio pointer events (the video surface no longer takes the mouse)
+	mdown      bool
+	mpress     bool
 	epSeason   int // season shown in the episodes panel (0 = the playing one)
 	ovCache    map[int]string
 	pipDown    image.Point
@@ -114,6 +118,7 @@ func (a *App) ensurePlayer(pl *PlayerState) {
 			return
 		}
 		pl.child, pl.p = child, p
+		winapi.SetVideoInput(child, false) // the interface gets every mouse event; the video window takes none
 		pl.childShown = true
 		pl.mu.Unlock()
 		util.Dbg("mpv ready")

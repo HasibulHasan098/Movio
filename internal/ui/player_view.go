@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"gioui.org/io/event"
 	"gioui.org/io/key"
+	"gioui.org/io/pointer"
 	"gioui.org/io/system"
 	"gioui.org/layout"
 	"gioui.org/op"
@@ -153,8 +154,36 @@ func (a *App) layoutPlayer(gtx C) D {
 		util.Dbg(fmt.Sprintf("controls visible=%v", visible))
 	}
 	// click on the video: single = play/pause, double = fullscreen (child window eats Gio pointer events)
-	down, pressed := winapi.LeftButtonPoll()
-	press := pressed || (down && !pl.lbtn) // a click shorter than one frame still counts
+	if !loadingNow && !pl.inputOff && pl.child != 0 {
+		pl.inputOff = true
+		child := pl.child
+		go winapi.SetVideoInput(child, false) // mpv has created its window by now: make it ignore the mouse too
+	}
+	// Mouse input arrives as ordinary Gio pointer events (nothing is polled, so no click is ever missed)
+	areaStack := clip.Rect(rect).Push(gtx.Ops)
+	event.Op(gtx.Ops, pl)
+	areaStack.Pop()
+	for {
+		ev, ok := gtx.Event(pointer.Filter{Target: pl, Kinds: pointer.Press | pointer.Release | pointer.Move | pointer.Drag | pointer.Cancel})
+		if !ok {
+			break
+		}
+		if pe, isPtr := ev.(pointer.Event); isPtr {
+			pl.mpos = image.Pt(int(pe.Position.X), int(pe.Position.Y))
+			switch pe.Kind {
+			case pointer.Press:
+				pl.mdown, pl.mpress = true, true
+			case pointer.Release, pointer.Cancel:
+				pl.mdown = false
+			}
+		}
+	}
+	down, press := pl.mdown, pl.mpress
+	pl.mpress = false
+	if press {
+		cur = pl.mpos
+		inWin = true
+	}
 	if pl.ovDrag != "" {
 		if down {
 			a.ovDrag(pl, rect, cur)

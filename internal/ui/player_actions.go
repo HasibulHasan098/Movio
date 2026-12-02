@@ -59,12 +59,10 @@ func (a *App) togglePip(pl *PlayerState) {
 		pl.mu.Unlock()
 		hwnd := a.hwnd
 		winapi.PipSave(hwnd)
-		child := pl.child
 		go func() { // window-style and window-enable calls must not run inside the UI frame
-			winapi.SetVideoInput(child, false) // the main window gets the mouse: system drag, resize edges and cursors
 			winapi.SetMaximizeBox(hwnd, false)
 		}()
-		a.opt(app.Size(unit.Dp(480), unit.Dp(300)))
+		a.opt(app.MinSize(unit.Dp(240), unit.Dp(150)), app.Size(unit.Dp(360), unit.Dp(225))) // a small window; the app's normal minimum is much bigger
 		go func() {
 			time.Sleep(350 * time.Millisecond) // let the resize land before placing the window
 			winapi.PipPlace(hwnd, int(24*winapi.Dpi(hwnd)/96))
@@ -73,15 +71,13 @@ func (a *App) togglePip(pl *PlayerState) {
 	} else {
 		hwnd := a.hwnd
 		pl.pipCursor = winapi.CursorArrow
-		child := pl.child
 		go func() {
-			winapi.SetVideoInput(child, true)
 			winapi.SetMaximizeBox(hwnd, true)
 		}()
 		go func() {
 			w, h := winapi.PipRestore(hwnd)
 			dpi := winapi.Dpi(hwnd)
-			a.opt(app.Size(unit.Dp(float32(w*96/dpi)), unit.Dp(float32(h*96/dpi))))
+			a.opt(app.MinSize(unit.Dp(720), unit.Dp(480)), app.Size(unit.Dp(float32(w*96/dpi)), unit.Dp(float32(h*96/dpi))))
 			a.inv()
 		}()
 	}
