@@ -12,6 +12,8 @@ All notable changes to Movio. The format follows [Keep a Changelog](https://keep
 - The Freekz provider, which really uses MovieBox's own API, is shown as "MovieBox". The old MovieBox provider (which only returned an ad) stays blocked.
 
 ### Fixed
+- The film no longer plays for a second and then restarts on another server: the automatic "upgrade to a better source" after the start and the speed-test switch are gone. A source is chosen once; failover on errors and picking a source by hand still work.
+- The automatic pick prefers English, original or untagged audio over other dubs (another dub is chosen only when there is no such source), and at the same picture quality English sources rank first.
 - While a source is still opening or buffering (for example a torrent) the player showed no controls, so you could not pick another source. A "Choose another source" button (and "Episodes" for series) now stays on screen until the film starts.
 - The "download the app" ad video that MovieBox-based providers return instead of the film is dropped from the sources (the MovieBox provider itself stays off; real MovieBox streams still arrive through other providers).
 

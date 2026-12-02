@@ -174,6 +174,12 @@ func (a *App) matchesPref(x *sources.Src, pref int) bool {
 
 // maybeUpgrade: the web's one-shot "perfect source" upgrade, only while the first window settles.
 func (a *App) maybeUpgrade(pl *PlayerState) {
+	// Disabled on purpose: once the film has started it must never jump to another server by itself (it used to
+	// play for a second and then restart on a "better" source). Failover on errors and picking a source by hand
+	// still work.
+	if true {
+		return
+	}
 	cs := pl.cs()
 	pl.mu.Lock()
 	if pl.closed || cs.explicit || cs.upgraded || cs.playbackAt.IsZero() {

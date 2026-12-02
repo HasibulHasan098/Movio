@@ -201,7 +201,7 @@ func (a *App) probeTop(pl *PlayerState, list []*sources.Src, limit, conc int) {
 			a.inv()
 			pl.mu.Lock()
 			closed := pl.closed
-			start := cs.playbackAt.IsZero() && !cs.explicit && x.OK && sources.IsPrimeCandidate(x, cs.pref, len(pl.streams) > 0 && pl.streams[0] == x) && inPool(autoPool(pl), x)
+			start := cs.playbackAt.IsZero() && !cs.explicit && x.OK && sources.IsPrimeCandidate(x, cs.pref, len(pl.streams) > 0 && pl.streams[0] == x) && inPool(autoPool(pl), x) && langOK(autoPool(pl), x)
 			pl.mu.Unlock()
 			if closed {
 				return
@@ -272,6 +272,7 @@ func (a *App) tryFastStart(pl *PlayerState) {
 	if len(confirmed) > 0 {
 		pool = confirmed
 	}
+	pool = englishFirst(pool)
 	var best *sources.Src
 	for _, x := range pool {
 		if best == nil || sources.ScoreSource(x, cs.pref, cs.failed) >= sources.ScoreSource(best, cs.pref, cs.failed) {
@@ -345,4 +346,32 @@ func (a *App) probeRest(pl *PlayerState, list []*sources.Src) {
 		rest = rest[:48]
 	}
 	a.probeTop(pl, rest, len(rest), 3)
+}
+
+// langOK says whether x may be the automatic pick: English / original / untagged audio always, another dub only
+// when there is no such source at all.
+func langOK(pool []*sources.Src, x *sources.Src) bool {
+	if sources.LangTier(x) == 0 {
+		return true
+	}
+	for _, p := range pool {
+		if sources.LangTier(p) == 0 {
+			return false
+		}
+	}
+	return true
+}
+
+// englishFirst narrows a pool to English / original / untagged audio when it has any.
+func englishFirst(pool []*sources.Src) []*sources.Src {
+	var en []*sources.Src
+	for _, x := range pool {
+		if sources.LangTier(x) == 0 {
+			en = append(en, x)
+		}
+	}
+	if len(en) > 0 {
+		return en
+	}
+	return pool
 }

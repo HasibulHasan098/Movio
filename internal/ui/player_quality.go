@@ -114,13 +114,9 @@ func (a *App) applyNetworkQuality(pl *PlayerState) {
 		}
 	}
 	started := !cs.playbackAt.IsZero()
-	curID := cs.curID
-	if started && target != nil && target.ID != curID {
-		cs.upgraded = true
-	}
 	pl.mu.Unlock()
-	a.toast(fmt.Sprintf("Quality · %dp · %.1f Mbps", wanted, mbps))
-	if started && target != nil && target.ID != curID {
-		go a.loadSrc(pl, target, pl.pos)
+	_ = target
+	if !started { // the speed test only steers which source starts; a film that is already playing is left alone
+		a.toast(fmt.Sprintf("Quality · %dp · %.1f Mbps", wanted, mbps))
 	}
 }

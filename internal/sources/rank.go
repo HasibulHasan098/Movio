@@ -278,6 +278,9 @@ func RankSources(in []*Src, pref int, hints *Hints, failed map[string]bool) []*S
 		if d := resTier(a) - resTier(b); d != 0 {
 			return d < 0
 		}
+		if d := LangTier(a) - LangTier(b); d != 0 { // same picture quality: English or untagged audio before other dubs
+			return d < 0
+		}
 		if d := releaseTier(a.Name+" "+a.Title) - releaseTier(b.Name+" "+b.Title); d != 0 {
 			return d < 0
 		}
@@ -312,4 +315,13 @@ func ProbeSrc(x *Src) {
 		x.OK, x.Health = true, "AVERAGE"
 	}
 	x.Probed = true
+}
+
+// LangTier is 0 for sources with English, original or no audio-language tag, 1 for other languages.
+func LangTier(x *Src) int {
+	switch strings.ToLower(x.Language()) {
+	case "", "eng", "en", "english", "ost", "original", "original audio", "multi":
+		return 0
+	}
+	return 1
 }
