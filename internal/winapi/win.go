@@ -184,6 +184,14 @@ func LeftButtonDown() bool {
 	return r&0x8000 != 0
 }
 
+// LeftButtonPoll reports whether the left button is held now and whether it was pressed at any moment since the
+// previous call. The second flag catches quick clicks that start and end between two polls, which otherwise needed
+// a second try.
+func LeftButtonPoll() (held, pressed bool) {
+	r, _, _ := pGetAsyncKeyState.Call(0x01)
+	return r&0x8000 != 0, r&0x0001 != 0
+}
+
 func IsForeground(hwnd uintptr) bool {
 	r, _, _ := pGetForegroundWindow.Call()
 	return r == hwnd

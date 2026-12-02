@@ -56,7 +56,7 @@ func (a *App) layoutPlayer(gtx C) D {
 			}
 		}
 	}
-	gtx.Execute(op.InvalidateCmd{At: time.Now().Add(250 * time.Millisecond)})
+	gtx.Execute(op.InvalidateCmd{At: time.Now().Add(80 * time.Millisecond)})
 
 	// --- keyboard ---
 	for {
@@ -143,7 +143,8 @@ func (a *App) layoutPlayer(gtx C) D {
 		util.Dbg(fmt.Sprintf("controls visible=%v", visible))
 	}
 	// click on the video: single = play/pause, double = fullscreen (child window eats Gio pointer events)
-	down := winapi.LeftButtonDown()
+	down, pressed := winapi.LeftButtonPoll()
+	press := pressed || (down && !pl.lbtn) // a click shorter than one frame still counts
 	if pl.ovDrag != "" {
 		if down {
 			a.ovDrag(pl, rect, cur)
@@ -152,10 +153,10 @@ func (a *App) layoutPlayer(gtx C) D {
 			a.ovRelease(pl)
 		}
 	}
-	if down && !pl.lbtn && inWin && winapi.IsForeground(a.hwnd) && cur.In(rect) && !pl.lock && pl.p != nil && ovShow && a.ovPress(pl, rect, cur) {
+	if press && inWin && winapi.IsForeground(a.hwnd) && cur.In(rect) && !pl.lock && pl.p != nil && ovShow && a.ovPress(pl, rect, cur) {
 		pl.lastActive = now
 		winapi.FocusWindow(a.hwnd)
-	} else if down && !pl.lbtn && inWin && winapi.IsForeground(a.hwnd) && cur.In(rect) && !pl.lock && pl.p != nil {
+	} else if press && inWin && winapi.IsForeground(a.hwnd) && cur.In(rect) && !pl.lock && pl.p != nil {
 		pl.lastActive = now
 		winapi.FocusWindow(a.hwnd)
 		if now.Sub(pl.lastClick) < 350*time.Millisecond {

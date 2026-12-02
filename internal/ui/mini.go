@@ -156,8 +156,8 @@ func (a *App) layoutMini(gtx C) {
 	}
 	// a click on the picture opens the full player (the video window swallows Gio's pointer events)
 	cur, inWin := winapi.CursorClient(a.hwnd)
-	down := winapi.LeftButtonDown()
-	if down && !pl.lbtn && inWin && winapi.IsForeground(a.hwnd) && cur.In(rect) && !loading {
+	down, pressed := winapi.LeftButtonPoll()
+	if (pressed || (down && !pl.lbtn)) && inWin && winapi.IsForeground(a.hwnd) && cur.In(rect) && !loading {
 		pl.lbtn = down
 		a.expandMini()
 		return
