@@ -83,7 +83,7 @@ func ScrapeNuvio(source, typ, imdb, s, e string, onBatch func([]*Src)) {
 			}
 			var list []*Src
 			for _, rw := range raws {
-				if asString(rw["url"]) == "" || isBlocked(asString(rw["name"]), asString(rw["provider"]), asString(rw["source"]), asString(rw["title"])) {
+				if asString(rw["url"]) == "" || isAdStream(asString(rw["url"])) || isBlocked(asString(rw["name"]), asString(rw["provider"]), asString(rw["source"]), asString(rw["title"])) {
 					continue
 				}
 				list = append(list, normalizeStream(rw, sc, util.FirstNonEmpty(mf.Name, "Nuvio"), s, e))
@@ -147,4 +147,11 @@ func providerDegraded(id string) bool {
 func animeSpecialist(id, name string) bool {
 	t := strings.ToLower(id + " " + name)
 	return strings.Contains(t, "anime") || strings.Contains(t, "kai") || strings.Contains(t, "pahe") || strings.Contains(t, "zoro")
+}
+
+// isAdStream spots the "download the app" video that some MovieBox-based providers return in place of the film
+// (one short file served from the aoneroom.com /other/ folder, repeated for every quality).
+func isAdStream(u string) bool {
+	l := strings.ToLower(u)
+	return strings.Contains(l, "aoneroom.com/other/")
 }

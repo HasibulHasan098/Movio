@@ -8,6 +8,9 @@ All notable changes to Movio. The format follows [Keep a Changelog](https://keep
 - Search finds far more: besides the catalog (20 films and 20 series) it asks JustWatch's public search, which covers films, series and anime, and lists up to 80 results.
 - Top 10 Today, Trending Movies and Trending Series follow JustWatch's daily popularity ranking (no key needed); the catalog's ranking is the fallback.
 
+### Fixed
+- The "download the app" ad video that MovieBox-based providers return instead of the film is dropped from the sources (the MovieBox provider itself stays off; real MovieBox streams still arrive through other providers).
+
 ### Changed
 - Source ranking: direct links always come before torrents (a torrent needs time to find peers and buffer), however good the torrent's match is. Torrents sit at the bottom, best-seeded first.
 - The mouse pointer hides together with the player controls when they auto-hide, and comes back when you move the mouse.
