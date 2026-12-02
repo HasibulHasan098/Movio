@@ -77,6 +77,8 @@ type PlayerState struct {
 	extSubs    []ExtSub
 	subSize    int
 	streamURL  string
+	wantLang   string
+	langPicked bool
 	wantSrc    string    // provider to stay on (the one the previous episode played from)
 	openedAt   time.Time
 }
@@ -93,8 +95,13 @@ func (pl *PlayerState) setStatus(s string) {
 func (a *App) openPlayer(r route) {
 	wasPip := a.pl != nil && a.pl.pip
 	a.closePlayer()
-	pl := &PlayerState{r: r, speedIdx: 2, status: "Starting player…", wantSrc: a.nextWant, openedAt: time.Now()}
-	a.nextWant = ""
+	pl := &PlayerState{r: r, speedIdx: 2, status: "Starting player…", wantSrc: a.nextWant, wantLang: a.nextLang, openedAt: time.Now()}
+	if pl.wantSrc == "" { // a fresh title: start on the source picked by hand last time
+		catalog.DB.Mu.Lock()
+		pl.wantSrc, pl.wantLang = catalog.DB.LastSource, catalog.DB.LastLang
+		catalog.DB.Mu.Unlock()
+	}
+	a.nextWant, a.nextLang = "", ""
 	pl.pip = wasPip // moving to another episode keeps the small window small
 	pl.vol.Value = 1
 	a.pl = pl
@@ -199,6 +206,7 @@ func (a *App) gotoEpisode(pl *PlayerState, season, ep int) {
 	a.mu.Lock()
 	a.cur = rt
 	a.mu.Unlock()
+	a.nextLang = a.lastLang
 	a.nextWant = a.lastSource // stay connected to the provider that was playing
 	a.openPlayer(rt)
 }

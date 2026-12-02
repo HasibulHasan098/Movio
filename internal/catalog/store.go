@@ -61,6 +61,8 @@ type Store struct {
 	Profile           string                  `json:"profile"`
 	Size              string                  `json:"size"` // compact | balanced | flagship
 	Quality           string                  `json:"quality"`
+	LastSource        string                  `json:"lastSource"` // provider of the source picked by hand last
+	LastLang          string                  `json:"lastLang"`   // and its audio-language tag ("" = English / original)
 	TMDB              string                  `json:"tmdbKey"`
 	Setup             bool                    `json:"setup"`
 	SourcesCustomised bool                    `json:"sourcesCustomised"`

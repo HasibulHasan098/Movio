@@ -16,7 +16,9 @@ import (
 
 type App struct {
 	lastSource string // provider of the source that played last: the next episode starts on the same one
-	nextWant   string // handed to the next player (set only when going to another episode)
+	lastLang   string
+	nextWant   string
+	nextLang   string // handed to the next player (set only when going to another episode)
 	photoMu sync.Mutex
 	photos  map[string]string // cast and crew photo URLs found so far
 	w       *app.Window

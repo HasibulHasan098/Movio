@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"movio/internal/catalog"
 	"movio/internal/p2p"
 	"movio/internal/sources"
 	"movio/internal/util"
@@ -72,7 +73,7 @@ func (a *App) loadSrc(pl *PlayerState, x *sources.Src, at float64) {
 			}()
 			pl.mu.Lock()
 			cs.frameAt = time.Now()
-			a.lastSource = x.Source
+			a.lastSource, a.lastLang = x.Source, x.Language()
 			cs.switching = false
 			pl.mu.Unlock()
 			a.inv()
@@ -243,5 +244,7 @@ func (a *App) switchStream(pl *PlayerState, i int) {
 		cs.playbackAt = time.Now()
 	}
 	pl.mu.Unlock()
+	src, lang := x.Source, x.Language()
+	catalog.DB.Set(func() { catalog.DB.LastSource, catalog.DB.LastLang = src, lang }) // remembered for the next title
 	go a.loadSrc(pl, x, pl.pos)
 }
