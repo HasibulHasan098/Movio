@@ -58,10 +58,79 @@ func (a *App) startPlayback(pl *PlayerState) {
 	a.inv()
 	go a.loadExtSubs(pl)
 
+	if pl.wantSrc != "" { // the source that worked last time answers alone first: no need to search every server
+		a.searchSources(pl, pl.wantSrc)
+		pl.mu.Lock()
+		have := false
+		for _, x := range pl.streams {
+			if x.Source == pl.wantSrc {
+				have = true
+			}
+		}
+		if have {
+			pl.narrow = true
+			pl.searching = false
+		}
+		pl.mu.Unlock()
+		if have {
+			sources.ResetEngine()
+			a.inv()
+			return
+		}
+	}
+	pl.mu.Lock()
+	pl.moreRan = true
+	pl.mu.Unlock()
+	a.searchSources(pl, "")
+	a.finishSearch(pl)
+}
+
+// searchMore runs the full search once (sources panel opened, or the remembered source did not work out).
+func (a *App) searchMore(pl *PlayerState) {
+	pl.mu.Lock()
+	if !pl.narrow || pl.moreRan || pl.closed {
+		pl.mu.Unlock()
+		return
+	}
+	pl.moreRan, pl.searching = true, true
+	pl.mu.Unlock()
+	a.inv()
+	a.searchSources(pl, "")
+	pl.mu.Lock()
+	cs := pl.cs()
+	idle := cs.frameAt.IsZero()
+	if idle { // nothing is playing: pick again among everything
+		pl.wantSrc, pl.wantLang = "", ""
+		cs.playbackAt, cs.switching = time.Time{}, false
+	}
+	pl.mu.Unlock()
+	a.finishSearch(pl)
+	if idle {
+		a.tryFastStart(pl)
+	}
+}
+
+func (a *App) finishSearch(pl *PlayerState) {
+	sources.ResetEngine()
+	pl.mu.Lock()
+	pl.searching = false
+	n := len(pl.streams)
+	pl.mu.Unlock()
+	if n == 0 {
+		pl.setStatus("No playable sources found. Add a source in Settings.")
+	}
+	a.inv()
+}
+
+// searchSources asks the providers (only = the one shown under that name; "" = all of them) and waits for them.
+func (a *App) searchSources(pl *PlayerState, only string) {
 	var wg sync.WaitGroup
 	feed := func(list []*sources.Src) { a.feed(pl, list) }
 	for _, ad := range catalog.DB.AddonList() {
 		ad := ad
+		if only != "" && ad.Kind != "nuvio" {
+			continue
+		}
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
@@ -70,27 +139,17 @@ func (a *App) startPlayback(pl *PlayerState) {
 				if pl.r.season > 0 {
 					s, e = fmt.Sprint(pl.r.season), fmt.Sprint(pl.r.episode)
 				}
-				sources.ScrapeNuvio(ad.URL, pl.r.typ, pl.r.id, s, e, feed)
+				sources.ScrapeNuvioOnly(ad.URL, pl.r.typ, pl.r.id, s, e, only, feed)
 				return
 			}
 			feed(FetchStremio(ad, pl.r.typ, pl.stremioID()))
 		}()
 	}
-	// 6s grace like the web, then report if nothing arrived
 	done := make(chan struct{})
 	go func() { wg.Wait(); close(done) }()
 	select {
 	case <-done:
 	case <-time.After(45 * time.Second):
-	}
-	sources.ResetEngine()
-	pl.mu.Lock()
-	pl.searching = false
-	n := len(pl.streams)
-	pl.mu.Unlock()
-	if n == 0 {
-		pl.setStatus("No playable sources found. Add a source in Settings.")
-		a.inv()
 	}
 }
 

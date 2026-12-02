@@ -79,6 +79,8 @@ type PlayerState struct {
 	streamURL  string
 	wantLang   string
 	langPicked bool
+	narrow     bool // only the remembered provider was searched; the rest is searched when needed
+	moreRan    bool
 	wantSrc    string    // provider to stay on (the one the previous episode played from)
 	openedAt   time.Time
 }

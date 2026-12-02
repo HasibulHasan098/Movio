@@ -7,7 +7,7 @@ All notable changes to Movio. The format follows [Keep a Changelog](https://keep
 ## [1.0.7] - 2026-12-02
 
 ### Added
-- The source you pick by hand is remembered (provider and audio language): the next film or episode you open starts on it when it is available, instead of choosing a server again.
+- The source you pick by hand is remembered (provider and audio language). The next film opens on it by asking only that provider, so it starts fast without searching every server; the other servers are searched only when you open the source list or the remembered one fails. The next episode likewise stays on the provider that was playing.
 
 ### Fixed
 - MovieBox dubs: MovieBox lists every dub as its own entry (Hindi, English, Spanish, Tamil and more) but only one original and one Hindi entry were used, and other dubs were labelled English. Now the best entry of every language is used and each source carries its own language tag.

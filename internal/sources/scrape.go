@@ -12,6 +12,12 @@ import (
 
 // ScrapeNuvio runs every enabled provider of one repo and emits each provider's streams as it finishes.
 func ScrapeNuvio(source, typ, imdb, s, e string, onBatch func([]*Src)) {
+	ScrapeNuvioOnly(source, typ, imdb, s, e, "", onBatch)
+}
+
+// ScrapeNuvioOnly is ScrapeNuvio limited to the one provider shown as `only` (empty = all of them): when the source
+// that worked last time is known, only it is asked first, so most films start without searching every server.
+func ScrapeNuvioOnly(source, typ, imdb, s, e, only string, onBatch func([]*Src)) {
 	mf, err := fetchManifest(source)
 	if err != nil {
 		util.Dbg("nuvio manifest: " + err.Error())
@@ -32,7 +38,7 @@ func ScrapeNuvio(source, typ, imdb, s, e string, onBatch func([]*Src)) {
 				okType = true
 			}
 		}
-		if okType && !isBlocked(sc.ID, sc.Name) {
+		if okType && !isBlocked(sc.ID, sc.Name) && (only == "" || providerLabel(sc.ID, util.FirstNonEmpty(sc.Name, sc.ID)) == only) {
 			scs = append(scs, sc)
 		}
 	}

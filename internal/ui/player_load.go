@@ -165,6 +165,7 @@ func (a *App) fail(pl *PlayerState, x *sources.Src, gen int, reason string) {
 	}
 	pl.panel = "sources"
 	pl.mu.Unlock()
+	go a.searchMore(pl)
 	pl.setStatus(reason + " — pick another source")
 	a.inv()
 }

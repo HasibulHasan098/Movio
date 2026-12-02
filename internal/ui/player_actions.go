@@ -90,7 +90,11 @@ func (a *App) togglePanel(pl *PlayerState, name string) {
 	} else {
 		pl.panel = name
 	}
+	open := pl.panel == "sources"
 	pl.mu.Unlock()
+	if open {
+		go a.searchMore(pl) // the other servers are searched only when the list is wanted
+	}
 }
 
 func (a *App) sleepTick(pl *PlayerState) {
