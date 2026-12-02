@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"errors"
 	"movio/internal/catalog"
 	"sort"
 	"strings"
@@ -75,7 +76,10 @@ func (a *App) loadHome() {
 			if j.genre != "" {
 				extra["genre"] = j.genre
 			}
-			items, err := catalog.Catalog(j.typ, j.cat, extra)
+			items, err := trendingFromJustWatch(j.title)
+			if err != nil || len(items) == 0 {
+				items, err = catalog.Catalog(j.typ, j.cat, extra)
+			}
 			if j.top { // a Top 10 only lists released titles that have a poster, like the Android app's daily trending
 				items = topTen(items)
 			}
@@ -142,6 +146,27 @@ func (a *App) loadBrowse(r route) {
 			}
 		}
 	}
+	if r.query != "" { // JustWatch's search adds many more films, series and anime than the catalog's 20 per type
+		for _, m := range catalog.JWSearch(r.query) {
+			switch r.typ {
+			case "movie", "series":
+				if m.Type != r.typ {
+					continue
+				}
+			case "anime":
+				isAnime := false
+				for _, g := range m.Genres {
+					if g == "Animation" {
+						isAnime = true
+					}
+				}
+				if !isAnime {
+					continue
+				}
+			}
+			add([]catalog.Meta{m})
+		}
+	}
 	if r.year != "" {
 		var f []catalog.Meta
 		for _, m := range items {
@@ -157,8 +182,8 @@ func (a *App) loadBrowse(r route) {
 			return searchScore(items[i], q) > searchScore(items[j], q)
 		})
 	}
-	if r.query != "" && len(items) > 40 {
-		items = items[:40]
+	if r.query != "" && len(items) > 80 {
+		items = items[:80]
 	}
 	a.mu.Lock()
 	if a.browse.key != key { // a newer search has started: drop this answer
@@ -280,3 +305,24 @@ func atoi4(s string) int {
 	}
 	return n
 }
+
+// trendingFromJustWatch gives the Home rows their keyless daily ranking (what people really watch today).
+// Top 10 Today is the first ten films, Trending Movies the next ones, Trending Series the series ranking.
+func trendingFromJustWatch(title string) ([]catalog.Meta, error) {
+	switch title {
+	case "Top 10 Today":
+		l, err := catalog.JWPopular("MOVIE", 40)
+		return l, err
+	case "Trending Movies":
+		l, err := catalog.JWPopular("MOVIE", 40)
+		if len(l) > 10 {
+			l = l[10:]
+		}
+		return l, err
+	case "Trending Series":
+		return catalog.JWPopular("SHOW", 30)
+	}
+	return nil, errNoTrending
+}
+
+var errNoTrending = errors.New("no ranking for this row")
