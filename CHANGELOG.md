@@ -18,7 +18,7 @@ All notable changes to Movio. The format follows [Keep a Changelog](https://keep
 - The small picture-in-picture window now reacts to clicks on its controls even when another app is the active one; it has back and forward 10 seconds, mute, speed and next episode, and every edge and corner resizes it.
 - Player icons (next episode, picture-in-picture, fullscreen and others) looked pressed all the time; only the icon of an open panel is highlighted now.
 - The small window shows resize and move cursors, and is lighter on the CPU.
-- Banners on Home, Browse and title pages are shorter.
+- Banners on Home, Browse and title pages are a little shorter than before.
 - Player controls lagged while clicking and dragging: the overlay is now only sent to the player when it changes and the mouse is read faster while you click or drag.
 - The player controls never overlap when the side panel is open: what does not fit is left out.
 - Player buttons reacted only to a second click: quick clicks fell between two checks of the mouse. Every click is now caught, and the controls refresh faster.

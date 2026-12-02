@@ -129,9 +129,9 @@ func (a *App) heroBackdrop(gtx C, url string, w, h int) {
 
 func (a *App) heroAt(gtx C, heroes []catalog.Meta, idx int, top int) D {
 	w := gtx.Constraints.Max.X
-	h := a.size.Y * 52 / 100
-	if h < dp(gtx, 330) {
-		h = dp(gtx, 330)
+	h := a.size.Y * 60 / 100
+	if h < dp(gtx, 370) {
+		h = dp(gtx, 370)
 	}
 	off := op.Offset(image.Pt(0, top)).Push(gtx.Ops)
 	defer off.Pop()
