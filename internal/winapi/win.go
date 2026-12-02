@@ -450,3 +450,41 @@ func CursorOver(hwnd uintptr) bool {
 }
 
 const CursorSizeNE = 32643
+
+var (
+	pEnableWindow     = user32.NewProc("EnableWindow")
+	pEnumChildWindows = user32.NewProc("EnumChildWindows")
+	enumCB            = syscall.NewCallback(func(h, lp uintptr) uintptr {
+		pEnableWindow.Call(h, lp)
+		return 1
+	})
+)
+
+// SetVideoInput lets the video surface (and the mpv window inside it) take mouse input, or not. A disabled window
+// is skipped when Windows looks for the window under the pointer, so the main window gets the mouse instead: that
+// is what lets it use its own frame in the small window, with the system's resize cursors and drag handling.
+func SetVideoInput(child uintptr, on bool) {
+	if child == 0 {
+		return
+	}
+	v := uintptr(0)
+	if on {
+		v = 1
+	}
+	vch <- func() {
+		pEnumChildWindows.Call(child, enumCB, v)
+		pEnableWindow.Call(child, v)
+	}
+}
+
+// SetMaximizeBox adds or removes the maximize button style, so a double click on the move area of the small window
+// does not maximize it.
+func SetMaximizeBox(hwnd uintptr, on bool) {
+	st, _, _ := pGetWindowLongPtr.Call(hwnd, gwlStyle)
+	if on {
+		st |= 0x00010000
+	} else {
+		st &^= 0x00010000
+	}
+	pSetWindowLongPtr.Call(hwnd, gwlStyle, st)
+}

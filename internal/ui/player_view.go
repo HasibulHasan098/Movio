@@ -2,14 +2,13 @@ package ui
 
 import (
 	"fmt"
-	"gioui.org/app"
 	"gioui.org/io/event"
 	"gioui.org/io/key"
+	"gioui.org/io/system"
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/op/clip"
 	"gioui.org/op/paint"
-	"gioui.org/unit"
 	"image"
 	"movio/internal/catalog"
 	"movio/internal/sources"
@@ -166,49 +165,17 @@ func (a *App) layoutPlayer(gtx C) D {
 	}
 	over := winapi.IsForeground(a.hwnd) || winapi.CursorOver(a.hwnd) // the small window sits on top of other apps and is clicked without being active
 	if pl.pip {
-		// the small window has no frame: dragging the picture moves it, any edge or corner resizes it
-		edge := dp(gtx, 12)
-		if press && inWin && over && !a.ovOnButton(pl, rect, cur) {
-			pl.pipDown, pl.pipHeld = cur, true
-			pl.pipCur, pl.pipWin, pl.pipSize = winapi.CursorScreen(), winapi.WindowOrigin(a.hwnd), image.Pt(W, H)
-			pl.pipMode, pl.pipEdgeHT = 0, 0
-			if ht := pipEdge(cur, W, H, edge); ht != 0 {
-				pl.pipMode, pl.pipEdgeHT = 2, ht
-			}
-		}
-		// the cursor tells what a drag would do
-		want := winapi.CursorArrow
-		if pipHover {
-			ht := pipEdge(cur, W, H, edge)
-			if pl.pipMode == 2 {
-				ht = pl.pipEdgeHT
-			}
-			switch {
-			case pl.pipMode == 1:
-				want = winapi.CursorSizeAll
-			case ht == 10 || ht == 11:
-				want = winapi.CursorSizeWE
-			case ht == 12 || ht == 15:
-				want = winapi.CursorSizeNS
-			case ht == 13 || ht == 17:
-				want = winapi.CursorSizeNW
-			case ht == 14 || ht == 16:
-				want = winapi.CursorSizeNE
-			case a.ovOnButton(pl, rect, cur):
-				want = winapi.CursorHand
-			}
-		}
-		if want != pl.pipCursor {
-			pl.pipCursor = want
-			winapi.SetChildCursor(pl.child, want)
+		// The window frame (move area and resize edges, with the system's cursors) is handled by Windows itself; here
+		// only a plain click on the picture is handled: one pauses, a double click goes back to the full player.
+		if press && inWin && over && !a.ovOnButton(pl, rect, cur) && pipEdge(cur, W, H, dp(gtx, 10)) == 0 {
+			pl.pipDown, pl.pipHeld = winapi.CursorScreen(), true
 		}
 		if pl.pipHeld {
 			press = false
-			sc := winapi.CursorScreen()
-			d := sc.Sub(pl.pipCur)
-			switch {
-			case !down: // released: a click (not a drag) pauses, a double click goes back to the full player
-				if pl.pipMode == 0 {
+			if !down {
+				pl.pipHeld = false
+				d := winapi.CursorScreen().Sub(pl.pipDown)
+				if absInt(d.X)+absInt(d.Y) < dp(gtx, 6) {
 					if now.Sub(pl.lastClick) < 450*time.Millisecond {
 						a.togglePip(pl)
 					} else if pl.p != nil {
@@ -216,49 +183,18 @@ func (a *App) layoutPlayer(gtx C) D {
 					}
 					pl.lastClick = now
 				}
-				pl.pipHeld, pl.pipMode = false, 0
-			case pl.pipMode == 2:
-				ht := pl.pipEdgeHT
-				w, h := pl.pipSize.X, pl.pipSize.Y
-				x, y := pl.pipWin.X, pl.pipWin.Y
-				left, right := ht == 10 || ht == 13 || ht == 16, ht == 11 || ht == 14 || ht == 17
-				top, bottom := ht == 12 || ht == 13 || ht == 14, ht == 15 || ht == 16 || ht == 17
-				if left {
-					w -= d.X
-				}
-				if right {
-					w += d.X
-				}
-				if top {
-					h -= d.Y
-				}
-				if bottom {
-					h += d.Y
-				}
-				if w < dp(gtx, 320) {
-					w = dp(gtx, 320)
-				}
-				if h < dp(gtx, 190) {
-					h = dp(gtx, 190)
-				}
-				if left { // keep the opposite edge where it is
-					x = pl.pipWin.X + pl.pipSize.X - w
-				}
-				if top {
-					y = pl.pipWin.Y + pl.pipSize.Y - h
-				}
-				k := float32(dp(gtx, 1))
-				a.opt(app.Size(unit.Dp(float32(w)/k), unit.Dp(float32(h)/k)))
-				if left || top {
-					winapi.MoveWindowTo(a.hwnd, x, y)
-				}
-			case pl.pipMode == 1:
-				winapi.MoveWindowTo(a.hwnd, pl.pipWin.X+d.X, pl.pipWin.Y+d.Y)
-			default:
-				if absInt(d.X)+absInt(d.Y) > dp(gtx, 6) {
-					pl.pipMode = 1
-				}
 			}
+		}
+	}
+	if pl.pip {
+		// Windows moves the window when it is dragged here (the picture, but not the control rows)
+		for _, r := range []image.Rectangle{
+			image.Rect(0, dp(gtx, 44), W, H-dp(gtx, 96)),
+			image.Rect(0, 0, W-dp(gtx, 120), dp(gtx, 44)),
+		} {
+			st := clip.Rect(r).Push(gtx.Ops)
+			system.ActionInputOp(system.ActionMove).Add(gtx.Ops)
+			st.Pop()
 		}
 	}
 	if press && inWin && over && cur.In(rect) && !pl.lock && pl.p != nil && ovShow && a.ovPress(pl, rect, cur) {

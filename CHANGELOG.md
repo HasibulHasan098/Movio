@@ -12,6 +12,7 @@ All notable changes to Movio. The format follows [Keep a Changelog](https://keep
 - Netflix-style player: the controls are drawn over the picture (fade, red seek bar, ten-second buttons, volume, title, subtitles, audio, speed, sources, episodes, mini player and fullscreen).
 
 ### Fixed
+- The small picture-in-picture window now moves and resizes like a normal window: drag the picture to move it, drag any edge or corner to resize it, with the usual resize cursors. Windows handles it itself instead of the app imitating it.
 - The small picture-in-picture window now reacts to clicks on its controls even when another app is the active one; it has back and forward 10 seconds, mute, speed and next episode, and every edge and corner resizes it.
 - Player icons (next episode, picture-in-picture, fullscreen and others) looked pressed all the time; only the icon of an open panel is highlighted now.
 - The small window shows resize and move cursors, and is lighter on the CPU.
