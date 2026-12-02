@@ -57,7 +57,7 @@ func (a *App) maybeTour() {
 var tourSteps = [][2]string{
 	{"Welcome to Movio", "Movies, series & anime — ad-free, with no pop-ups or trackers. Browse, search, build a watchlist and pick up where you left off."},
 	{"Add your sources", "Torrentio is included by default. In Settings → Sources you can remove it or add other Stremio-compatible addons you are allowed to use."},
-	{"Make it yours", "Create profiles, pick a card size and preferred quality, add a TMDB key for live trending, and back everything up any time."},
+	{"Make it yours", "Create profiles, pick a card size and preferred quality, and back everything up any time."},
 }
 
 func (a *App) layoutModal(gtx C) {

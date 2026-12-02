@@ -168,6 +168,9 @@ func (a *App) layoutPlayer(gtx C) D {
 	// Mouse input arrives as ordinary Gio pointer events (nothing is polled, so no click is ever missed)
 	areaStack := clip.Rect(rect).Push(gtx.Ops)
 	event.Op(gtx.Ops, pl)
+	if !visible && !pl.pip && !loadingNow && pl.p != nil {
+		pointer.CursorNone.Add(gtx.Ops) // the controls auto-hid: hide the mouse pointer too, so it does not sit on the film
+	}
 	areaStack.Pop()
 	for {
 		ev, ok := gtx.Event(pointer.Filter{Target: pl, Kinds: pointer.Press | pointer.Release | pointer.Move | pointer.Drag | pointer.Cancel})

@@ -144,29 +144,8 @@ func (a *App) pageSettings(gtx C) D {
 				}))
 				return layout.Flex{Axis: layout.Vertical}.Layout(gtx, kids...)
 			})
-		case 2: // TMDB
-			return panel(gtx, func(gtx C) D {
-				if !st.tmdbInit {
-					st.tmdbInit = true
-					st.tmdb.SetText(catalog.DB.TMDB)
-				}
-				if a.clk("tmdbsave").Clicked(gtx) {
-					k := strings.TrimSpace(st.tmdb.Text())
-					catalog.DB.Set(func() { catalog.DB.TMDB = k })
-					a.toast("Saved")
-				}
-				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-					layout.Rigid(func(gtx C) D {
-						return h3(gtx, "star", "TMDB (optional)", "Add your own free TMDB API key for real daily-trending rows. Stored only on this PC.")
-					}),
-					layout.Rigid(func(gtx C) D {
-						return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-							layout.Flexed(1, func(gtx C) D { return a.field(gtx, &st.tmdb, "TMDB API key", 38) }),
-							layout.Rigid(func(gtx C) D {
-								return inset(gtx, 8, 0, 0, 0, func(gtx C) D { return a.capsule(gtx, a.clk("tmdbsave"), "Save", cS3, cInk, 38) })
-							}))
-					}))
-			})
+		case 2: // (the TMDB key card was removed: trending rows need no key)
+			return D{}
 		case 3: // card size
 			return panel(gtx, func(gtx C) D {
 				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,

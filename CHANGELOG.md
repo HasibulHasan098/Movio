@@ -4,6 +4,10 @@ All notable changes to Movio. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Changed
+- The mouse pointer hides together with the player controls when they auto-hide, and comes back when you move the mouse.
+- The TMDB key setting is gone: trending needs no key. Top 10 rows list only released titles that have a poster, taken from the catalog's popularity ranking.
+
 ## [1.0.4] - 2026-12-02
 
 ### Added

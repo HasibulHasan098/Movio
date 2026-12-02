@@ -76,8 +76,8 @@ func (a *App) loadHome() {
 				extra["genre"] = j.genre
 			}
 			items, err := catalog.Catalog(j.typ, j.cat, extra)
-			if j.top && len(items) > 10 {
-				items = items[:10]
+			if j.top { // a Top 10 only lists released titles that have a poster, like the Android app's daily trending
+				items = topTen(items)
 			}
 			a.mu.Lock()
 			if err == nil {
@@ -247,4 +247,36 @@ func (a *App) loadTitle(r route) {
 			a.inv()
 		}
 	}
+}
+
+// topTen keeps the first ten titles that are already released and have a poster.
+func topTen(items []catalog.Meta) []catalog.Meta {
+	var out []catalog.Meta
+	yr := time.Now().Year()
+	for _, m := range items {
+		if m.Poster == "" {
+			continue
+		}
+		if y := m.YearStr(); len(y) >= 4 {
+			if n := atoi4(y[:4]); n > yr {
+				continue
+			}
+		}
+		out = append(out, m)
+		if len(out) == 10 {
+			break
+		}
+	}
+	return out
+}
+
+func atoi4(s string) int {
+	n := 0
+	for _, c := range s {
+		if c < '0' || c > '9' {
+			return 0
+		}
+		n = n*10 + int(c-'0')
+	}
+	return n
 }
