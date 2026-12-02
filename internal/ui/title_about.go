@@ -92,7 +92,7 @@ func (a *App) personCard(gtx C, name, role string) D {
 			gtx.Constraints.Max.X = dp(gtx, 124)
 			gtx.Constraints.Min.X = dp(gtx, 124)
 			return inset(gtx, 0, 10, 0, 0, func(gtx C) D {
-				return layout.Center.Layout(gtx, func(gtx C) D { return a.label(gtx, 13, cInk, name, true, 1) })
+				return layout.Center.Layout(gtx, func(gtx C) D { return a.label(gtx, 11, cInk, strings.ToUpper(name), true, 1) })
 			})
 		}),
 		layout.Rigid(func(gtx C) D {
@@ -101,7 +101,7 @@ func (a *App) personCard(gtx C, name, role string) D {
 			}
 			gtx.Constraints.Max.X = dp(gtx, 124)
 			gtx.Constraints.Min.X = dp(gtx, 124)
-			return layout.Center.Layout(gtx, func(gtx C) D { return a.label(gtx, 12, cMut, role, false, 1) })
+			return layout.Center.Layout(gtx, func(gtx C) D { return a.label(gtx, 11, cMut, strings.ToUpper(role), false, 1) })
 		}))
 }
 
@@ -156,7 +156,7 @@ func (a *App) aboutPanel(gtx C, m catalog.Meta) D {
 				return D{}
 			}
 			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-				layout.Rigid(func(gtx C) D { return a.sectionTitle(gtx, "Cast") }),
+				layout.Rigid(func(gtx C) D { return a.sectionTitle(gtx, "Main Characters") }),
 				layout.Rigid(func(gtx C) D {
 					l := a.list("cast-row", layout.Horizontal)
 					return inset(gtx, 48, 0, 0, 12, func(gtx C) D {

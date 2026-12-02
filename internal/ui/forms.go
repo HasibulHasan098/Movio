@@ -39,7 +39,7 @@ func (a *App) pageHeader(gtx C, title string) D {
 }
 
 func (a *App) sectionTitle(gtx C, t string) D {
-	return inset(gtx, 48, 20, 48, 8, func(gtx C) D { return a.label(gtx, 21, cInk, t, true, 1) })
+	return inset(gtx, 48, 20, 48, 8, func(gtx C) D { return a.rowTitle(gtx, t) })
 }
 
 func (a *App) chips(gtx C, prefix string, labels []string, cur string, onPick func(string)) D {

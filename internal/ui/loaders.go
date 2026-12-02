@@ -40,11 +40,24 @@ func (a *App) loadHome() {
 		var rows []row
 		for i, j := range jobs {
 			if done[i] && len(results[i]) > 0 {
-				rows = append(rows, row{j.title, results[i], j.top})
+				rows = append(rows, row{j.title, uniq(results[i]), j.top})
 			}
 		}
+		if len(rows) > 1 && rows[0].top { // Trending Movies never repeats a Top 10 title
+			in := map[string]bool{}
+			for _, m := range rows[0].items {
+				in[m.ID] = true
+			}
+			var f []catalog.Meta
+			for _, m := range rows[1].items {
+				if !in[m.ID] {
+					f = append(f, m)
+				}
+			}
+			rows[1].items = f
+		}
 		a.home.rows = rows
-		if done[1] && done[2] { // trending movies and series are in: build the hero list
+		if len(a.home.heroes) == 0 && done[1] && done[2] { // TMDB billboard not in (offline): borrow from the rows
 			var hs []catalog.Meta
 			for _, r := range rows {
 				if r.title == "Trending Movies" || r.title == "Trending Series" {
@@ -55,16 +68,11 @@ func (a *App) loadHome() {
 					}
 				}
 			}
-			sort.SliceStable(hs, func(x, y int) bool { return hs[x].Rating > hs[y].Rating })
-			if len(hs) > 7 {
-				hs = hs[:7]
-			}
-			if len(a.home.heroes) == 0 {
-				a.home.heroes = hs
-				a.home.heroAt = time.Now()
-			}
+			a.home.heroes = uniq(hs)
+			a.home.heroAt = time.Now()
 		}
 	}
+	go a.loadHeroes()
 	for i, j := range jobs {
 		i, j := i, j
 		wg.Add(1)
@@ -96,6 +104,35 @@ func (a *App) loadHome() {
 	wg.Wait()
 }
 
+// loadHeroes fills the Home billboard from TMDB's weekly trending lists (keyless mirror): films and series alternate,
+// each with a real backdrop, nothing repeated.
+func (a *App) loadHeroes() {
+	mv, _ := catalog.TMDBList("trending/movie/week", 20)
+	tv, _ := catalog.TMDBList("trending/tv/week", 20)
+	var hs []catalog.Meta
+	seenBg := map[string]bool{}
+	ok := func(m catalog.Meta) bool {
+		return m.Background != "" && m.Poster != "" && !seenBg[m.Background]
+	}
+	for k := 0; k < 20 && len(hs) < 8; k++ {
+		for _, l := range [][]catalog.Meta{mv, tv} {
+			if k < len(l) && ok(l[k]) && len(hs) < 8 {
+				seenBg[l[k].Background] = true
+				hs = append(hs, l[k])
+			}
+		}
+	}
+	hs = uniq(hs)
+	if len(hs) < 3 {
+		return
+	}
+	a.mu.Lock()
+	a.home.heroes = hs
+	a.home.heroAt = time.Now()
+	a.mu.Unlock()
+	a.inv()
+}
+
 func (a *App) loadBrowse(r route) {
 	key := r.typ + "|" + r.genre + "|" + r.query + "|" + r.year
 	a.mu.Lock()
@@ -113,6 +150,22 @@ func (a *App) loadBrowse(r route) {
 				seen[m.ID] = true
 				items = append(items, m)
 			}
+		}
+	}
+	if r.query == "" { // TMDB's popularity order (what the streaming sites show); 3 pages of 20
+		typ := r.typ
+		if typ == "" {
+			typ = "all"
+		}
+		if l, err := catalog.TMDBBrowse(typ, r.genre, r.year, 3); err == nil && len(l) >= 12 {
+			a.mu.Lock()
+			if a.browse.key == key {
+				a.browse.items = l
+				a.browse.loading = false
+			}
+			a.mu.Unlock()
+			a.inv()
+			return
 		}
 	}
 	types := []string{"movie", "series"}
@@ -256,6 +309,18 @@ func (a *App) loadTitle(r route) {
 	}
 	a.mu.Unlock()
 	a.inv()
+	if err == nil && m.Name != "" { // fill what the catalog lacks (new shows have no episode names or pictures)
+		m2 := m
+		m2.Videos = append([]catalog.Video(nil), m.Videos...)
+		catalog.EnrichMeta(&m2)
+		a.mu.Lock()
+		if a.title.id == r.id {
+			a.title.meta = &m2
+		}
+		a.mu.Unlock()
+		a.inv()
+		m = m2
+	}
 	if err == nil && len(m.Genres) > 0 {
 		if l, e := catalog.Catalog(r.typ, "top", map[string]string{"genre": m.Genres[0]}); e == nil {
 			var f []catalog.Meta
@@ -266,7 +331,7 @@ func (a *App) loadTitle(r route) {
 			}
 			a.mu.Lock()
 			if a.title.id == r.id {
-				a.title.more = f
+				a.title.more = uniq(f)
 			}
 			a.mu.Unlock()
 			a.inv()
@@ -309,6 +374,21 @@ func atoi4(s string) int {
 // trendingFromJustWatch gives the Home rows their keyless daily ranking (what people really watch today).
 // Top 10 Today is the first ten films, Trending Movies the next ones, Trending Series the series ranking.
 func trendingFromJustWatch(title string) ([]catalog.Meta, error) {
+	// TMDB first: its daily lists are what the big streaming sites show
+	var tp string
+	switch title {
+	case "Top 10 Today":
+		tp = "movie/popular"
+	case "Trending Movies":
+		tp = "trending/movie/day"
+	case "Trending Series":
+		tp = "trending/tv/day"
+	}
+	if tp != "" {
+		if l, err := catalog.TMDBList(tp, 20); err == nil && len(l) >= 6 {
+			return l, nil
+		}
+	}
 	switch title {
 	case "Top 10 Today":
 		l, err := catalog.JWPopular("MOVIE", 40)

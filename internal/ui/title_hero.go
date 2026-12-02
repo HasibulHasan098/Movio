@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"strings"
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/op/clip"
@@ -48,7 +49,8 @@ func (a *App) titleHero(gtx C, m catalog.Meta, r route) D {
 	}
 	off := op.Offset(image.Pt(mx, top)).Push(gtx.Ops)
 	defer off.Pop()
-	a.heroBackdrop(gtx, catalog.BackdropURL(m.ID, m.Background), w, h)
+	bd, logo := a.banner(m)
+	a.heroBackdrop(gtx, bd, w, h)
 	g := gtx
 	g.Constraints = layout.Exact(image.Pt(w, h))
 	layout.Inset{Left: 48, Bottom: 44}.Layout(g, func(gtx C) D {
@@ -92,17 +94,12 @@ func (a *App) titleHero(gtx C, m catalog.Meta, r route) D {
 				}
 				util.OpenURL("https://www.imdb.com/title/" + id + "/")
 			}
-			btn := func(k, ic, label string, primary bool) layout.FlexChild {
-				return layout.Rigid(func(gtx C) D {
-					return inset(gtx, 0, 0, 10, 0, func(gtx C) D { return a.nfButton(gtx, a.clk(k), ic, label, primary) })
-				})
-			}
 			info := func(gtx C) D {
 				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 					layout.Rigid(func(gtx C) D {
-						if m.Logo != "" {
-							if _, ok := a.imgOp(m.Logo); ok {
-								return inset(gtx, 0, 0, 0, 4, func(gtx C) D { return a.fit(gtx, m.Logo, dp(gtx, 340), dp(gtx, 110)) })
+						if logo != "" {
+							if _, ok := a.imgOp(logo); ok {
+								return inset(gtx, 0, 0, 0, 4, func(gtx C) D { return a.fit(gtx, logo, dp(gtx, 460), dp(gtx, 150)) })
 							}
 						}
 						return a.label(gtx, 36, cInk, m.Name, true, 2)
@@ -111,29 +108,36 @@ func (a *App) titleHero(gtx C, m catalog.Meta, r route) D {
 						var kids []layout.FlexChild
 						if m.Rating != "" {
 							kids = append(kids, layout.Rigid(func(gtx C) D {
-								return inset(gtx, 0, 0, 8, 0, func(gtx C) D {
-									return wrap(gtx, cGold, -1, func(gtx C) D {
-										return inset(gtx, 11, 4, 12, 4, func(gtx C) D {
-											return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-												layout.Rigid(func(gtx C) D { return a.ico(gtx, "star", dp(gtx, 14), rgb(0, 0, 0)) }),
-												layout.Rigid(func(gtx C) D {
-													return inset(gtx, 5, 0, 0, 0, func(gtx C) D { return a.label(gtx, 13, rgb(0, 0, 0), m.Rating, true, 1) })
-												}))
-										})
-									})
+								return inset(gtx, 0, 0, 14, 0, func(gtx C) D {
+									return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+										layout.Rigid(func(gtx C) D {
+											sz := dp(gtx, 30)
+											fillRR(gtx, cGold, image.Pt(sz, sz), sz/2)
+											g := gtx
+											g.Constraints = layout.Exact(image.Pt(sz, sz))
+											layout.Center.Layout(g, func(gtx C) D { return a.ico(gtx, "star", dp(gtx, 16), rgb(0, 0, 0)) })
+											return D{Size: image.Pt(sz, sz)}
+										}),
+										layout.Rigid(func(gtx C) D {
+											return inset(gtx, 10, 0, 0, 0, func(gtx C) D { return a.label(gtx, 18, cInk, m.Rating, true, 1) })
+										}))
 								})
 							}))
 						}
 						for _, t := range util.FilterEmpty(m.YearStr(), m.Runtime) {
 							t := t
 							kids = append(kids, layout.Rigid(func(gtx C) D {
-								return inset(gtx, 0, 0, 8, 0, func(gtx C) D { return a.chipText(gtx, t, alpha(cS3, 215), cInk) })
+								return inset(gtx, 0, 0, 14, 0, func(gtx C) D { return a.label(gtx, 14, cMut, t, true, 1) })
 							}))
 						}
-						for _, g := range firstN(m.Genres, 3) {
+						for _, g := range firstN(m.Genres, 4) {
 							g := g
 							kids = append(kids, layout.Rigid(func(gtx C) D {
-								return inset(gtx, 0, 0, 8, 0, func(gtx C) D { return a.chipText(gtx, g, alpha(cS3, 215), cInk) })
+								return inset(gtx, 0, 0, 8, 0, func(gtx C) D {
+									return wrap(gtx, rgba(0, 0, 0, 120), -1, func(gtx C) D {
+										return inset(gtx, 12, 5, 12, 5, func(gtx C) D { return a.label(gtx, 11, cInk, strings.ToUpper(g), true, 1) })
+									})
+								})
 							}))
 						}
 						return inset(gtx, 0, 8, 0, 12, func(gtx C) D { return layout.Flex{Alignment: layout.Middle}.Layout(gtx, kids...) })
@@ -145,25 +149,23 @@ func (a *App) titleHero(gtx C, m catalog.Meta, r route) D {
 						})
 					}),
 					layout.Rigid(func(gtx C) D {
-						kids := []layout.FlexChild{btn("tplay", "play", label, true)}
-						if yt != "" {
-							kids = append(kids, btn("ttrailer", "playCircle", "Trailer", false))
-						}
 						wic := "add"
 						if inList {
 							wic = "check"
 						}
-						kids = append(kids, btn("tlist", wic, listLabel, false), btn("tpl", "menu", "Playlist", false), btn("timdb", "link", "IMDb", false))
+						kids := []layout.FlexChild{layout.Rigid(func(gtx C) D {
+							return inset(gtx, 0, 0, 12, 0, func(gtx C) D { return a.siteButton(gtx, a.clk("tplay"), "play", strings.ToUpper(label)) })
+						})}
+						kids = append(kids, a.roundBtn("tlist", wic, listLabel))
+						if yt != "" {
+							kids = append(kids, a.roundBtn("ttrailer", "playCircle", "Trailer"))
+						}
+						kids = append(kids, a.roundBtn("tpl", "menu", "Playlist"), a.roundBtn("timdb", "link", "IMDb"))
 						return layout.Flex{}.Layout(gtx, kids...)
 					}),
 				)
 			}
-			return layout.Flex{Alignment: layout.End}.Layout(gtx,
-				layout.Rigid(func(gtx C) D {
-					pw, ph := dp(gtx, 168), dp(gtx, 252)
-					return inset(gtx, 0, 0, 30, 0, func(gtx C) D { return a.cover(gtx, catalog.PosterURL(m.ID, m.Poster), pw, ph, dp(gtx, 22)) })
-				}),
-				layout.Rigid(info))
+			return info(gtx)
 		})
 	})
 	return D{Size: image.Pt(gtx.Constraints.Max.X, h)}

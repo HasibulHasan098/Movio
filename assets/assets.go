@@ -1,7 +1,9 @@
 // Package assets holds the files embedded into Movio.exe.
 package assets
 
-import _ "embed"
+import (
+	"embed"
+)
 
 //go:embed icons.json
 var IconsJSON []byte
@@ -20,3 +22,8 @@ var LogoPNG []byte
 
 //go:embed movio.ico
 var IcoBytes []byte
+
+// Top10 holds the outlined numbers 1.png … 10.png and title.png for the Top 10 row.
+//
+//go:embed top10/*.png
+var Top10 embed.FS

@@ -153,9 +153,5 @@ func (a *App) pageBrowse(gtx C) D {
 			return a.searchRow(gtx, items[i-3], fmt.Sprintf("sr-%d", i-3))
 		})
 	}
-	if !loading && len(items) > 0 { // Netflix style: a featured banner for the first title, the rest as a grid
-		feat := func(gtx C) D { return a.heroAt(gtx, items[:1], 0, 0) }
-		return a.grid(gtx, "browse", items[1:], nil, feat, head, filters)
-	}
-	return a.grid(gtx, "browse", items, nil, head, filters, note)
+	return a.siteGrid(gtx, title, items, filters, note)
 }

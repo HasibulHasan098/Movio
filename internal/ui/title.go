@@ -3,11 +3,13 @@ package ui
 import (
 	"fmt"
 	"gioui.org/layout"
+	"gioui.org/op"
 	"gioui.org/op/clip"
 	"gioui.org/op/paint"
 	"gioui.org/unit"
 	"image"
 	"movio/internal/catalog"
+	"movio/internal/gfx"
 	"sort"
 )
 
@@ -116,7 +118,12 @@ func (a *App) pageTitle(gtx C) D {
 						gtx.Constraints.Min.X = gtx.Constraints.Max.X
 						d := inset(gtx, 8, 8, 12, 8, func(gtx C) D {
 							return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-								layout.Rigid(func(gtx C) D { return a.cover(gtx, v.Thumb, dp(gtx, 128), dp(gtx, 72), dp(gtx, 10)) }),
+								layout.Rigid(func(gtx C) D {
+									if u := a.epThumb(m, v); u != "" {
+										return a.cover(gtx, u, dp(gtx, 128), dp(gtx, 72), dp(gtx, 10))
+									}
+									return a.epTile(gtx, v.Episode, dp(gtx, 128), dp(gtx, 72), dp(gtx, 10))
+								}),
 								layout.Flexed(1, func(gtx C) D {
 									return inset(gtx, 14, 0, 0, 0, func(gtx C) D {
 										return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
@@ -168,4 +175,42 @@ func (a *App) nextEpisode(m catalog.Meta) (int, int) {
 		}
 	}
 	return 1, 1
+}
+
+// epThumb is the picture of an episode; when nobody has one yet (a brand-new show) the show's own backdrop stands in.
+func (a *App) epThumb(m catalog.Meta, v catalog.Video) string {
+	if v.Thumb != "" {
+		return v.Thumb
+	}
+	return "" // never repeat the show backdrop on every row; a numbered tile stands in
+}
+
+// epTile is the quiet placeholder for an episode that has no still.
+func (a *App) epTile(gtx C, n, w, h, r int) D {
+	sz := image.Pt(w, h)
+	func() {
+		defer gfx.SqClip(gtx.Ops, image.Rectangle{Max: sz}, r).Push(gtx.Ops).Pop()
+		paint.Fill(gtx.Ops, cS2)
+	}()
+	m := op.Offset(image.Pt(w/2-dp(gtx, 10), h/2-dp(gtx, 11))).Push(gtx.Ops)
+	a.label(gtx, 18, cMut, fmt.Sprint(n), true, 1)
+	m.Pop()
+	return D{Size: sz}
+}
+
+// uniq drops repeats (same id or same poster) while keeping order.
+func uniq(in []catalog.Meta) []catalog.Meta {
+	seenID, seenP := map[string]bool{}, map[string]bool{}
+	var out []catalog.Meta
+	for _, x := range in {
+		if seenID[x.ID] || (x.Poster != "" && seenP[x.Poster]) {
+			continue
+		}
+		seenID[x.ID] = true
+		if x.Poster != "" {
+			seenP[x.Poster] = true
+		}
+		out = append(out, x)
+	}
+	return out
 }

@@ -7,6 +7,7 @@ import (
 	"gioui.org/op/clip"
 	"gioui.org/op/paint"
 	"image"
+	"strings"
 	"movio/internal/catalog"
 	"movio/internal/gfx"
 )
@@ -25,43 +26,20 @@ func (a *App) cardX(gtx C, m catalog.Meta, key string, w int, o cardOpt) D {
 	}
 	hov := c.Hovered()
 	d := c.Layout(gtx, func(gtx C) D {
-		// Netflix cards are just the picture; the name and details appear when you point at one
-		d := a.cover(gtx, catalog.PosterURL(m.ID, m.Poster), pw, ph, dp(gtx, 14))
-		if hov {
-			vfade(gtx, image.Rect(0, ph*45/100, pw, ph), rgb(0, 0, 0), ph*45/100, ph, 0, 235)
-			sub := m.YearStr()
-			if o.sub != "" {
-				sub = o.sub
-			}
-			st := op.Offset(image.Pt(dp(gtx, 10), 0)).Push(gtx.Ops)
-			g := gtx
-			g.Constraints = layout.Exact(image.Pt(pw-dp(gtx, 20), ph-dp(gtx, 10)))
-			layout.S.Layout(g, func(gtx C) D {
-				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-					layout.Rigid(func(gtx C) D { return a.label(gtx, 14, cInk, m.Name, true, 2) }),
-					layout.Rigid(func(gtx C) D {
-						return inset(gtx, 0, 2, 0, 0, func(gtx C) D {
-							return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-								layout.Rigid(func(gtx C) D {
-									if m.Rating == "" {
-										return D{}
-									}
-									return inset(gtx, 0, 0, 8, 0, func(gtx C) D { return a.label(gtx, 12, cOk, m.Rating, true, 1) })
-								}),
-								layout.Rigid(func(gtx C) D { return a.label(gtx, 12, rgb(0xe5, 0xe5, 0xe5), sub, false, 1) }))
-						})
-					}))
-			})
-			st.Pop()
-			// a light veil marks the card under the pointer (same superellipse corners as the picture)
-			paint.FillShape(gtx.Ops, alpha(rgb(255, 255, 255), 30), gfx.SqClip(gtx.Ops, image.Rectangle{Max: image.Pt(pw, ph)}, dp(gtx, 14)))
-		}
-		if o.pg > 0 {
-			bw := int(float64(pw) * o.pg / 100)
-			paint.FillShape(gtx.Ops, alpha(rgb(255, 255, 255), 70), clip.Rect{Min: image.Pt(0, ph-dp(gtx, 4)), Max: image.Pt(pw, ph)}.Op())
-			paint.FillShape(gtx.Ops, cAcc, clip.Rect{Min: image.Pt(0, ph-dp(gtx, 4)), Max: image.Pt(bw, ph)}.Op())
-		}
-		return d
+		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+			layout.Rigid(func(gtx C) D {
+				d := a.cover(gtx, catalog.PosterURL(m.ID, m.Poster), pw, ph, dp(gtx, 16))
+				if hov { // a light veil marks the card under the pointer (same corners as the picture)
+					paint.FillShape(gtx.Ops, alpha(rgb(255, 255, 255), 26), gfx.SqClip(gtx.Ops, image.Rectangle{Max: image.Pt(pw, ph)}, dp(gtx, 16)))
+				}
+				if o.pg > 0 {
+					bw := int(float64(pw) * o.pg / 100)
+					paint.FillShape(gtx.Ops, alpha(rgb(255, 255, 255), 70), clip.Rect{Min: image.Pt(0, ph-dp(gtx, 4)), Max: image.Pt(pw, ph)}.Op())
+					paint.FillShape(gtx.Ops, cAcc, clip.Rect{Min: image.Pt(0, ph-dp(gtx, 4)), Max: image.Pt(bw, ph)}.Op())
+				}
+				return d
+			}),
+			layout.Rigid(func(gtx C) D { return a.cardCaption(gtx, m, pw, o) }))
 	})
 	if o.remove != nil {
 		st := op.Offset(image.Pt(pw-dp(gtx, 32), dp(gtx, 8))).Push(gtx.Ops)
@@ -85,13 +63,9 @@ func (a *App) cardX(gtx C, m catalog.Meta, key string, w int, o cardOpt) D {
 }
 
 func (a *App) rowView(gtx C, id, title string, items []catalog.Meta, top bool) D {
-	return a.rowGeneric(gtx, id, title, len(items), func(gtx C, i int) D {
+	return a.rowGen(gtx, id, title, top, len(items), func(gtx C, i int) D {
 		if top {
-			return layout.Flex{Alignment: layout.End}.Layout(gtx,
-				layout.Rigid(func(gtx C) D {
-					return a.label(gtx, 72, cS3, fmt.Sprint(i+1), true, 1)
-				}),
-				layout.Rigid(func(gtx C) D { return a.card(gtx, items[i], fmt.Sprintf("c-%s-%d", id, i), catalog.DB.CardWidth()) }))
+			return a.topCard(gtx, i, a.clk(fmt.Sprintf("c-%s-%d", id, i)).Hovered(), func(gtx C) D { return a.card(gtx, items[i], fmt.Sprintf("c-%s-%d", id, i), catalog.DB.CardWidth()) })
 		}
 		return a.card(gtx, items[i], fmt.Sprintf("c-%s-%d", id, i), catalog.DB.CardWidth())
 	})
@@ -105,39 +79,93 @@ func (a *App) rowWide(gtx C, id, title string, items []catalog.Meta, opts func(i
 }
 
 func (a *App) wideCard(gtx C, m catalog.Meta, key string, o cardOpt) D {
-	cw := catalog.DB.CardWidth()
-	pw := dp(gtx, cw*3/2+40)
+	return a.wideCardW(gtx, m, key, o, dp(gtx, catalog.DB.CardWidth()*3/2+40))
+}
+
+// wideCardW is a wide card of pw pixels: the title's backdrop with its logo at the lower left.
+func (a *App) wideCardW(gtx C, m catalog.Meta, key string, o cardOpt, pw int) D {
 	ph := pw * 9 / 16
+	r := dp(gtx, 22)
+	typ := m.Type
+	if typ == "" {
+		typ = "movie"
+	}
+	art := catalog.ArtFor(m.ID, typ, m.TMDB, a.inv)
+	src := art.Small
+	if src == "" && strings.Contains(m.Background, "image.tmdb.org/t/p/original") {
+		src = strings.Replace(m.Background, "/t/p/original", "/t/p/w780", 1)
+	}
+	if src == "" {
+		src = catalog.ThumbURL(m.ID, m.Background)
+	}
 	c := a.clk(key)
+	rm := a.clk(key + "-x")
+	if o.remove != nil && rm.Clicked(gtx) {
+		o.remove()
+	}
+	hov := c.Hovered()
 	d := c.Layout(gtx, func(gtx C) D {
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 			layout.Rigid(func(gtx C) D {
-				d := a.cover(gtx, catalog.ThumbURL(m.ID, m.Background), pw, ph, dp(gtx, 14))
-				for k := 0; k < 4; k++ { // soft fade at the bottom
-					paint.FillShape(gtx.Ops, alpha(rgb(0, 0, 0), 34), gfx.SqClip(gtx.Ops, image.Rect(0, ph*(k+2)/6, pw, ph), dp(gtx, 14)))
+				d := a.cover(gtx, src, pw, ph, r)
+				fs := gfx.SqClip(gtx.Ops, image.Rectangle{Max: image.Pt(pw, ph)}, r).Push(gtx.Ops) // the fade follows the rounded corners
+				vfade(gtx, image.Rect(0, 0, pw, ph), rgb(0, 0, 0), ph*45/100, ph, 0, 215)
+				fs.Pop()
+				if hov {
+					paint.FillShape(gtx.Ops, alpha(rgb(255, 255, 255), 22), gfx.SqClip(gtx.Ops, image.Rectangle{Max: image.Pt(pw, ph)}, r))
 				}
-				if o.pg > 0 {
-					bw := int(float64(pw-dp(gtx, 24)) * o.pg / 100)
-					st := op.Offset(image.Pt(dp(gtx, 12), ph-dp(gtx, 12))).Push(gtx.Ops)
-					fillRR(gtx, alpha(rgb(255, 255, 255), 80), image.Pt(pw-dp(gtx, 24), dp(gtx, 4)), dp(gtx, 2))
-					fillRR(gtx, cAcc, image.Pt(bw, dp(gtx, 4)), dp(gtx, 2))
-					st.Pop()
+				// the title's own logo at the lower left (its name when there is none), the kind at the upper left
+				g := gtx
+				g.Constraints = layout.Exact(image.Pt(pw, ph))
+				layout.SW.Layout(g, func(gtx C) D {
+					return inset(gtx, 16, 0, 16, 16, func(gtx C) D {
+						gtx.Constraints.Max.X = pw * 55 / 100
+						if art.Logo != "" {
+							if _, ok := a.imgOp(art.Logo); ok {
+								return a.fit(gtx, art.Logo, pw*45/100, dp(gtx, 54))
+							}
+						}
+						return a.label(gtx, 15, cInk, m.Name, true, 2)
+					})
+				})
+				tag := "Movie"
+				if m.Type == "series" {
+					tag = "Series"
 				}
+				if o.sub != "" {
+					tag = "Series | " + strings.ReplaceAll(o.sub, " · ", " ")
+				}
+				st := op.Offset(image.Pt(dp(gtx, 16), dp(gtx, 14))).Push(gtx.Ops)
+				a.label(gtx, 11, alpha(cInk, 190), tag, true, 1)
+				st.Pop()
 				return d
 			}),
 			layout.Rigid(func(gtx C) D {
-				gtx.Constraints.Max.X = pw
-				return inset(gtx, 2, 8, 0, 1, func(gtx C) D { return a.label(gtx, 14, cInk, m.Name, true, 1) })
-			}),
-			layout.Rigid(func(gtx C) D {
-				gtx.Constraints.Max.X = pw
-				sub := m.YearStr()
-				if o.sub != "" {
-					sub = o.sub
+				if o.watch == nil { // Continue Watching: a thin bar under the card shows how far you are
+					return D{}
 				}
-				return inset(gtx, 2, 0, 0, 0, func(gtx C) D { return a.label(gtx, 12, cMut, sub, false, 1) })
+				bh := dp(gtx, 5)
+				st := op.Offset(image.Pt(0, dp(gtx, 10))).Push(gtx.Ops)
+				fillRR(gtx, cS2, image.Pt(pw, bh), bh/2)
+				if o.pg > 0 {
+					fillRR(gtx, cAcc, image.Pt(int(float64(pw)*o.pg/100), bh), bh/2)
+				}
+				st.Pop()
+				return D{Size: image.Pt(pw, bh+dp(gtx, 10))}
 			}))
 	})
+	if o.remove != nil {
+		bs := dp(gtx, 30)
+		st := op.Offset(image.Pt(pw-bs-dp(gtx, 12), dp(gtx, 12))).Push(gtx.Ops)
+		rm.Layout(gtx, func(gtx C) D {
+			gtx.Constraints = layout.Exact(image.Pt(bs, bs))
+			return wrap(gtx, alpha(rgb(0, 0, 0), 150), -1, func(gtx C) D {
+				gtx.Constraints = layout.Exact(image.Pt(bs, bs))
+				return layout.Center.Layout(gtx, func(gtx C) D { return a.icon(gtx, "", 14, cInk) })
+			})
+		})
+		st.Pop()
+	}
 	if c.Clicked(gtx) {
 		if o.watch != nil {
 			a.go_(*o.watch)
@@ -149,9 +177,16 @@ func (a *App) wideCard(gtx C, m catalog.Meta, key string, o cardOpt) D {
 }
 
 func (a *App) rowGeneric(gtx C, id, title string, n int, item func(gtx C, i int) D) D {
+	return a.rowGen(gtx, id, title, false, n, item)
+}
+
+func (a *App) rowGen(gtx C, id, title string, top bool, n int, item func(gtx C, i int) D) D {
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 		layout.Rigid(func(gtx C) D {
-			return inset(gtx, 48, 20, 48, 8, func(gtx C) D { return a.label(gtx, 21, cInk, title, true, 1) })
+			if top {
+				return inset(gtx, 48, 24, 48, 10, func(gtx C) D { return a.topHeading(gtx) })
+			}
+			return inset(gtx, 48, 22, 48, 10, func(gtx C) D { return a.rowTitle(gtx, title) })
 		}),
 		layout.Rigid(func(gtx C) D {
 			l := a.list("row-"+id, layout.Horizontal)
@@ -222,6 +257,53 @@ func (a *App) skeletonRow(gtx C, i int) D {
 					}))
 				}
 				return layout.Flex{}.Layout(gtx, kids...)
+			})
+		}))
+}
+
+// cardCaption is the line of text under a poster: the title, then the rating, year and kind, like the streaming site.
+func (a *App) cardCaption(gtx C, m catalog.Meta, pw int, o cardOpt) D {
+	gtx.Constraints.Max.X = pw
+	gtx.Constraints.Min.X = 0
+	kind := "Movie"
+	if m.Type == "series" {
+		kind = "Series"
+	}
+	sub := []string{m.YearStr(), kind}
+	if o.sub != "" {
+		sub = []string{o.sub}
+	}
+	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+		layout.Rigid(func(gtx C) D {
+			return inset(gtx, 2, 10, 0, 0, func(gtx C) D { return a.label(gtx, 13, cInk, m.Name, true, 1) })
+		}),
+		layout.Rigid(func(gtx C) D {
+			return inset(gtx, 2, 3, 0, 0, func(gtx C) D {
+				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+					layout.Rigid(func(gtx C) D {
+						if m.Rating == "" || o.sub != "" {
+							return D{}
+						}
+						return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+							layout.Rigid(func(gtx C) D { return a.ico(gtx, "star", dp(gtx, 12), rgb(0xf5, 0xb4, 0x0a)) }),
+							layout.Rigid(func(gtx C) D {
+								return inset(gtx, 3, 0, 6, 0, func(gtx C) D { return a.label(gtx, 11, cMut, m.Rating+"  ·", false, 1) })
+							}))
+					}),
+					layout.Rigid(func(gtx C) D {
+						t := ""
+						for i, p := range sub {
+							if p == "" {
+								continue
+							}
+							if t != "" {
+								t += "  ·  "
+							}
+							t += p
+							_ = i
+						}
+						return a.label(gtx, 11, cMut, t, false, 1)
+					}))
 			})
 		}))
 }

@@ -208,6 +208,19 @@ func (s *Store) SetProgress(key string, p Progress) {
 	s.Save()
 }
 
+// RemoveTitle forgets the watch progress of a film or series (all its episodes).
+func (s *Store) RemoveTitle(id string) {
+	s.Mu.Lock()
+	defer s.Mu.Unlock()
+	pg := s.Pd().Progress
+	for k := range pg {
+		if k == id || strings.HasPrefix(k, id+":") {
+			delete(pg, k)
+		}
+	}
+	s.Save()
+}
+
 func (s *Store) Get(key string) (Progress, bool) {
 	s.Mu.Lock()
 	defer s.Mu.Unlock()

@@ -9,7 +9,6 @@ import (
 	"gioui.org/widget/material"
 	"image"
 	"movio/internal/catalog"
-	"strings"
 	"sync"
 	"time"
 )
@@ -66,7 +65,7 @@ func (a *App) list(k string, axis layout.Axis) *layout.List {
 }
 
 func (a *App) imgOp(u string) (paint.ImageOp, bool) {
-	big := strings.Contains(u, "/background/large/")
+	big := catalog.IsBigImage(u)
 	if big {
 		// the decoded image can be evicted by the 4-image cache: drop our op with it
 		if catalog.Image(u, a.inv) == nil {

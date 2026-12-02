@@ -43,6 +43,7 @@ type Meta struct {
 	Logo        string   `json:"logo"`
 	Director    []string `json:"director"`
 	IMDbID      string   `json:"imdb_id"`
+	TMDB        string   `json:"-"` // TMDB id when the list it came from already knew it
 	Detailed    bool     `json:"-"` // search result already filled in with full details
 	Trailers    []struct {
 		Source string `json:"source"`
@@ -252,13 +253,22 @@ func BackdropURL(id, fallback string) string {
 	return fallback
 }
 
+// IsBigImage says whether u is a full-size banner picture (kept only a few at a time).
+func IsBigImage(u string) bool {
+	return strings.Contains(u, "/background/large/") || strings.Contains(u, "image.tmdb.org/t/p/original")
+}
+
 // Image returns a decoded image if cached, else starts a background load (redraw is called when ready).
 func Image(u string, redraw func()) image.Image {
 	maxW := 300
 	big := false
 	switch {
-	case strings.Contains(u, "/background/large/"):
+	case IsBigImage(u):
 		maxW, big = 1920, true
+	case strings.Contains(u, "image.tmdb.org/t/p/w500"):
+		maxW = 600
+	case strings.Contains(u, "image.tmdb.org/t/p/w780"):
+		maxW = 800
 	case strings.Contains(u, "/background/"):
 		maxW = 640
 	case strings.Contains(u, "/logo/"):

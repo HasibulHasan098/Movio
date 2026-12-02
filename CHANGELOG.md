@@ -4,6 +4,24 @@ All notable changes to Movio. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [1.0.8] - 2026-12-03
+
+### Added
+- A new look modelled on the big streaming sites: a taller billboard with real TMDB backdrops and title logos that melts smoothly into the page, Continue Watching starting inside the fade, a Top 10 row with large outlined rank numbers, wide Continue Watching cards with progress, uppercase section headings and dark translucent buttons.
+- Movie and series pages in the same style: backdrop with logo, a rating chip, genres, "Main characters" and "More like this", and episode lists with real episode stills.
+- Movies, Series and Anime pages are poster grids with a backdrop header and genre/year filters, like the web sites.
+- Brand-new titles are filled in from TMDB (cast, episodes, artwork) when the catalog does not have them yet.
+
+### Changed
+- Home trending, Top 10 and the billboard follow TMDB's daily and weekly lists through a keyless mirror, so they match what the big sites show; JustWatch and the catalog remain the fallback.
+- Trending Movies no longer repeats a title already in the Top 10, and no row, billboard or "More like this" list shows the same title or poster twice.
+- Episodes without a picture of their own show a numbered tile instead of repeating the show's backdrop.
+- Card and banner corners are properly rounded; the "Surprise me" button is gone.
+- README and website screenshots retaken with the newest 2026 releases on a textured backdrop.
+
+### Fixed
+- Brand-new titles no longer show a black banner or grey episode pictures.
+
 ## [1.0.7] - 2026-12-02
 
 ### Added
