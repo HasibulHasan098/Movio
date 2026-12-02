@@ -30,8 +30,8 @@ func wrap(gtx C, bg color.NRGBA, r int, w layout.Widget) D {
 	d := w(gtx)
 	call := m.Stop()
 	rr := r
-	if r < 0 { // Netflix buttons and chips are rectangles with small rounded corners, not pills
-		rr = minInt(d.Size.Y/2, dp(gtx, 4))
+	if r < 0 { // explicit half-height radius with the 1.5 superellipse curvature (SqClip), never a 50% shortcut
+		rr = d.Size.Y / 2
 	}
 	fillRR(gtx, bg, d.Size, rr)
 	call.Add(gtx.Ops)

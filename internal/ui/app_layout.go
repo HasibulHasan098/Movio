@@ -38,7 +38,7 @@ func (a *App) layoutApp(gtx C) D {
 	if r.kind == "watch" {
 		return a.layoutPlayer(gtx)
 	}
-	if a.pl != nil && !a.pl.mini {
+	if a.pl != nil {
 		a.closePlayer()
 	}
 	var body layout.Widget
@@ -59,9 +59,6 @@ func (a *App) layoutApp(gtx C) D {
 	// colour wash from the banner (home, title and browse pages), then the content, then the nav on top
 	body(gtx)
 	a.nav(gtx, r)
-	if a.pl != nil && a.pl.mini {
-		a.layoutMini(gtx)
-	}
 	a.toastLayout(gtx)
 	a.layoutUpdate(gtx)
 	a.maybeTour()

@@ -5,14 +5,15 @@ All notable changes to Movio. The format follows [Keep a Changelog](https://keep
 ## [Unreleased]
 
 ### Added
-- Mini player: send the video to a small card in the corner and keep browsing; click the picture to expand it, or close it with the cross.
+- Picture-in-picture: shrink the player into a small window in the screen corner that stays on top of other apps, and bring it back with one click.
+- Hover names on every player control.
 - Netflix-style player: the controls are drawn over the picture (fade, red seek bar, ten-second buttons, volume, title, subtitles, audio, speed, sources, episodes, mini player and fullscreen).
 
 ### Fixed
 - Player buttons reacted only to a second click: quick clicks fell between two checks of the mouse. Every click is now caught, and the controls refresh faster.
 
 ### Changed
-- The whole app follows Netflix more closely: pure black background, Netflix red and grey, a wordmark and plain text tabs in a top bar that fades from black, a full-width billboard with Play and More Info, picture-only cards with details on hover, plain row headings, and rectangular buttons with small corners.
+- The whole app follows Netflix more closely: pure black background, Netflix red and grey, a wordmark and plain text tabs in a top bar that fades from black, a full-width billboard with Play and More Info, picture-only cards with details on hover, plain row headings, and pill-shaped buttons whose corner radius is half their height with superellipse curvature.
 
 ## [1.0.3] - 2026-12-02
 

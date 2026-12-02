@@ -331,3 +331,34 @@ func EnableEfficiencyMode() {
 var (
 	PSetWindowPos = user32.NewProc("SetWindowPos")
 )
+
+// ---- picture-in-picture: a small window that stays on top of other apps ----
+var (
+	pipMu    sync.Mutex
+	pipSaved [4]int32
+	pipOn    bool
+)
+
+// SetPip shrinks the window into the bottom-right corner of the screen above every other window (on), or puts it
+// back where it was (off). It runs on a worker goroutine, never inside the UI frame.
+func SetPip(hwnd uintptr, on bool, w, h int) {
+	go func() {
+		pipMu.Lock()
+		defer pipMu.Unlock()
+		if on && !pipOn {
+			pipSaved = windowRect(hwnd)
+			mon, _, _ := pMonitorFromWindow.Call(hwnd, 2)
+			var mi [40]byte
+			*(*uint32)(unsafe.Pointer(&mi[0])) = 40
+			pGetMonitorInfo.Call(mon, uintptr(unsafe.Pointer(&mi[0])))
+			r, b := int(*(*int32)(unsafe.Pointer(&mi[28]))), int(*(*int32)(unsafe.Pointer(&mi[32]))) // work area right, bottom
+			x, y := r-w-24, b-h-24
+			PSetWindowPos.Call(hwnd, ^uintptr(0), uintptr(x), uintptr(y), uintptr(w), uintptr(h), swpShowWindow|swpNoOwnerZ) // HWND_TOPMOST
+			pipOn = true
+		} else if !on && pipOn {
+			s := pipSaved
+			PSetWindowPos.Call(hwnd, ^uintptr(1), uintptr(s[0]), uintptr(s[1]), uintptr(s[2]-s[0]), uintptr(s[3]-s[1]), swpShowWindow|swpNoOwnerZ) // HWND_NOTOPMOST
+			pipOn = false
+		}
+	}()
+}

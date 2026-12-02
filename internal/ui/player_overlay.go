@@ -36,6 +36,7 @@ const (
 	icoGear   = ""
 	icoInfo   = ""
 	icoLock   = ""
+	icoPip    = ""
 )
 
 func assRect(x, y, w, h int) string {
@@ -211,8 +212,7 @@ func (a *App) playerOverlay(pl *PlayerState, rect image.Rectangle, s float64, sh
 	rx := W - margin - px(26)
 	icon("full", map[bool]string{true: icoWindow, false: icoFull}[pl.full], rx, ry, px(30), false)
 	rx -= px(64)
-	icon("mini", icoWindow, rx, ry, px(26), false)
-	b.text(rx, ry+px(15), 5, px(10), "Segoe UI", "FFFFFF", 200, true, "MINI")
+	icon("pip", icoPip, rx, ry, px(28), false)
 	rx -= px(64)
 	icon("settings", icoGear, rx, ry, px(28), panel == "settings")
 	rx -= px(64)
@@ -229,11 +229,37 @@ func (a *App) playerOverlay(pl *PlayerState, rect image.Rectangle, s float64, sh
 	icon("subs", icoSubs, rx, ry, px(28), panel == "subs")
 	rx -= px(64)
 	icon("sources", icoSrc, rx, ry, px(28), panel == "sources")
-	if pl.r.season > 0 {
+	if pl.r.season > 0 || pl.r.typ == "series" {
 		rx -= px(64)
 		icon("eps", icoList, rx, ry, px(28), panel == "episodes")
 		rx -= px(64)
 		icon("next", icoNext, rx, ry, px(28), false)
+	}
+	// names on hover
+	tips := map[string]string{
+		"play": map[bool]string{true: "Pause", false: "Play"}[!pl.paused], "back10": "Back 10 seconds", "fwd10": "Forward 10 seconds",
+		"mute": "Mute", "full": "Fullscreen", "pip": "Picture in picture", "settings": "Player settings", "speed": "Playback speed",
+		"audio": "Audio", "subs": "Subtitles", "sources": "Sources", "eps": "Episodes", "next": "Next episode",
+	}
+	for _, bt := range btns {
+		tip, ok := tips[bt.id]
+		if !ok || !hov(bt) {
+			continue
+		}
+		fs := px(18)
+		tw := int(float64(len([]rune(tip)))*float64(fs)*0.58) + px(28)
+		th := px(36)
+		cx := bt.x + bt.w/2
+		if cx-tw/2 < px(8) {
+			cx = tw/2 + px(8)
+		}
+		if cx+tw/2 > W-px(8) {
+			cx = W - px(8) - tw/2
+		}
+		ty := bt.y - px(14)
+		b.shape(assRect(cx-tw/2, ty-th, tw, th), "141414", 240)
+		b.text(cx, ty-th/2, 5, fs, "Segoe UI", "FFFFFF", 255, true, tip)
+		break
 	}
 	pl.ovBtns = btns
 
@@ -282,8 +308,8 @@ func (a *App) ovPress(pl *PlayerState, rect image.Rectangle, cur image.Point) bo
 		p.Cmd("cycle", "mute")
 	case "full":
 		a.toggleFull(pl)
-	case "mini":
-		a.miniPlayer()
+	case "pip":
+		a.togglePip(pl)
 	case "settings":
 		a.togglePanel(pl, "settings")
 	case "speed":

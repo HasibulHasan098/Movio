@@ -228,13 +228,6 @@ func (a *App) layoutPlayer(gtx C) D {
 					})
 				}),
 				layout.Flexed(1, a.moveArea),
-				layout.Rigid(func(gtx C) D {
-					c := a.clk("pminimize")
-					if c.Clicked(gtx) {
-						a.miniPlayer()
-					}
-					return layout.Center.Layout(gtx, func(gtx C) D { return a.iconBtn(gtx, c, "fullscreenExit", 20, cInk, 40) })
-				}),
 				layout.Rigid(func(gtx C) D { return a.winControls(gtx, topH) }),
 			)
 		})

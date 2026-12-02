@@ -246,7 +246,7 @@ func (a *App) nfButton(gtx C, c *Clk, ic, label string, primary bool) D {
 	return c.Layout(gtx, func(gtx C) D {
 		h := dp(gtx, 46)
 		gtx.Constraints.Min.Y = h
-		return wrap(gtx, bg, dp(gtx, 4), func(gtx C) D {
+		return wrap(gtx, bg, h/2, func(gtx C) D { // radius = half the button height
 			return layout.Inset{Left: unit.Dp(24), Right: unit.Dp(28)}.Layout(gtx, func(gtx C) D {
 				gtx.Constraints.Min.Y = h
 				return layout.Center.Layout(gtx, func(gtx C) D {

@@ -26,7 +26,7 @@ func (a *App) cardX(gtx C, m catalog.Meta, key string, w int, o cardOpt) D {
 	hov := c.Hovered()
 	d := c.Layout(gtx, func(gtx C) D {
 		// Netflix cards are just the picture; the name and details appear when you point at one
-		d := a.cover(gtx, catalog.PosterURL(m.ID, m.Poster), pw, ph, dp(gtx, 4))
+		d := a.cover(gtx, catalog.PosterURL(m.ID, m.Poster), pw, ph, dp(gtx, 14))
 		if hov {
 			vfade(gtx, image.Rect(0, ph*45/100, pw, ph), rgb(0, 0, 0), ph*45/100, ph, 0, 235)
 			sub := m.YearStr()
@@ -53,8 +53,8 @@ func (a *App) cardX(gtx C, m catalog.Meta, key string, w int, o cardOpt) D {
 					}))
 			})
 			st.Pop()
-			// white outline like Netflix's focus ring
-			paint.FillShape(gtx.Ops, alpha(rgb(255, 255, 255), 230), clip.Stroke{Path: clip.RRect{Rect: image.Rectangle{Max: image.Pt(pw, ph)}, NE: dp(gtx, 4), NW: dp(gtx, 4), SE: dp(gtx, 4), SW: dp(gtx, 4)}.Path(gtx.Ops), Width: float32(dp(gtx, 2))}.Op())
+			// a light veil marks the card under the pointer (same superellipse corners as the picture)
+			paint.FillShape(gtx.Ops, alpha(rgb(255, 255, 255), 30), gfx.SqClip(gtx.Ops, image.Rectangle{Max: image.Pt(pw, ph)}, dp(gtx, 14)))
 		}
 		if o.pg > 0 {
 			bw := int(float64(pw) * o.pg / 100)
@@ -112,9 +112,9 @@ func (a *App) wideCard(gtx C, m catalog.Meta, key string, o cardOpt) D {
 	d := c.Layout(gtx, func(gtx C) D {
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 			layout.Rigid(func(gtx C) D {
-				d := a.cover(gtx, catalog.ThumbURL(m.ID, m.Background), pw, ph, dp(gtx, 4))
+				d := a.cover(gtx, catalog.ThumbURL(m.ID, m.Background), pw, ph, dp(gtx, 14))
 				for k := 0; k < 4; k++ { // soft fade at the bottom
-					paint.FillShape(gtx.Ops, alpha(rgb(0, 0, 0), 34), gfx.SqClip(gtx.Ops, image.Rect(0, ph*(k+2)/6, pw, ph), dp(gtx, 4)))
+					paint.FillShape(gtx.Ops, alpha(rgb(0, 0, 0), 34), gfx.SqClip(gtx.Ops, image.Rect(0, ph*(k+2)/6, pw, ph), dp(gtx, 14)))
 				}
 				if o.pg > 0 {
 					bw := int(float64(pw-dp(gtx, 24)) * o.pg / 100)

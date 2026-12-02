@@ -2,8 +2,6 @@ package ui
 
 import (
 	"fmt"
-	"gioui.org/app"
-	"gioui.org/unit"
 	"movio/internal/catalog"
 	"movio/internal/winapi"
 	"time"
@@ -44,17 +42,19 @@ func setTopmost(hwnd uintptr, on bool) {
 	winapi.PSetWindowPos.Call(hwnd, after, 0, 0, 0, 0, 0x0003)
 }
 
+// togglePip turns the player into a small always-on-top window (picture-in-picture) and back.
 func (a *App) togglePip(pl *PlayerState) {
 	pl.pip = !pl.pip
 	if pl.pip {
-		a.opt(app.Size(unit.Dp(520), unit.Dp(330)))
-		go setTopmost(a.hwnd, true)
+		if pl.full {
+			a.toggleFull(pl)
+		}
 		pl.mu.Lock()
 		pl.panel = ""
 		pl.mu.Unlock()
+		winapi.SetPip(a.hwnd, true, 560, 360)
 	} else {
-		a.opt(app.Size(unit.Dp(1280), unit.Dp(800)))
-		go setTopmost(a.hwnd, false)
+		winapi.SetPip(a.hwnd, false, 0, 0)
 	}
 }
 
