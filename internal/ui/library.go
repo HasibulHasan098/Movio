@@ -92,13 +92,13 @@ func (a *App) pageLibrary(gtx C) D {
 		j := i - 5
 		name := names[j/2]
 		if j%2 == 0 {
-			return inset(gtx, 24, 18, 24, 8, func(gtx C) D {
+			return inset(gtx, 48, 20, 48, 8, func(gtx C) D {
 				c := a.clk("delpl" + name)
 				if c.Clicked(gtx) {
 					a.confirm(fmt.Sprintf("Delete playlist “%s”?", name), func() { catalog.DB.DeletePlaylist(name) })
 				}
 				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-					layout.Rigid(func(gtx C) D { return a.label(gtx, 20, cInk, name, true, 1) }),
+					layout.Rigid(func(gtx C) D { return a.label(gtx, 21, cInk, name, true, 1) }),
 					layout.Rigid(func(gtx C) D {
 						return inset(gtx, 12, 0, 0, 0, func(gtx C) D { return a.capsule(gtx, c, "delete", cS2, cMut, 28) })
 					}))

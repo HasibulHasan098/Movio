@@ -15,6 +15,7 @@ import (
 	"movio/internal/sources"
 	"movio/internal/util"
 	"movio/internal/winapi"
+	"os"
 	"sort"
 	"time"
 )
@@ -154,6 +155,11 @@ func (a *App) layoutPlayer(gtx C) D {
 		util.Dbg(fmt.Sprintf("controls visible=%v", visible))
 	}
 	// click on the video: single = play/pause, double = fullscreen (child window eats Gio pointer events)
+	if devBlackVideo && !pl.blackSet && pp != nil && pp.H != 0 { // dev aid for screenshots: keep the controls, hide the film
+		pl.blackSet = true
+		pp.Set("brightness", "-100")
+		pp.Set("contrast", "-100")
+	}
 	if !loadingNow && !pl.inputOff && pl.child != 0 {
 		pl.inputOff = true
 		child := pl.child
@@ -390,3 +396,6 @@ func pipEdge(p image.Point, W, H, e int) int {
 	}
 	return 0
 }
+
+// devBlackVideo (MOVIO_BLACKVIDEO=1) turns the picture black so screenshots of the player show no film frame.
+var devBlackVideo = os.Getenv("MOVIO_BLACKVIDEO") != ""

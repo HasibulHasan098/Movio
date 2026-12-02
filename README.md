@@ -43,14 +43,15 @@ It is built for people who want a clean, ad-free player with sensible defaults: 
 ## Features
 
 **Browse and discover**
-- Home with a hero banner and poster picker, *Continue Watching*, *My Watchlist*, Top 10 and genre rows with scroll arrows.
+- A Netflix-style Home: full-width billboard with Play and More Info, wide *Continue Watching* thumbnails with progress bars, *My Watchlist*, Top 10 and genre rows with scroll arrows.
 - Movies, Series and Anime pages with genre and year filters; live search as you type (<kbd>Ctrl</kbd>+<kbd>K</kbd>).
-- Title pages with logo art, cast, director, IMDb rating, an **in-app trailer popup**, seasons and episodes with progress bars, and *More like this*.
+- Title pages with logo art, round cast and director photos, IMDb rating, an **in-app trailer popup**, seasons and episodes with progress bars, and *More like this*.
 - Library with watchlist, history and named playlists; separate profiles; backup and restore.
 
 **Player**
 - [libmpv](https://mpv.io) with D3D11 hardware decoding, embedded in the exe.
-- Audio and subtitle tracks, OpenSubtitles, subtitle size and delay, speed, aspect ratio, sleep timer, screenshots, picture-in-picture.
+- Controls drawn over the picture, with names on hover; audio and subtitle tracks, OpenSubtitles, subtitle size and delay, speed, aspect ratio, sleep timer, screenshots.
+- Picture-in-picture: a small always-on-top window you can drag, resize and shrink to a thumbnail.
 - True fullscreen, auto-hiding controls, resume where you left off, auto-next episode.
 
 **Sources, ranked for you**
@@ -73,9 +74,13 @@ It is built for people who want a clean, ad-free player with sensible defaults: 
 | --- | --- |
 | ![Browse](docs/browse.webp) | ![Settings](docs/settings.webp) |
 
-| Player and sources | Installer |
+| My List | Player |
 | --- | --- |
-| ![Player](docs/player.webp) | ![Installer](docs/installer.png) |
+| ![My List](docs/library.webp) | ![Player](docs/player.webp) |
+
+| Picture-in-picture | Installer |
+| --- | --- |
+| ![Picture-in-picture](docs/pip.webp) | ![Installer](docs/installer.png) |
 
 ## Install
 

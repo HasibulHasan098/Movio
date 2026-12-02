@@ -53,6 +53,7 @@ type PlayerState struct {
 	lock       bool
 	pip        bool
 	ovShown    bool
+	blackSet   bool
 	inputOff   bool // mpv's own window (created after the first frame) has been told to ignore the mouse
 	mpos       image.Point // mouse position and button from Gio pointer events (the video surface no longer takes the mouse)
 	mdown      bool
