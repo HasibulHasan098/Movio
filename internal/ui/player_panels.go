@@ -73,17 +73,35 @@ func (a *App) sidePanel(gtx C, pl *PlayerState, panel string, streams []*sources
 	case "sources":
 		a.sourcesPanel(gtx, pl, streams, sel)
 	case "episodes":
-		eps := a.episodeList(pl)
+		view := pl.epSeason
+		if view == 0 {
+			view = pl.r.season
+		}
 		var rs []prow
-		for _, v := range eps {
+		var seasons []int
+		seen := map[int]bool{}
+		for _, v := range pl.meta.Videos {
+			if v.Season > 0 && !seen[v.Season] {
+				seen[v.Season] = true
+				seasons = append(seasons, v.Season)
+			}
+		}
+		sort.Ints(seasons)
+		if len(seasons) > 1 { // season switcher first
+			for _, sn := range seasons {
+				sn := sn
+				rs = append(rs, prow{fmt.Sprint("pesn", sn), fmt.Sprintf("Season %d", sn), "", sn == view, func() { pl.epSeason = sn }})
+			}
+		}
+		for _, v := range a.episodesOf(pl, view) {
 			v := v
 			t := v.Title
 			if t == "" {
 				t = v.Name
 			}
-			rs = append(rs, prow{fmt.Sprint("pep", v.Episode), fmt.Sprintf("%d. %s", v.Episode, t), "", v.Episode == pl.r.episode, func() { a.gotoEpisode(pl, v.Season, v.Episode) }})
+			rs = append(rs, prow{fmt.Sprint("pep", v.Season, "-", v.Episode), fmt.Sprintf("%d. %s", v.Episode, t), "", v.Season == pl.r.season && v.Episode == pl.r.episode, func() { a.gotoEpisode(pl, v.Season, v.Episode) }})
 		}
-		a.rows(gtx, "eps", fmt.Sprintf("Season %d", pl.r.season), rs)
+		a.rows(gtx, "eps", "Episodes", rs)
 	case "speed":
 		var rs []prow
 		for i, sp := range speeds {

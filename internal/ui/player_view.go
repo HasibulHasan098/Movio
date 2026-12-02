@@ -2,12 +2,14 @@ package ui
 
 import (
 	"fmt"
+	"gioui.org/app"
 	"gioui.org/io/event"
 	"gioui.org/io/key"
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/op/clip"
 	"gioui.org/op/paint"
+	"gioui.org/unit"
 	"image"
 	"movio/internal/catalog"
 	"movio/internal/sources"
@@ -56,7 +58,11 @@ func (a *App) layoutPlayer(gtx C) D {
 			}
 		}
 	}
-	gtx.Execute(op.InvalidateCmd{At: time.Now().Add(80 * time.Millisecond)})
+	every := 70 * time.Millisecond
+	if pl.ovDrag != "" || pl.pipHeld || pl.lbtn {
+		every = 12 * time.Millisecond // follow a drag or a click without lag
+	}
+	gtx.Execute(op.InvalidateCmd{At: time.Now().Add(every)})
 
 	// --- keyboard ---
 	for {
@@ -88,7 +94,9 @@ func (a *App) layoutPlayer(gtx C) D {
 			case "M":
 				pl.p.Cmd("cycle", "mute")
 			case key.NameEscape:
-				if pl.full {
+				if pl.pip {
+					a.togglePip(pl)
+				} else if pl.full {
 					a.toggleFull(pl)
 				} else {
 					a.back()
@@ -111,10 +119,11 @@ func (a *App) layoutPlayer(gtx C) D {
 	}
 	loadingNow := status != "" || pl.core == nil || pl.core.frameAt.IsZero()
 	overBars := inWin && (cur.Y >= H-dp(gtx, 128) || cur.Y <= dp(gtx, 52)) && cur.X >= 0 && cur.X <= W
-	visible := pl.paused || panel != "" || loadingNow || pl.lock || pl.pip || overBars || now.Sub(pl.lastActive) < 3*time.Second
+	pipHover := pl.pip && inWin && cur.X >= 0 && cur.Y >= 0 && cur.X < W && cur.Y < H
+	visible := pl.paused || panel != "" || loadingNow || pl.lock || pipHover || (!pl.pip && overBars) || now.Sub(pl.lastActive) < 3*time.Second
 
 	topH, ctlH, panelW := dp(gtx, 52), 0, 0
-	if pl.pip || pl.lock {
+	if pl.lock {
 		ctlH = dp(gtx, 56)
 	}
 	if panel != "" {
@@ -130,7 +139,7 @@ func (a *App) layoutPlayer(gtx C) D {
 		topH, ctlH, panelW = 0, 0, 0
 	}
 	rect := image.Rect(0, topH, W-panelW, H-ctlH)
-	ovShow := visible && !pl.pip && !pl.lock && !loadingNow
+	ovShow := visible && !pl.lock && !loadingNow
 	a.playerOverlay(pl, rect, float64(dp(gtx, 1)), ovShow, cur, inWin, panel)
 	if rect != pl.rect && pl.child != 0 {
 		pl.rect = rect
@@ -152,6 +161,56 @@ func (a *App) layoutPlayer(gtx C) D {
 		} else {
 			a.ovRelease(pl)
 		}
+	}
+	if pl.pip {
+		// the small window has no frame: dragging the picture moves it, its right and bottom edges resize it
+		if press && inWin && winapi.IsForeground(a.hwnd) && !a.ovOnButton(pl, rect, cur) {
+			pl.pipDown, pl.pipHeld = cur, true
+			pl.pipCur, pl.pipWin, pl.pipSize = winapi.CursorScreen(), winapi.WindowOrigin(a.hwnd), image.Pt(W, H)
+			pl.pipMode, pl.pipEdgeHT = 0, 0
+			if ht := pipEdge(cur, W, H, dp(gtx, 10)); ht == 11 || ht == 15 || ht == 17 {
+				pl.pipMode, pl.pipEdgeHT = 2, ht
+			}
+		}
+		if pl.pipHeld {
+			sc := winapi.CursorScreen()
+			d := sc.Sub(pl.pipCur)
+			switch {
+			case !down: // released: a click (not a drag) pauses, a double click goes back to the full player
+				if pl.pipMode == 0 {
+					if now.Sub(pl.lastClick) < 450*time.Millisecond {
+						a.togglePip(pl)
+					} else if pl.p != nil {
+						pl.p.TogglePause()
+					}
+					pl.lastClick = now
+				}
+				pl.pipHeld, pl.pipMode = false, 0
+			case pl.pipMode == 2:
+				w, h := pl.pipSize.X, pl.pipSize.Y
+				if pl.pipEdgeHT == 11 || pl.pipEdgeHT == 17 {
+					w += d.X
+				}
+				if pl.pipEdgeHT == 15 || pl.pipEdgeHT == 17 {
+					h += d.Y
+				}
+				if w < dp(gtx, 320) {
+					w = dp(gtx, 320)
+				}
+				if h < dp(gtx, 190) {
+					h = dp(gtx, 190)
+				}
+				k := float32(dp(gtx, 1))
+				a.opt(app.Size(unit.Dp(float32(w)/k), unit.Dp(float32(h)/k)))
+			case pl.pipMode == 1:
+				winapi.MoveWindowTo(a.hwnd, pl.pipWin.X+d.X, pl.pipWin.Y+d.Y)
+			default:
+				if absInt(d.X)+absInt(d.Y) > dp(gtx, 6) {
+					pl.pipMode = 1
+				}
+			}
+		}
+		press = false
 	}
 	if press && inWin && winapi.IsForeground(a.hwnd) && cur.In(rect) && !pl.lock && pl.p != nil && ovShow && a.ovPress(pl, rect, cur) {
 		pl.lastActive = now
@@ -212,18 +271,7 @@ func (a *App) layoutPlayer(gtx C) D {
 				layout.Rigid(func(gtx C) D {
 					return layout.Center.Layout(gtx, func(gtx C) D {
 						return inset(gtx, 8, 0, 0, 0, func(gtx C) D {
-							ep := ""
-							if pl.r.season > 0 {
-								ep = fmt.Sprintf("S%d:E%d", pl.r.season, pl.r.episode)
-							}
-							return layout.Flex{Alignment: layout.Baseline}.Layout(gtx,
-								layout.Rigid(func(gtx C) D { return a.label(gtx, 20, cInk, title, true, 1) }),
-								layout.Rigid(func(gtx C) D {
-									if ep == "" {
-										return D{}
-									}
-									return inset(gtx, 12, 0, 0, 0, func(gtx C) D { return a.label(gtx, 14, cMut, ep, false, 1) })
-								}))
+							return a.label(gtx, 20, cInk, title, true, 1)
 						})
 					})
 				}),
@@ -296,4 +344,35 @@ func (a *App) nextAfter(pl *PlayerState) (int, int, bool) {
 		return seasons[0], 1, true
 	}
 	return 0, 0, false
+}
+
+func absInt(v int) int {
+	if v < 0 {
+		return -v
+	}
+	return v
+}
+
+// pipEdge returns the window-frame hit code (10..17) when the point is on an edge or corner of the small window.
+func pipEdge(p image.Point, W, H, e int) int {
+	l, r, t, b := p.X < e, p.X >= W-e, p.Y < e, p.Y >= H-e
+	switch {
+	case t && l:
+		return 13
+	case t && r:
+		return 14
+	case b && l:
+		return 16
+	case b && r:
+		return 17
+	case l:
+		return 10
+	case r:
+		return 11
+	case t:
+		return 12
+	case b:
+		return 15
+	}
+	return 0
 }

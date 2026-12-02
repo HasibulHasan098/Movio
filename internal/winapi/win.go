@@ -192,6 +192,12 @@ func LeftButtonPoll() (held, pressed bool) {
 	return r&0x8000 != 0, r&0x0001 != 0
 }
 
+// LeftDownNow reports whether the left button is held right now.
+func LeftDownNow() bool {
+	r, _, _ := pGetAsyncKeyState.Call(0x01)
+	return r&0x8000 != 0
+}
+
 func IsForeground(hwnd uintptr) bool {
 	r, _, _ := pGetForegroundWindow.Call()
 	return r == hwnd
@@ -333,32 +339,68 @@ var (
 )
 
 // ---- picture-in-picture: a small window that stays on top of other apps ----
+var pipSaved [4]int32
+
+// PipPlace puts the (already shrunk) window into the bottom-right corner of its screen above every other window
+// (HWND_TOPMOST), without changing its size. It returns the window's dpi.
+func PipPlace(hwnd uintptr, margin int) {
+	rc := windowRect(hwnd)
+	w, h := int(rc[2]-rc[0]), int(rc[3]-rc[1])
+	mon, _, _ := pMonitorFromWindow.Call(hwnd, 2)
+	var mi [40]byte
+	*(*uint32)(unsafe.Pointer(&mi[0])) = 40
+	pGetMonitorInfo.Call(mon, uintptr(unsafe.Pointer(&mi[0])))
+	r, b := int(*(*int32)(unsafe.Pointer(&mi[28]))), int(*(*int32)(unsafe.Pointer(&mi[32]))) // work area right, bottom
+	PSetWindowPos.Call(hwnd, ^uintptr(0), uintptr(r-w-margin), uintptr(b-h-margin), 0, 0, swpNoSize|swpShowWindow|swpNoOwnerZ)
+}
+
+// PipSave remembers where the window is; PipRestore puts it back (not topmost any more) and tells the size in pixels.
+func PipSave(hwnd uintptr) { pipSaved = windowRect(hwnd) }
+
+func PipRestore(hwnd uintptr) (w, h int) {
+	s := pipSaved
+	PSetWindowPos.Call(hwnd, ^uintptr(1), uintptr(s[0]), uintptr(s[1]), 0, 0, swpNoSize|swpShowWindow|swpNoOwnerZ) // HWND_NOTOPMOST
+	return int(s[2] - s[0]), int(s[3] - s[1])
+}
+
+// Dpi is the window's dpi (96 = 100%).
+func Dpi(hwnd uintptr) int {
+	d, _, _ := pGetDpiForWindow.Call(hwnd)
+	if d == 0 {
+		return 96
+	}
+	return int(d)
+}
+
 var (
-	pipMu    sync.Mutex
-	pipSaved [4]int32
-	pipOn    bool
+	pGetDpiForWindow = user32.NewProc("GetDpiForWindow")
+	pReleaseCapture  = user32.NewProc("ReleaseCapture")
+
 )
 
-// SetPip shrinks the window into the bottom-right corner of the screen above every other window (on), or puts it
-// back where it was (off). It runs on a worker goroutine, never inside the UI frame.
-func SetPip(hwnd uintptr, on bool, w, h int) {
+// DragWindow starts the system's move (ht 2 = caption) or resize (ht 10..17 = an edge or corner) loop, as if the
+// mouse had been pressed on the window frame. It blocks until the user lets go, so it runs on its own goroutine.
+func DragWindow(hwnd uintptr, ht int) {
 	go func() {
-		pipMu.Lock()
-		defer pipMu.Unlock()
-		if on && !pipOn {
-			pipSaved = windowRect(hwnd)
-			mon, _, _ := pMonitorFromWindow.Call(hwnd, 2)
-			var mi [40]byte
-			*(*uint32)(unsafe.Pointer(&mi[0])) = 40
-			pGetMonitorInfo.Call(mon, uintptr(unsafe.Pointer(&mi[0])))
-			r, b := int(*(*int32)(unsafe.Pointer(&mi[28]))), int(*(*int32)(unsafe.Pointer(&mi[32]))) // work area right, bottom
-			x, y := r-w-24, b-h-24
-			PSetWindowPos.Call(hwnd, ^uintptr(0), uintptr(x), uintptr(y), uintptr(w), uintptr(h), swpShowWindow|swpNoOwnerZ) // HWND_TOPMOST
-			pipOn = true
-		} else if !on && pipOn {
-			s := pipSaved
-			PSetWindowPos.Call(hwnd, ^uintptr(1), uintptr(s[0]), uintptr(s[1]), uintptr(s[2]-s[0]), uintptr(s[3]-s[1]), swpShowWindow|swpNoOwnerZ) // HWND_NOTOPMOST
-			pipOn = false
-		}
+		pReleaseCapture.Call()
+		pSendMessage.Call(hwnd, 0x00A1, uintptr(ht), 0) // WM_NCLBUTTONDOWN
 	}()
+}
+
+// CursorScreen is the mouse position in screen coordinates.
+func CursorScreen() image.Point {
+	var pt struct{ X, Y int32 }
+	pGetCursorPos.Call(uintptr(unsafe.Pointer(&pt)))
+	return image.Pt(int(pt.X), int(pt.Y))
+}
+
+// WindowOrigin is the top-left corner of the window in screen coordinates.
+func WindowOrigin(hwnd uintptr) image.Point {
+	r := windowRect(hwnd)
+	return image.Pt(int(r[0]), int(r[1]))
+}
+
+// MoveWindowTo moves the window without waiting for it (safe to call inside a frame).
+func MoveWindowTo(hwnd uintptr, x, y int) {
+	PSetWindowPos.Call(hwnd, 0, uintptr(x), uintptr(y), 0, 0, swpNoSize|swpNoZOrder|0x0010|0x4000) // NOACTIVATE | ASYNCWINDOWPOS
 }

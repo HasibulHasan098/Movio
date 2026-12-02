@@ -2,7 +2,10 @@ package ui
 
 import (
 	"fmt"
+	"gioui.org/app"
+	"gioui.org/unit"
 	"movio/internal/catalog"
+	"movio/internal/util"
 	"movio/internal/winapi"
 	"time"
 )
@@ -42,9 +45,11 @@ func setTopmost(hwnd uintptr, on bool) {
 	winapi.PSetWindowPos.Call(hwnd, after, 0, 0, 0, 0, 0x0003)
 }
 
-// togglePip turns the player into a small always-on-top window (picture-in-picture) and back.
+// togglePip turns the player into a small always-on-top window (picture-in-picture) and back. The window is
+// resized by Gio itself (so its surface follows) and then placed in the corner of the screen.
 func (a *App) togglePip(pl *PlayerState) {
 	pl.pip = !pl.pip
+	util.Dbg(fmt.Sprint("togglePip -> ", pl.pip))
 	if pl.pip {
 		if pl.full {
 			a.toggleFull(pl)
@@ -52,9 +57,22 @@ func (a *App) togglePip(pl *PlayerState) {
 		pl.mu.Lock()
 		pl.panel = ""
 		pl.mu.Unlock()
-		winapi.SetPip(a.hwnd, true, 560, 360)
+		hwnd := a.hwnd
+		winapi.PipSave(hwnd)
+		a.opt(app.Size(unit.Dp(480), unit.Dp(300)))
+		go func() {
+			time.Sleep(350 * time.Millisecond) // let the resize land before placing the window
+			winapi.PipPlace(hwnd, int(24*winapi.Dpi(hwnd)/96))
+			a.inv()
+		}()
 	} else {
-		winapi.SetPip(a.hwnd, false, 0, 0)
+		hwnd := a.hwnd
+		go func() {
+			w, h := winapi.PipRestore(hwnd)
+			dpi := winapi.Dpi(hwnd)
+			a.opt(app.Size(unit.Dp(float32(w*96/dpi)), unit.Dp(float32(h*96/dpi))))
+			a.inv()
+		}()
 	}
 }
 

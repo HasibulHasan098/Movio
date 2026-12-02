@@ -11,6 +11,7 @@ import (
 	"image"
 	"strings"
 
+	"movio/internal/util"
 	"movio/internal/winapi"
 )
 
@@ -69,6 +70,30 @@ func (b *assBuf) text(x, y, an, fs int, font, rgb string, opacity int, bold bool
 	b.lines = append(b.lines, fmt.Sprintf(`{\an%d\pos(%d,%d)\bord0\shad0\fn%s\fs%d\b%d\1c&H%s&\1a%s}%s`, an, x, y, font, fs, bd, rgb, assHex(opacity), s))
 }
 
+// ovSend sends one overlay layer to mpv, but only when it changed (talking to mpv every frame was the lag).
+func (pl *PlayerState) ovSend(id int, data string, W, H int) {
+	if pl.ovCache == nil {
+		pl.ovCache = map[int]string{}
+	}
+	if pl.ovCache[id] == data {
+		return
+	}
+	pl.ovCache[id] = data
+	pl.p.Cmd("osd-overlay", fmt.Sprint(id), "ass-events", data, fmt.Sprint(W), fmt.Sprint(H))
+}
+
+func (pl *PlayerState) ovClear() {
+	if pl.p == nil || pl.p.H == 0 {
+		return
+	}
+	for id := range pl.ovCache {
+		pl.p.Cmd("osd-overlay", fmt.Sprint(id), "none", "")
+	}
+	pl.ovCache = nil
+	pl.ovBtns = nil
+	pl.ovShown = false
+}
+
 // playerOverlay draws the controls (or removes them) and rebuilds the hit areas.
 func (a *App) playerOverlay(pl *PlayerState, rect image.Rectangle, s float64, show bool, cur image.Point, inWin bool, panel string) {
 	p := pl.p
@@ -76,15 +101,11 @@ func (a *App) playerOverlay(pl *PlayerState, rect image.Rectangle, s float64, sh
 		return
 	}
 	if !show {
-		if pl.ovShown {
-			p.Cmd("osd-overlay", "1", "none", "")
-			pl.ovShown = false
-			pl.ovBtns = nil
-		}
+		pl.ovClear()
 		return
 	}
 	W, H := rect.Dx(), rect.Dy()
-	if W < 200 || H < 200 {
+	if W < 160 || H < 120 {
 		return
 	}
 	px := func(v float64) int { return int(v * s) }
@@ -92,21 +113,26 @@ func (a *App) playerOverlay(pl *PlayerState, rect image.Rectangle, s float64, sh
 	hov := func(b ovBtn) bool {
 		return inWin && pt.X >= b.x && pt.X < b.x+b.w && pt.Y >= b.y && pt.Y < b.y+b.h
 	}
-	var b assBuf
-	// soft black fade at the bottom (and a lighter one at the top) so the controls read on any picture
-	gh := px(260)
-	const bands = 52
+	// layer 1: the fades (static, sent only when the size changes)
+	var g assBuf
+	pipMode := pl.pip
+	gh := px(250)
+	if pipMode {
+		gh = px(110)
+	}
+	const bands = 40
 	for i := 0; i < bands; i++ {
 		y0, y1 := H-gh+gh*i/bands, H-gh+gh*(i+1)/bands
-		op := int(215 * float64(i+1) / bands * float64(i+1) / bands)
-		b.shape(assRect(0, y0, W, y1-y0), "000000", op)
+		g.shape(assRect(0, y0, W, y1-y0), "000000", int(215*float64(i+1)/bands*float64(i+1)/bands))
 	}
-	th := px(120)
-	for i := 0; i < 12; i++ {
-		y0, y1 := th*i/12, th*(i+1)/12
-		b.shape(assRect(0, y0, W, y1-y0), "000000", int(120*float64(12-i)/12*float64(12-i)/12))
+	th := px(110)
+	for i := 0; i < 24; i++ {
+		y0, y1 := th*i/24, th*(i+1)/24
+		g.shape(assRect(0, y0, W, y1-y0), "000000", int(120*float64(24-i)/24*float64(24-i)/24))
 	}
+	pl.ovSend(1, strings.Join(g.lines, "\n"), W, H)
 
+	var b assBuf
 	var btns []ovBtn
 	add := func(id string, x, y, w, h int) ovBtn {
 		bt := ovBtn{id, x, y, w, h}
@@ -114,40 +140,41 @@ func (a *App) playerOverlay(pl *PlayerState, rect image.Rectangle, s float64, sh
 		return bt
 	}
 	icon := func(id, glyph string, cx, cy, size int, active bool) {
-		bt := add(id, cx-px(30), cy-px(30), px(60), px(60))
+		bt := add(id, cx-px(26), cy-px(26), px(52), px(52))
 		op := 235
 		if hov(bt) || active {
 			op = 255
-			b.shape(assCircle(cx, cy, px(26)), "FFFFFF", 36)
+			b.shape(assCircle(cx, cy, px(23)), "FFFFFF", 36)
 		}
 		b.text(cx, cy, 5, size, "Segoe MDL2 Assets", "FFFFFF", op, false, glyph)
 	}
-
-	// ---- seek bar ----
+	frac := 0.0
+	if pl.dur > 0 {
+		frac = clampF(pl.pos / pl.dur)
+	}
 	margin := px(44)
+	if pipMode {
+		margin = px(16)
+	}
 	timeW := px(112)
+	if pipMode {
+		timeW = px(84)
+	}
 	sx0, sx1 := margin, W-margin-timeW
 	sy := H - px(116)
-	seekHit := add("seek", sx0-px(8), sy-px(18), sx1-sx0+px(16), px(36))
+	if pipMode {
+		sy = H - px(54)
+	}
+	seekHit := add("seek", sx0-px(8), sy-px(16), sx1-sx0+px(16), px(32))
 	seekOn := hov(seekHit) || pl.ovDrag == "seek"
 	th2 := px(5)
 	if seekOn {
 		th2 = px(8)
 	}
-	b.shape(assRect(sx0, sy-th2/2, sx1-sx0, th2), "FFFFFF", 70)
-	frac := 0.0
-	if pl.dur > 0 {
-		frac = pl.pos / pl.dur
-		if frac < 0 {
-			frac = 0
-		}
-		if frac > 1 {
-			frac = 1
-		}
-	}
 	if pl.ovDrag == "seek" {
 		frac = clampF(float64(pt.X-sx0) / float64(sx1-sx0))
 	}
+	b.shape(assRect(sx0, sy-th2/2, sx1-sx0, th2), "FFFFFF", 70)
 	px1 := sx0 + int(float64(sx1-sx0)*frac)
 	b.shape(assRect(sx0, sy-th2/2, px1-sx0, th2), "0914E5", 255) // Netflix red (BGR)
 	kr := px(8)
@@ -159,87 +186,104 @@ func (a *App) playerOverlay(pl *PlayerState, rect image.Rectangle, s float64, sh
 	if pl.ovDrag == "seek" {
 		remain = pl.dur * (1 - frac)
 	}
-	b.text(W-margin, sy, 6, px(22), "Segoe UI", "FFFFFF", 235, false, fmtTime(remain))
+	tfs := px(22)
+	if pipMode {
+		tfs = px(17)
+	}
+	b.text(W-margin, sy, 6, tfs, "Segoe UI", "FFFFFF", 235, false, fmtTime(remain))
 
-	// ---- buttons row ----
-	ry := H - px(56)
-	x := margin + px(26)
-	play, pg := icoPlay, "play"
+	play := icoPlay
 	if !pl.paused {
-		play, pg = icoPause, "pause"
+		play = icoPause
 	}
-	_ = pg
-	icon("play", play, x, ry, px(34), false)
-	x += px(70)
-	icon("back10", icoUndo, x, ry, px(32), false)
-	b.text(x, ry+px(1), 5, px(11), "Segoe UI", "FFFFFF", 235, true, "10")
-	x += px(66)
-	icon("fwd10", icoRedo, x, ry, px(32), false)
-	b.text(x, ry+px(1), 5, px(11), "Segoe UI", "FFFFFF", 235, true, "10")
-	x += px(70)
-	vol, vg := p.Float("volume"), icoVolume
-	if p.Bool("mute") || vol <= 0 {
-		vg = icoMute
-	}
-	icon("mute", vg, x, ry, px(30), false)
-	vx0 := x + px(36)
-	vw := px(92)
-	volHit := add("vol", vx0-px(6), ry-px(16), vw+px(12), px(32))
-	volOn := hov(volHit) || pl.ovDrag == "vol"
-	vf := vol / 100
-	if pl.ovDrag == "vol" {
-		vf = clampF(float64(pt.X-vx0) / float64(vw))
-	}
-	if vf > 1 {
-		vf = 1
-	}
-	b.shape(assRect(vx0, ry-px(2), vw, px(4)), "FFFFFF", 80)
-	b.shape(assRect(vx0, ry-px(2), int(float64(vw)*vf), px(4)), "FFFFFF", 255)
-	kr2 := px(6)
-	if volOn {
-		kr2 = px(8)
-	}
-	b.shape(assCircle(vx0+int(float64(vw)*vf), ry, kr2), "FFFFFF", 255)
-
-	// title in the middle (Netflix shows the show and episode)
-	title := pl.title
-	if pl.r.season > 0 {
-		title = fmt.Sprintf("%s   S%d:E%d", title, pl.r.season, pl.r.episode)
-	}
-	b.text(W/2, ry, 5, px(22), "Segoe UI", "FFFFFF", 235, true, strings.ReplaceAll(title, "{", "("))
-
-	// right side, from the edge inwards
-	rx := W - margin - px(26)
-	icon("full", map[bool]string{true: icoWindow, false: icoFull}[pl.full], rx, ry, px(30), false)
-	rx -= px(64)
-	icon("pip", icoPip, rx, ry, px(28), false)
-	rx -= px(64)
-	icon("settings", icoGear, rx, ry, px(28), panel == "settings")
-	rx -= px(64)
-	sp := fmt.Sprintf("%gx", speeds[pl.speedIdx])
-	bt := add("speed", rx-px(30), ry-px(30), px(60), px(60))
-	op := 235
-	if hov(bt) || panel == "speed" {
-		op = 255
-	}
-	b.text(rx, ry, 5, px(24), "Segoe UI", "FFFFFF", op, true, sp)
-	rx -= px(64)
-	icon("audio", icoAudio, rx, ry, px(28), panel == "audio")
-	rx -= px(64)
-	icon("subs", icoSubs, rx, ry, px(28), panel == "subs")
-	rx -= px(64)
-	icon("sources", icoSrc, rx, ry, px(28), panel == "sources")
-	if pl.r.season > 0 || pl.r.typ == "series" {
-		rx -= px(64)
-		icon("eps", icoList, rx, ry, px(28), panel == "episodes")
-		rx -= px(64)
-		icon("next", icoNext, rx, ry, px(28), false)
+	if pipMode {
+		// picture-in-picture: play/pause bottom-left, restore and close top-right
+		icon("play", play, margin+px(20), H-px(20), px(26), false)
+		rx := W - px(16) - px(26)
+		icon("pipclose", "\uE711", rx, px(32), px(22), false)
+		icon("pipexit", icoFull, rx-px(54), px(32), px(24), false)
+	} else {
+		ry := H - px(56)
+		x := margin + px(26)
+		icon("play", play, x, ry, px(34), false)
+		x += px(62)
+		icon("back10", icoUndo, x, ry, px(30), false)
+		b.text(x, ry+px(1), 5, px(10), "Segoe UI", "FFFFFF", 235, true, "10")
+		x += px(60)
+		icon("fwd10", icoRedo, x, ry, px(30), false)
+		b.text(x, ry+px(1), 5, px(10), "Segoe UI", "FFFFFF", 235, true, "10")
+		x += px(62)
+		vol, vg := p.Float("volume"), icoVolume
+		if p.Bool("mute") || vol <= 0 {
+			vg = icoMute
+		}
+		icon("mute", vg, x, ry, px(28), false)
+		leftEnd := x + px(30)
+		if W > px(1100) {
+			vx0 := x + px(34)
+			vw := px(84)
+			volHit := add("vol", vx0-px(6), ry-px(16), vw+px(12), px(32))
+			volOn := hov(volHit) || pl.ovDrag == "vol"
+			vf := vol / 100
+			if pl.ovDrag == "vol" {
+				vf = clampF(float64(pt.X-vx0) / float64(vw))
+			}
+			if vf > 1 {
+				vf = 1
+			}
+			b.shape(assRect(vx0, ry-px(2), vw, px(4)), "FFFFFF", 80)
+			b.shape(assRect(vx0, ry-px(2), int(float64(vw)*vf), px(4)), "FFFFFF", 255)
+			kr2 := px(6)
+			if volOn {
+				kr2 = px(8)
+			}
+			b.shape(assCircle(vx0+int(float64(vw)*vf), ry, kr2), "FFFFFF", 255)
+			leftEnd = vx0 + vw + px(10)
+		}
+		// right side: the most useful controls first; whatever does not fit is left out (never overlaps)
+		type rbtn struct{ id, glyph string }
+		list := []rbtn{{"full", map[bool]string{true: icoWindow, false: icoFull}[pl.full]}, {"pip", icoPip}, {"speed", ""}, {"subs", icoSubs}, {"sources", icoSrc}}
+		if pl.r.season > 0 || pl.r.typ == "series" {
+			list = append(list, rbtn{"eps", icoList}, rbtn{"next", icoNext})
+		}
+		list = append(list, rbtn{"audio", icoAudio}, rbtn{"settings", icoGear})
+		step := px(58)
+		avail := (W - margin - px(26)) - leftEnd - px(24)
+		n := avail / step
+		if n > len(list) {
+			n = len(list)
+		}
+		if n < 1 {
+			n = 1
+		}
+		rx := W - margin - px(26)
+		for k := 0; k < n; k++ {
+			it := list[k]
+			if it.id == "speed" {
+				bt := add("speed", rx-px(26), ry-px(26), px(52), px(52))
+				op := 235
+				if hov(bt) || panel == "speed" {
+					op = 255
+				}
+				b.text(rx, ry, 5, px(22), "Segoe UI", "FFFFFF", op, true, fmt.Sprintf("%gx", speeds[pl.speedIdx]))
+			} else {
+				icon(it.id, it.glyph, rx, ry, px(27), panel == map[string]string{"subs": "subs", "sources": "sources", "eps": "episodes", "audio": "audio", "settings": "settings"}[it.id])
+			}
+			rx -= step
+		}
+		// the title fits in the middle when there is room
+		gap := rx + px(26) - leftEnd
+		if gap > px(300) {
+			title := pl.title
+			b.text(leftEnd+gap/2, ry, 5, px(21), "Segoe UI", "FFFFFF", 235, true, strings.ReplaceAll(title, "{", "("))
+		}
 	}
 	// names on hover
 	tips := map[string]string{
 		"play": map[bool]string{true: "Pause", false: "Play"}[!pl.paused], "back10": "Back 10 seconds", "fwd10": "Forward 10 seconds",
 		"mute": "Mute", "full": "Fullscreen", "pip": "Picture in picture", "settings": "Player settings", "speed": "Playback speed",
 		"audio": "Audio", "subs": "Subtitles", "sources": "Sources", "eps": "Episodes", "next": "Next episode",
+		"pipexit": "Back to full player", "pipclose": "Close",
 	}
 	for _, bt := range btns {
 		tip, ok := tips[bt.id]
@@ -247,24 +291,28 @@ func (a *App) playerOverlay(pl *PlayerState, rect image.Rectangle, s float64, sh
 			continue
 		}
 		fs := px(18)
-		tw := int(float64(len([]rune(tip)))*float64(fs)*0.58) + px(28)
-		th := px(36)
+		if pipMode {
+			fs = px(15)
+		}
+		tw := int(float64(len([]rune(tip)))*float64(fs)*0.58) + px(26)
+		thh := fs + px(16)
 		cx := bt.x + bt.w/2
-		if cx-tw/2 < px(8) {
-			cx = tw/2 + px(8)
+		if cx-tw/2 < px(6) {
+			cx = tw/2 + px(6)
 		}
-		if cx+tw/2 > W-px(8) {
-			cx = W - px(8) - tw/2
+		if cx+tw/2 > W-px(6) {
+			cx = W - px(6) - tw/2
 		}
-		ty := bt.y - px(14)
-		b.shape(assRect(cx-tw/2, ty-th, tw, th), "141414", 240)
-		b.text(cx, ty-th/2, 5, fs, "Segoe UI", "FFFFFF", 255, true, tip)
+		ty := bt.y - px(8)
+		if bt.y < H/2 { // controls at the top get their name underneath
+			ty = bt.y + bt.h + thh + px(4)
+		}
+		b.shape(assRect(cx-tw/2, ty-thh, tw, thh), "141414", 240)
+		b.text(cx, ty-thh/2, 5, fs, "Segoe UI", "FFFFFF", 255, true, tip)
 		break
 	}
 	pl.ovBtns = btns
-
-	data := strings.Join(b.lines, "\n")
-	p.Cmd("osd-overlay", "1", "ass-events", data, fmt.Sprint(W), fmt.Sprint(H))
+	pl.ovSend(2, strings.Join(b.lines, "\n"), W, H)
 	pl.ovShown = true
 }
 
@@ -293,6 +341,7 @@ func (a *App) ovHit(pl *PlayerState, rect image.Rectangle, cur image.Point) stri
 // ovPress handles a mouse press on one of the overlay controls; it reports whether the press was used.
 func (a *App) ovPress(pl *PlayerState, rect image.Rectangle, cur image.Point) bool {
 	id := a.ovHit(pl, rect, cur)
+	util.Dbg(fmt.Sprintf("overlay press %q cur=%v rect=%v n=%d", id, cur, rect, len(pl.ovBtns)))
 	p := pl.p
 	if id == "" || p == nil {
 		return false
@@ -310,6 +359,11 @@ func (a *App) ovPress(pl *PlayerState, rect image.Rectangle, cur image.Point) bo
 		a.toggleFull(pl)
 	case "pip":
 		a.togglePip(pl)
+	case "pipexit":
+		a.togglePip(pl)
+	case "pipclose":
+		a.togglePip(pl)
+		a.back()
 	case "settings":
 		a.togglePanel(pl, "settings")
 	case "speed":
@@ -361,3 +415,8 @@ func (a *App) ovRelease(pl *PlayerState) {
 }
 
 var _ = winapi.LeftButtonDown
+
+// ovOnButton reports whether the point is over one of the overlay controls.
+func (a *App) ovOnButton(pl *PlayerState, rect image.Rectangle, cur image.Point) bool {
+	return a.ovHit(pl, rect, cur) != ""
+}

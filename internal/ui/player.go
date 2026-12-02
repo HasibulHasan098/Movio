@@ -53,6 +53,15 @@ type PlayerState struct {
 	lock       bool
 	pip        bool
 	ovShown    bool
+	epSeason   int // season shown in the episodes panel (0 = the playing one)
+	ovCache    map[int]string
+	pipDown    image.Point
+	pipHeld    bool
+	pipMode    int // 0 none, 1 moving, 2 resizing
+	pipCur     image.Point
+	pipWin     image.Point
+	pipSize    image.Point
+	pipEdgeHT  int
 	ovBtns     []ovBtn
 	ovDrag     string
 	ovSeek     float64
@@ -158,9 +167,13 @@ func (a *App) saveProgress(pl *PlayerState) {
 }
 
 func (a *App) episodeList(pl *PlayerState) []catalog.Video {
+	return a.episodesOf(pl, pl.r.season)
+}
+
+func (a *App) episodesOf(pl *PlayerState, season int) []catalog.Video {
 	var eps []catalog.Video
 	for _, v := range pl.meta.Videos {
-		if v.Season == pl.r.season && v.Season > 0 {
+		if v.Season == season && v.Season > 0 {
 			eps = append(eps, v)
 		}
 	}

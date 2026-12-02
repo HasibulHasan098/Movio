@@ -5,11 +5,14 @@ All notable changes to Movio. The format follows [Keep a Changelog](https://keep
 ## [Unreleased]
 
 ### Added
-- Picture-in-picture: shrink the player into a small window in the screen corner that stays on top of other apps, and bring it back with one click.
+- Picture-in-picture: shrink the player into a small window in the screen corner that stays on top of other apps. Controls appear when the pointer is over it; drag the picture to move it, drag the right or bottom edge to resize it, double-click or use the expand button to go back.
+- The episodes panel has a season switcher.
 - Hover names on every player control.
 - Netflix-style player: the controls are drawn over the picture (fade, red seek bar, ten-second buttons, volume, title, subtitles, audio, speed, sources, episodes, mini player and fullscreen).
 
 ### Fixed
+- Player controls lagged while clicking and dragging: the overlay is now only sent to the player when it changes and the mouse is read faster while you click or drag.
+- The player controls never overlap when the side panel is open: what does not fit is left out.
 - Player buttons reacted only to a second click: quick clicks fell between two checks of the mouse. Every click is now caught, and the controls refresh faster.
 
 ### Changed
