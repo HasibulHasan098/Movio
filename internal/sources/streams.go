@@ -48,7 +48,7 @@ func normalizeStream(raw map[string]any, sc nuvioScraper, repo string, s, e stri
 	hdr, _ := raw["headers"].(map[string]any)
 	headers := proxy.SafeHeaders(hdr)
 	hash := asString(firstAny(raw["infoHash"], raw["hash"]))
-	x := &Src{Name: util.FirstNonEmpty(asString(firstAny(raw["name"], raw["provider"])), util.FirstNonEmpty(sc.Name, sc.ID)), Source: util.FirstNonEmpty(sc.Name, sc.ID), Repo: repo, Key: rawURL, Headers: headers}
+	x := &Src{Name: util.FirstNonEmpty(asString(firstAny(raw["name"], raw["provider"])), util.FirstNonEmpty(sc.Name, sc.ID)), Source: providerLabel(sc.ID, util.FirstNonEmpty(sc.Name, sc.ID)), Repo: repo, Key: rawURL, Headers: headers}
 	title := asString(firstAny(raw["title"], raw["name"]))
 	var detail []string
 	for _, k := range []string{"title", "quality", "size"} {
@@ -130,4 +130,13 @@ func tmdbIDFor(typ, imdb string) (string, error) {
 		return "", errors.New("No TMDB ID for this title")
 	}
 	return id, nil
+}
+
+// providerLabel is the name shown for a provider. Freekz is the one that really talks to MovieBox's own API, so it
+// is shown as MovieBox (the separate "MovieBox" provider, which only returns an ad, stays blocked).
+func providerLabel(id, name string) string {
+	if strings.EqualFold(id, "freekz") {
+		return "MovieBox"
+	}
+	return name
 }

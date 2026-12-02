@@ -8,6 +8,9 @@ All notable changes to Movio. The format follows [Keep a Changelog](https://keep
 - Search finds far more: besides the catalog (20 films and 20 series) it asks JustWatch's public search, which covers films, series and anime, and lists up to 80 results.
 - Top 10 Today, Trending Movies and Trending Series follow JustWatch's daily popularity ranking (no key needed); the catalog's ranking is the fallback.
 
+### Changed
+- The Freekz provider, which really uses MovieBox's own API, is shown as "MovieBox". The old MovieBox provider (which only returned an ad) stays blocked.
+
 ### Fixed
 - The "download the app" ad video that MovieBox-based providers return instead of the film is dropped from the sources (the MovieBox provider itself stays off; real MovieBox streams still arrive through other providers).
 
