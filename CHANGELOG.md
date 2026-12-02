@@ -12,6 +12,7 @@ All notable changes to Movio. The format follows [Keep a Changelog](https://keep
 - The Freekz provider, which really uses MovieBox's own API, is shown as "MovieBox". The old MovieBox provider (which only returned an ad) stays blocked.
 
 ### Fixed
+- While a source is still opening or buffering (for example a torrent) the player showed no controls, so you could not pick another source. A "Choose another source" button (and "Episodes" for series) now stays on screen until the film starts.
 - The "download the app" ad video that MovieBox-based providers return instead of the film is dropped from the sources (the MovieBox provider itself stays off; real MovieBox streams still arrive through other providers).
 
 ### Changed

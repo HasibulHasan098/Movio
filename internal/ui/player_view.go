@@ -279,6 +279,35 @@ func (a *App) layoutPlayer(gtx C) D {
 					return inset(gtx, 0, 16, 0, 0, func(gtx C) D { return a.label(gtx, 15, cMut, msg, false, 3) })
 				}))
 		})
+		// While a source is still opening or buffering (a torrent can take a while) the film is hidden and so are the
+		// on-picture controls, so the choice of source must stay reachable here.
+		if !pl.pip {
+			layout.S.Layout(g, func(gtx C) D {
+				return inset(gtx, 0, 0, 0, 40, func(gtx C) D {
+					srcB, epB := a.clk("loadsrc"), a.clk("loadeps")
+					if srcB.Clicked(gtx) {
+						a.togglePanel(pl, "sources")
+					}
+					if epB.Clicked(gtx) {
+						a.togglePanel(pl, "episodes")
+					}
+					kids := []layout.FlexChild{
+						layout.Rigid(func(gtx C) D {
+							bg, fg := cS2, cInk
+							if panel == "sources" {
+								bg, fg = cInk, cBg
+							}
+							return inset(gtx, 0, 0, 10, 0, func(gtx C) D { return a.capsuleI(gtx, srcB, "sources", "Choose another source", bg, fg, 44) })
+						}),
+					}
+					if pl.r.season > 0 || pl.r.typ == "series" {
+						kids = append(kids, layout.Rigid(func(gtx C) D { return a.capsuleI(gtx, epB, "episodes", "Episodes", cS2, cInk, 44) }))
+					}
+					gtx.Constraints.Min.X = gtx.Constraints.Max.X
+					return layout.Center.Layout(gtx, func(gtx C) D { return layout.Flex{}.Layout(gtx, kids...) })
+				})
+			})
+		}
 		st.Pop()
 	}
 
