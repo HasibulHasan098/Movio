@@ -162,7 +162,7 @@ func loadProvider(u string) error {
 	if err != nil {
 		return err
 	}
-	if err := eng.Load(u, code); err != nil {
+	if err := eng.Load(u, patchProvider(code)); err != nil {
 		return err
 	}
 	nmu.Lock()
