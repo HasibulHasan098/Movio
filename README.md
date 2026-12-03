@@ -113,6 +113,7 @@ Click the video to play or pause, double-click for fullscreen.
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Code layout and how the pieces fit |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | How to report bugs and send changes |
 | [CHANGELOG.md](CHANGELOG.md) | What changed in each version |
+| [docs/PRIVACY.md](docs/PRIVACY.md) | Privacy policy: what is stored, what is sent to Trakt and Simkl |
 | [SECURITY.md](SECURITY.md) | Reporting vulnerabilities |
 | [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) | Open-source components and their licenses |
 
@@ -130,6 +131,10 @@ Made and maintained by [Hasibul Hasan](https://github.com/HasibulHasan098), the 
 ## License
 
 Movio's source code is released under the [MIT License](LICENSE). Third-party components keep their own licenses; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+## Trakt notice
+
+Movio uses Trakt but is not endorsed or certified by Trakt.
 
 ## Disclaimer
 
