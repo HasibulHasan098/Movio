@@ -116,26 +116,37 @@ func (a *App) pageTitle(gtx C) D {
 				return c.Layout(gtx, func(gtx C) D {
 					return wrap(gtx, cS1, dp(gtx, 14), func(gtx C) D {
 						gtx.Constraints.Min.X = gtx.Constraints.Max.X
-						d := inset(gtx, 8, 8, 12, 8, func(gtx C) D {
+						d := inset(gtx, 10, 10, 16, 10, func(gtx C) D {
 							return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 								layout.Rigid(func(gtx C) D {
+									// a real 16:9 frame of the episode, with its progress along the bottom edge
+									fw, fh := dp(gtx, 216), dp(gtx, 122)
+									var fd D
 									if u := a.epThumb(m, v); u != "" {
-										return a.cover(gtx, u, dp(gtx, 128), dp(gtx, 72), dp(gtx, 10))
+										fd = a.cover(gtx, u, fw, fh, dp(gtx, 12))
+									} else {
+										fd = a.epTile(gtx, v.Episode, fw, fh, dp(gtx, 12))
 									}
-									return a.epTile(gtx, v.Episode, dp(gtx, 128), dp(gtx, 72), dp(gtx, 10))
+									if hasPr && pr.D > 0 {
+										func() {
+											defer gfx.SqClip(gtx.Ops, image.Rectangle{Max: fd.Size}, dp(gtx, 12)).Push(gtx.Ops).Pop()
+											paint.FillShape(gtx.Ops, rgba(255, 255, 255, 70), clip.Rect{Min: image.Pt(0, fh-dp(gtx, 4)), Max: image.Pt(fw, fh)}.Op())
+											w := int(float64(fw) * pr.T / pr.D)
+											paint.FillShape(gtx.Ops, cAcc, clip.Rect{Min: image.Pt(0, fh-dp(gtx, 4)), Max: image.Pt(w, fh)}.Op())
+										}()
+									}
+									return fd
 								}),
 								layout.Flexed(1, func(gtx C) D {
-									return inset(gtx, 14, 0, 0, 0, func(gtx C) D {
+									return inset(gtx, 18, 0, 0, 0, func(gtx C) D {
 										return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-											layout.Rigid(func(gtx C) D { return a.label(gtx, 15, cInk, fmt.Sprintf("%d. %s", v.Episode, title), true, 1) }),
-											layout.Rigid(func(gtx C) D { return a.label(gtx, 13, cMut, v.Overview, false, 2) }))
+											layout.Rigid(func(gtx C) D { return a.label(gtx, 17, cInk, fmt.Sprintf("%d. %s", v.Episode, title), true, 1) }),
+											layout.Rigid(func(gtx C) D {
+												return inset(gtx, 0, 6, 0, 0, func(gtx C) D { return a.label(gtx, 14, cMut, v.Overview, false, 3) })
+											}))
 									})
 								}))
 						})
-						if hasPr && pr.D > 0 {
-							w := int(float64(d.Size.X) * pr.T / pr.D)
-							paint.FillShape(gtx.Ops, cAcc, clip.Rect{Min: image.Pt(0, d.Size.Y-dp(gtx, 3)), Max: image.Pt(w, d.Size.Y)}.Op())
-						}
 						return d
 					})
 				})

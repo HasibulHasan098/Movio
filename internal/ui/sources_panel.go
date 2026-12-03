@@ -6,6 +6,7 @@ import (
 	"image"
 	"image/color"
 	"movio/internal/sources"
+	"movio/internal/util"
 	"sort"
 )
 
@@ -47,7 +48,7 @@ func (a *App) smallBadge(gtx C, text string, fg color.NRGBA) D {
 	})
 }
 
-func (a *App) sourceRow(gtx C, pl *PlayerState, i int, s *sources.Src, idx int, active bool, recommended bool) D {
+func (a *App) sourceRow(gtx C, pl *PlayerState, i int, s *sources.Src, idx int, active bool, recommended bool, multi bool) D {
 	c := a.clk(fmt.Sprint("srcrow", i))
 	if c.Clicked(gtx) {
 		a.switchStream(pl, idx)
@@ -83,7 +84,13 @@ func (a *App) sourceRow(gtx C, pl *PlayerState, i int, s *sources.Src, idx int, 
 									}
 									return D{}
 								}),
-								layout.Flexed(1, func(gtx C) D { return a.label(gtx, 15, cInk, s.DisplayName(), true, 1) }),
+								layout.Flexed(1, func(gtx C) D {
+									name := s.DisplayName()
+									if multi {
+										name = sources.Plain(util.FirstNonEmpty(s.Source, s.Name)) + " [Multi]"
+									}
+									return a.label(gtx, 15, cInk, name, true, 1)
+								}),
 								layout.Rigid(func(gtx C) D {
 									if tag == "" {
 										return D{}
@@ -102,7 +109,7 @@ func (a *App) sourceRow(gtx C, pl *PlayerState, i int, s *sources.Src, idx int, 
 								}))
 						}),
 						layout.Rigid(func(gtx C) D {
-							d := sources.Plain(s.Title)
+							d := sources.Plain(sources.StripLangTags(s.Title))
 							if d == "" {
 								return D{}
 							}
@@ -221,7 +228,8 @@ func (a *App) sourcesPanel(gtx C, pl *PlayerState, streams []*sources.Src, sel i
 		return o
 	}
 	list := filter(usable)
-	vis := list // every usable source; the panel scrolls
+	groups := dubGroups(usable)
+	vis, multiRows := collapseDubs(list, groups, curID) // a provider's dubs are one [Multi] row; the audio selector switches
 	_ = showAll
 	indexOf := func(s *sources.Src) int {
 		for i, x := range streams {
@@ -279,7 +287,7 @@ func (a *App) sourcesPanel(gtx C, pl *PlayerState, streams []*sources.Src, sel i
 				}
 				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 					layout.Flexed(1, func(gtx C) D {
-						return a.label(gtx, 14, cMut, fmt.Sprintf("%d source%s", len(list), map[bool]string{true: "", false: "s"}[len(list) == 1]), true, 1)
+						return a.label(gtx, 14, cMut, fmt.Sprintf("%d source%s", len(vis), map[bool]string{true: "", false: "s"}[len(vis) == 1]), true, 1)
 					}),
 					layout.Rigid(func(gtx C) D {
 						return a.capsuleI(gtx, sc, "tuning", "Sort: "+sortNames[sortI], cS2, cInk, 28)
@@ -287,7 +295,7 @@ func (a *App) sourcesPanel(gtx C, pl *PlayerState, streams []*sources.Src, sel i
 			})
 		case i < 3+len(vis):
 			s := vis[i-3]
-			return a.sourceRow(gtx, pl, i, s, indexOf(s), s.ID == curID, s == streams[0])
+			return a.sourceRow(gtx, pl, i, s, indexOf(s), s.ID == curID, s == streams[0], multiRows[s])
 		case i == 3+len(vis):
 			return D{}
 		case i == 3+len(vis)+1:
@@ -305,7 +313,7 @@ func (a *App) sourcesPanel(gtx C, pl *PlayerState, streams []*sources.Src, sel i
 			})
 		case i < 3+len(vis)+2+len(deadShown):
 			s := deadShown[i-3-len(vis)-2]
-			return a.sourceRow(gtx, pl, i, s, indexOf(s), false, false)
+			return a.sourceRow(gtx, pl, i, s, indexOf(s), false, false, false)
 		}
 		if !searching {
 			return D{}

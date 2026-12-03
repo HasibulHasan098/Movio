@@ -4,6 +4,18 @@ All notable changes to Movio. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [1.0.9] - 2026-12-03
+
+### Added
+- A quality button in the player (it shows the playing quality) opens the Video quality list; it prefers the same provider's stream at the quality you pick.
+- The player's Episodes list shows each episode's real 16:9 frame with its watch progress and marks the one playing; the title page shows bigger frames too.
+- Audio selector: besides the playing stream's own audio tracks it lists the same provider's other dubs by language and switches to one at the same spot.
+
+### Changed
+- The source list shows one row per provider: all its qualities and dubs are folded into it, named `Provider [Multi]` when it carries several audio languages. Choose quality and audio with the player buttons. Identical rows are merged.
+- Language tags are no longer repeated in the source descriptions.
+- Settings is regrouped into cards (Playback & look, Sources, Profiles, Data & privacy) with a clear title and explanation for every setting and pill selectors for quality and card size.
+
 ## [1.0.8] - 2026-12-03
 
 ### Added

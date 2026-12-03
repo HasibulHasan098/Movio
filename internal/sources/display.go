@@ -21,9 +21,35 @@ var reLangTag = regexp.MustCompile(`\[([^\]]{2,20})\]`)
 // Language is the audio language a provider put in brackets in the stream name ("Castle [Hindi] - 720P"), if any.
 func (s *Src) Language() string {
 	if m := reLangTag.FindStringSubmatch(s.Name); m != nil {
-		return strings.TrimSpace(m[1])
+		t := strings.TrimSpace(m[1])
+		if reMultiTag.MatchString(t) {
+			return "Multi"
+		}
+		return t
+	}
+	if reMultiTitle.MatchString(s.Name + " " + s.Title) {
+		return "Multi"
 	}
 	return ""
+}
+
+// a bracket tag that lists several languages ("Hindi + English", "Hindi, Tamil"), or says multi/dual audio, is shown
+// as [Multi]: the audio selector in the player picks the track.
+var reMultiTag = regexp.MustCompile(`(?i)multi|dual|\+|,|/|&|\band\b|\s-\s`)
+var reMultiTitle = regexp.MustCompile(`(?i)\b(multi|dual)[ ._-]?(audio|lang|language)s?\b`)
+
+var reBracket = regexp.MustCompile(`\s*\[[^\]]*\]`)
+var reQualTag = regexp.MustCompile(`(?i)^\s*\[\s*(\d{3,4}p|[248]k|hdr|dv|hevc|\d+(\.\d+)?\s*(gb|mb))`)
+
+// StripLangTags removes the language tags ([HIN], [MULTI] [DEU · ENG]) from a description; the name carries [Multi]
+// and the audio selector the languages. Quality tags such as [1080p] stay.
+func StripLangTags(t string) string {
+	return reBracket.ReplaceAllStringFunc(t, func(m string) string {
+		if reQualTag.MatchString(m) {
+			return m
+		}
+		return ""
+	})
 }
 
 func (s *Src) DisplayName() string {

@@ -3,7 +3,11 @@ package ui
 import (
 	"fmt"
 	"gioui.org/layout"
+	"gioui.org/op/clip"
+	"gioui.org/op/paint"
 	"image"
+	"movio/internal/catalog"
+	"movio/internal/gfx"
 	"movio/internal/sources"
 	"sort"
 	"strings"
@@ -93,15 +97,18 @@ func (a *App) sidePanel(gtx C, pl *PlayerState, panel string, streams []*sources
 				rs = append(rs, prow{fmt.Sprint("pesn", sn), fmt.Sprintf("Season %d", sn), "", sn == view, func() { pl.epSeason = sn }})
 			}
 		}
-		for _, v := range a.episodesOf(pl, view) {
-			v := v
-			t := v.Title
-			if t == "" {
-				t = v.Name
+		eps := a.episodesOf(pl, view)
+		a.list("pnl-eps", layout.Vertical).Layout(gtx, 1+len(rs)+len(eps), func(gtx C, i int) D {
+			switch {
+			case i == 0:
+				return a.panelTitle(gtx, "Episodes")
+			case i <= len(rs):
+				r := rs[i-1]
+				return a.panelRow(gtx, r.key, r.label, r.sub, r.on, r.f)
 			}
-			rs = append(rs, prow{fmt.Sprint("pep", v.Season, "-", v.Episode), fmt.Sprintf("%d. %s", v.Episode, t), "", v.Season == pl.r.season && v.Episode == pl.r.episode, func() { a.gotoEpisode(pl, v.Season, v.Episode) }})
-		}
-		a.rows(gtx, "eps", "Episodes", rs)
+			v := eps[i-1-len(rs)]
+			return a.epPanelRow(gtx, pl, v)
+		})
 	case "speed":
 		var rs []prow
 		for i, sp := range speeds {
@@ -116,11 +123,49 @@ func (a *App) sidePanel(gtx C, pl *PlayerState, panel string, streams []*sources
 		a.rows(gtx, "spd", "Playback speed", rs)
 	case "audio":
 		var rs []prow
-		if p != nil {
-			for _, t := range p.Tracks("audio") {
-				t := t
-				rs = append(rs, prow{fmt.Sprint("aud", t.ID), t.Label(), "", t.Selected, func() { p.Set("aid", fmt.Sprint(t.ID)) }})
+		var cur *sources.Src
+		if sel >= 0 && sel < len(streams) {
+			cur = streams[sel]
+		}
+		var dubs []*sources.Src // the same provider's other dubs: switching to one reloads that stream at the same place
+		if cur != nil && dubKey(cur) != "" {
+			best := map[string]*sources.Src{} // per language the stream nearest to the current quality
+			for _, m := range streams {
+				l := strings.ToLower(m.Language())
+				if m == cur || m.Source != cur.Source || m.Language() == "" || isMultiLang(m) || l == strings.ToLower(cur.Language()) || m.Health == "UNWATCHABLE" {
+					continue
+				}
+				b := best[l]
+				if b == nil || qDist(m, cur) < qDist(b, cur) {
+					best[l] = m
+				}
 			}
+			for _, m := range streams { // in ranking order
+				if best[strings.ToLower(m.Language())] == m {
+					dubs = append(dubs, m)
+				}
+			}
+		}
+		if p != nil {
+			tr := p.Tracks("audio")
+			for _, t := range tr {
+				t := t
+				label := t.Label()
+				if len(dubs) > 0 && len(tr) == 1 && cur != nil && t.Lang == "" { // a single unnamed track of a dub: name it
+					label = langName(cur.Language())
+				}
+				rs = append(rs, prow{fmt.Sprint("aud", t.ID), label, "", t.Selected, func() { p.Set("aid", fmt.Sprint(t.ID)) }})
+			}
+		}
+		for _, m := range dubs {
+			m := m
+			idx := 0
+			for i, x := range streams {
+				if x == m {
+					idx = i
+				}
+			}
+			rs = append(rs, prow{"dub" + m.ID, langName(m.Language()), "Switch to this audio (the film reloads at the same spot)", false, func() { a.switchStream(pl, idx) }})
 		}
 		if len(rs) == 0 {
 			rs = append(rs, prow{"aud-none", "No audio tracks yet", "", false, func() {}})
@@ -179,20 +224,37 @@ func (a *App) sidePanel(gtx C, pl *PlayerState, panel string, streams []*sources
 	case "quality":
 		seen := map[string]int{}
 		var qs []string
+		px := map[string]int{}
 		for i, s := range streams {
-			q := s.Quality
+			q := qualityLabel(s.QualityPx()) // one spelling per quality (1080p, never 1080P as well)
 			if q == "" {
 				q = "Auto"
 			}
 			if _, ok := seen[q]; !ok {
 				seen[q] = i
+				px[q] = s.QualityPx()
 				qs = append(qs, q)
 			}
 		}
+		sort.SliceStable(qs, func(x, y int) bool { return px[qs[x]] > px[qs[y]] })
 		var rs []prow
 		curQ := ""
 		if pl.sel < len(streams) {
-			curQ = streams[pl.sel].Quality
+			if curQ = qualityLabel(streams[pl.sel].QualityPx()); curQ == "" {
+				curQ = "Auto"
+			}
+		}
+		if len(streams) > 0 {
+			cur := streams[min(max(pl.sel, 0), len(streams)-1)] // the same provider's stream of that quality, if it has one
+			for i, s := range streams {
+				q := qualityLabel(s.QualityPx())
+				if q == "" {
+					q = "Auto"
+				}
+				if s.Source == cur.Source && streams[seen[q]].Source != cur.Source {
+					seen[q] = i
+				}
+			}
 		}
 		for _, q := range qs {
 			q := q
@@ -270,4 +332,73 @@ func (a *App) sidePanel(gtx C, pl *PlayerState, panel string, streams []*sources
 	}
 	_ = unsafe.Pointer(nil)
 	_ = syscall.Errno(0)
+}
+
+// epPanelRow is one episode of the player's episode list: its real frame, number, title and watch progress.
+func (a *App) epPanelRow(gtx C, pl *PlayerState, v catalog.Video) D {
+	c := a.clk(fmt.Sprint("pep", v.Season, "-", v.Episode))
+	if c.Clicked(gtx) {
+		a.gotoEpisode(pl, v.Season, v.Episode)
+	}
+	on := v.Season == pl.r.season && v.Episode == pl.r.episode
+	t := v.Title
+	if t == "" {
+		t = v.Name
+	}
+	if t == "" {
+		t = fmt.Sprintf("Episode %d", v.Episode)
+	}
+	bg := cS2
+	if on {
+		bg = cS3
+	}
+	pr, hasPr := catalog.DB.Get(fmt.Sprintf("%s:%d:%d", pl.meta.ID, v.Season, v.Episode))
+	return inset(gtx, 12, 0, 12, 8, func(gtx C) D {
+		return c.Layout(gtx, func(gtx C) D {
+			return wrap(gtx, bg, dp(gtx, 14), func(gtx C) D {
+				gtx.Constraints.Min.X = gtx.Constraints.Max.X
+				return inset(gtx, 8, 8, 12, 8, func(gtx C) D {
+					return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+						layout.Rigid(func(gtx C) D {
+							fw, fh := dp(gtx, 128), dp(gtx, 72)
+							var fd D
+							if u := a.epThumb(pl.meta, v); u != "" {
+								fd = a.cover(gtx, u, fw, fh, dp(gtx, 9))
+							} else {
+								fd = a.epTile(gtx, v.Episode, fw, fh, dp(gtx, 9))
+							}
+							if hasPr && pr.D > 0 {
+								func() {
+									defer gfx.SqClip(gtx.Ops, image.Rectangle{Max: fd.Size}, dp(gtx, 9)).Push(gtx.Ops).Pop()
+									paint.FillShape(gtx.Ops, rgba(255, 255, 255, 70), clip.Rect{Min: image.Pt(0, fh-dp(gtx, 3)), Max: image.Pt(fw, fh)}.Op())
+									paint.FillShape(gtx.Ops, cAcc, clip.Rect{Min: image.Pt(0, fh-dp(gtx, 3)), Max: image.Pt(int(float64(fw)*pr.T/pr.D), fh)}.Op())
+								}()
+							}
+							return fd
+						}),
+						layout.Flexed(1, func(gtx C) D {
+							return inset(gtx, 12, 0, 0, 0, func(gtx C) D {
+								return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+									layout.Rigid(func(gtx C) D { return a.label(gtx, 14, cInk, fmt.Sprintf("%d. %s", v.Episode, t), on, 2) }),
+									layout.Rigid(func(gtx C) D {
+										if !on {
+											return D{}
+										}
+										return inset(gtx, 0, 3, 0, 0, func(gtx C) D { return a.label(gtx, 11, cOk, "NOW PLAYING", true, 1) })
+									}))
+							})
+						}))
+				})
+			})
+		})
+	})
+}
+
+// qDist is how far a stream's quality is from the current one (a lower quality is preferred over a higher one).
+func qDist(m, cur *sources.Src) int {
+	d := m.QualityPx() - cur.QualityPx()
+	if d > 0 {
+		return d*2 + 1
+	}
+	return -d
 }

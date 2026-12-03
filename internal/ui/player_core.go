@@ -45,6 +45,17 @@ func (a *App) startPlayback(pl *PlayerState) {
 			pl.title = fmt.Sprintf("%s · S%d E%d", m.Name, pl.r.season, pl.r.episode)
 		}
 		pl.mu.Unlock()
+		if m.Type == "series" { // real episode stills for the episode list, filled in without holding playback back
+			go func() {
+				m2 := m
+				m2.Videos = append([]catalog.Video(nil), m.Videos...)
+				catalog.EnrichMeta(&m2)
+				pl.mu.Lock()
+				pl.meta = m2
+				pl.mu.Unlock()
+				a.inv()
+			}()
+		}
 	}
 	cs := pl.cs()
 	cs.hints = buildHints(pl, m)

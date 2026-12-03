@@ -283,11 +283,11 @@ func (a *App) playerOverlay(pl *PlayerState, rect image.Rectangle, s float64, sh
 		}
 		// right side: the most useful controls first; whatever does not fit is left out (never overlaps)
 		type rbtn struct{ id, glyph string }
-		list := []rbtn{{"full", map[bool]string{true: icoWindow, false: icoFull}[pl.full]}, {"pip", icoPip}, {"speed", ""}, {"subs", icoSubs}, {"sources", icoSrc}}
+		list := []rbtn{{"full", map[bool]string{true: icoWindow, false: icoFull}[pl.full]}, {"pip", icoPip}, {"speed", ""}, {"quality", ""}, {"audio", icoAudio}, {"subs", icoSubs}, {"sources", icoSrc}}
 		if pl.r.season > 0 || pl.r.typ == "series" {
 			list = append(list, rbtn{"eps", icoList}, rbtn{"next", icoNext})
 		}
-		list = append(list, rbtn{"audio", icoAudio}, rbtn{"settings", icoGear})
+		list = append(list, rbtn{"settings", icoGear})
 		step := px(58)
 		avail := (W - margin - px(26)) - leftEnd - px(24)
 		n := avail / step
@@ -307,6 +307,13 @@ func (a *App) playerOverlay(pl *PlayerState, rect image.Rectangle, s float64, sh
 					op = 255
 				}
 				b.text(rx, ry, 5, px(22), "Segoe UI", "FFFFFF", op, true, fmt.Sprintf("%gx", speeds[pl.speedIdx]))
+			} else if it.id == "quality" {
+				bt := add("quality", rx-px(26), ry-px(26), px(52), px(52))
+				op := 235
+				if hov(bt) || (panel != "" && panel == "quality") {
+					op = 255
+				}
+				b.text(rx, ry, 5, px(17), "Segoe UI", "FFFFFF", op, true, a.curQuality(pl))
 			} else {
 				icon(it.id, it.glyph, rx, ry, px(27), panel != "" && panel == map[string]string{"subs": "subs", "sources": "sources", "eps": "episodes", "audio": "audio", "settings": "settings"}[it.id])
 			}
@@ -323,7 +330,7 @@ func (a *App) playerOverlay(pl *PlayerState, rect image.Rectangle, s float64, sh
 	tips := map[string]string{
 		"play": map[bool]string{true: "Pause", false: "Play"}[!pl.paused], "back10": "Back 10 seconds", "fwd10": "Forward 10 seconds",
 		"mute": "Mute", "full": "Fullscreen", "pip": "Picture in picture", "settings": "Player settings", "speed": "Playback speed",
-		"audio": "Audio", "subs": "Subtitles", "sources": "Sources", "eps": "Episodes", "next": "Next episode",
+		"quality": "Video quality", "audio": "Audio", "subs": "Subtitles", "sources": "Sources", "eps": "Episodes", "next": "Next episode",
 		"pipexit": "Back to full player", "pipclose": "Close", "speedcycle": "Playback speed",
 	}
 	for _, bt := range btns {
@@ -412,6 +419,8 @@ func (a *App) ovPress(pl *PlayerState, rect image.Rectangle, cur image.Point) bo
 		a.togglePanel(pl, "settings")
 	case "speed":
 		a.togglePanel(pl, "speed")
+	case "quality":
+		a.togglePanel(pl, "quality")
 	case "audio":
 		a.togglePanel(pl, "audio")
 	case "subs":
@@ -463,4 +472,16 @@ var _ = winapi.LeftButtonDown
 // ovOnButton reports whether the point is over one of the overlay controls.
 func (a *App) ovOnButton(pl *PlayerState, rect image.Rectangle, cur image.Point) bool {
 	return a.ovHit(pl, rect, cur) != ""
+}
+
+// curQuality is the label of the quality button: the playing source's quality, or "Auto".
+func (a *App) curQuality(pl *PlayerState) string {
+	pl.mu.Lock()
+	defer pl.mu.Unlock()
+	if pl.sel >= 0 && pl.sel < len(pl.streams) {
+		if q := qualityLabel(pl.streams[pl.sel].QualityPx()); q != "" {
+			return q
+		}
+	}
+	return "Auto"
 }
