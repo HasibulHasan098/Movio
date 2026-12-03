@@ -10,6 +10,7 @@ All notable changes to Movio. The format follows [Keep a Changelog](https://keep
 - **Skip Intro, Skip Recap and Next Episode** buttons in the player, shown on the timeline while the intro, recap or end credits play (keys `S` and `N`). Times come from the IntroDB and TheIntroDB community databases, or from chapters inside the file; with no data, no button appears.
 - **Personal rows from Trakt** on Home: Recommended for You and Coming Up (the next episodes of shows you follow, with air times), and your total watch time in Settings.
 - Trakt now learns when you start watching a title ("watching now").
+- **Continuous sync that follows the services' guides.** Movio checks a tiny "anything new?" stamp every few minutes while it is in front and downloads only what changed. Resume points from Trakt and Simkl (their Continue Watching) now come into Movio and resume at the right spot. Simkl sign-in now asks for write access, and Simkl watched episodes are pulled correctly. A failed sync now shows the service's error instead of "up to date".
 
 ### Changed
 - The production Trakt app key is used for sign-in. If you connected Trakt with an earlier test build, Disconnect and Connect again.

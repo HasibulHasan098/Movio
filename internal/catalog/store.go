@@ -30,6 +30,7 @@ type Progress struct {
 	T       float64 `json:"t"`
 	D       float64 `json:"d"`
 	At      int64   `json:"at"`
+	Frac    bool    `json:"frac,omitempty"` // T/D is a fraction of a length that was not known (pulled from a service)
 }
 
 // Link is a signed-in Trakt or Simkl account (only the access token is kept, never a password).
@@ -86,6 +87,7 @@ type Store struct {
 	NoMark            bool                    `json:"noMark,omitempty"` // switches: do not send watched titles / My List changes
 	NoList            bool                    `json:"noList,omitempty"`
 	LastSync          int64                   `json:"lastSync,omitempty"`
+	Acts              map[string]string       `json:"acts,omitempty"`   // each service's "last activity" stamp from the previous sync: nothing is downloaded again while it has not moved
 	Synced            map[string]int64        `json:"synced,omitempty"` // what was already sent to each service ("T|key" / "S|key" -> time), so nothing is sent twice
 }
 

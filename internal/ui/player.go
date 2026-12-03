@@ -20,6 +20,7 @@ type PlayerState struct {
 	segs       []skipSeg // intro / recap / credits times of this episode
 	segsFor    string
 	devSeeked  bool
+	fracAt     float64 // resume point as a fraction of the length, applied once the length is known
 	sentNow    bool // Trakt was told this title started playing
 	skipID     string // button on offer: "skip", "nextep" or ""
 	skipTo     float64

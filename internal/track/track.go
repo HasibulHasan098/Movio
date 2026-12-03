@@ -97,6 +97,13 @@ func call(s Service, method, path string, body, out any) error {
 		b, _ := json.Marshal(body)
 		rd = bytes.NewReader(b)
 	}
+	if s == Simkl { // Simkl wants these three on every request
+		sep := "?"
+		if strings.Contains(path, "?") {
+			sep = "&"
+		}
+		path += sep + "client_id=" + url.QueryEscape(id) + "&app-name=movio&app-version=" + url.QueryEscape(util.Version)
+	}
 	req, _ := http.NewRequest(method, base(s)+path, rd)
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("User-Agent", util.UserAgent)
@@ -116,12 +123,16 @@ func call(s Service, method, path string, body, out any) error {
 	}
 	defer r.Body.Close()
 	b, _ := io.ReadAll(io.LimitReader(r.Body, 32<<20))
+	if r.StatusCode == 403 && s == Simkl {
+		return fmt.Errorf("Simkl access is read-only: Disconnect and Connect again to allow writing")
+	}
 	if r.StatusCode == 401 {
 		Disconnect(s) // the user revoked access on the service's side
 		return fmt.Errorf("%s access was revoked", s.Name())
 	}
 	if r.StatusCode >= 300 {
-		return fmt.Errorf("%s: HTTP %d", s.Name(), r.StatusCode)
+		msg := strings.Join(strings.Fields(string(b[:min(len(b), 120)])), " ")
+		return fmt.Errorf("%s: HTTP %d %s", s.Name(), r.StatusCode, msg)
 	}
 	if out != nil {
 		return json.Unmarshal(b, out)
@@ -171,7 +182,7 @@ func StartLogin(s Service) (*Device, error) {
 			Expires  int    `json:"expires_in"`
 			Interval int    `json:"interval"`
 		}
-		if c, err := postJSON("https://api.simkl.com/oauth2/device", map[string]string{"client_id": id}, &v2); err == nil && c == 200 && v2.UserCode != "" {
+		if c, err := postJSON("https://api.simkl.com/oauth2/device", map[string]string{"client_id": id, "scope": "media:read media:write"}, &v2); err == nil && c == 200 && v2.UserCode != "" {
 			return &Device{Code: v2.UserCode, URL: util.FirstNonEmpty(v2.URL, util.FirstNonEmpty(v2.Base, "https://simkl.com/pin")), Interval: max(v2.Interval, 5), Until: time.Now().Add(time.Duration(v2.Expires) * time.Second), device: v2.Device, v2: true}, nil
 		}
 		var r struct {
@@ -219,6 +230,7 @@ func Poll(s Service, d *Device) (done bool, err error) {
 	if s == Simkl && d.v2 {
 		var r struct {
 			Token string `json:"access_token"`
+			Scope string `json:"scope"`
 			Error string `json:"error"`
 		}
 		c, e := postJSON("https://api.simkl.com/oauth2/token", map[string]string{"client_id": id, "device_code": d.device, "grant_type": "urn:ietf:params:oauth:grant-type:device_code"}, &r)
@@ -226,6 +238,9 @@ func Poll(s Service, d *Device) (done bool, err error) {
 			return false, nil
 		}
 		if c == 200 && r.Token != "" {
+			if !strings.Contains(r.Scope, "media:write") { // a token that cannot write would fail silently later
+				return false, fmt.Errorf("Simkl gave read-only access (scope %q)", r.Scope)
+			}
 			catalog.DB.Set(func() { catalog.DB.Simkl = catalog.Link{Access: r.Token} })
 			who(Simkl)
 			return true, nil
@@ -428,16 +443,24 @@ func (e entry) mini(typ string) (catalog.Mini, bool) {
 
 // PullList merges each connected service's watchlist into My List (nothing is ever removed here) and returns how
 // many titles were new.
-func PullList() (int, error) {
+func PullList(want func(Service) bool) (int, error) {
 	var found []catalog.Mini
 	var firstErr error
-	if Connected(Trakt) {
+	if Connected(Trakt) && want(Trakt) {
 		var r []struct {
 			Movie *entry `json:"movie"`
 			Show  *entry `json:"show"`
 		}
-		if err := call(Trakt, "GET", "/sync/watchlist", nil, &r); err != nil {
-			firstErr = err
+		// the documented form is /sync/watchlist/{type}/{sort_by}/{sort_how}
+		for _, typ := range []string{"movies", "shows"} {
+			var part []struct {
+				Movie *entry `json:"movie"`
+				Show  *entry `json:"show"`
+			}
+			if err := call(Trakt, "GET", "/sync/watchlist/"+typ+"/added/desc?limit=1000", nil, &part); err != nil && firstErr == nil {
+				firstErr = err
+			}
+			r = append(r, part...)
 		}
 		for _, x := range r {
 			if x.Movie != nil {
@@ -452,7 +475,7 @@ func PullList() (int, error) {
 			}
 		}
 	}
-	if Connected(Simkl) {
+	if Connected(Simkl) && want(Simkl) {
 		var r struct {
 			Movies []struct {
 				Movie entry `json:"movie"`
@@ -462,7 +485,7 @@ func PullList() (int, error) {
 			} `json:"shows"`
 		}
 		for _, kind := range []string{"movies", "shows"} {
-			if err := call(Simkl, "GET", "/sync/all-items/"+kind+"/plantowatch", nil, &r); err != nil && firstErr == nil {
+			if err := call(Simkl, "GET", "/sync/all-items/"+kind+"/plantowatch"+dateFrom(Simkl, false, "?"), nil, &r); err != nil && firstErr == nil {
 				firstErr = err
 			}
 		}

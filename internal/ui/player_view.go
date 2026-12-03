@@ -45,6 +45,10 @@ func (a *App) layoutPlayer(gtx C) D {
 		pl.pos = pl.p.Float("time-pos")
 		pl.paused = pl.p.Bool("pause")
 		a.loadSegs(pl)
+		if pl.fracAt > 0 && pl.dur > 60 { // a resume point pulled from Trakt / Simkl is a percentage
+			pl.p.SeekTo(pl.fracAt * pl.dur)
+			pl.fracAt = 0
+		}
 		if !pl.sentNow && pl.dur > 60 && pl.pos > 5 {
 			pl.sentNow = true
 			go track.NowWatching(pl.meta.Mini(), pl.r.season, pl.r.episode, pl.pos/pl.dur*100)

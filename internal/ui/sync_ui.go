@@ -11,6 +11,7 @@ import (
 	"movio/internal/catalog"
 	"movio/internal/track"
 	"movio/internal/util"
+	"movio/internal/winapi"
 	"strings"
 	"sync"
 	"time"
@@ -92,23 +93,29 @@ func (a *App) startLogin(s track.Service) {
 	}()
 }
 
-// autoSync keeps the accounts in step without being asked: a few seconds after launch, then every 20 minutes.
+// autoSync is continuous sync: a few seconds after launch, then a tiny "anything new?" check every few minutes. The
+// services ask for exactly this: only look while the person is using the app (Movio in front), and download only
+// when the check says something changed.
 func (a *App) autoSync() {
 	time.Sleep(2 * time.Second)
 	if track.RefreshPersonal(false) {
 		a.inv() // recommendations and the calendar show up on Home as soon as they arrive
 	}
 	time.Sleep(4 * time.Second)
+	last := time.Time{}
 	for {
-		if track.RefreshPersonal(false) {
-			a.inv()
-		}
-		if track.Connected(track.Trakt) || track.Connected(track.Simkl) {
-			if n, w, _ := track.SyncAll(); n+w > 0 {
+		if time.Since(last) >= 3*time.Minute && (last.IsZero() || winapi.IsForeground(a.hwnd)) {
+			last = time.Now()
+			if track.RefreshPersonal(false) {
 				a.inv()
 			}
+			if track.Connected(track.Trakt) || track.Connected(track.Simkl) {
+				if n, w, _ := track.SyncAll(false); n+w > 0 {
+					a.inv()
+				}
+			}
 		}
-		time.Sleep(20 * time.Minute)
+		time.Sleep(15 * time.Second)
 	}
 }
 
@@ -123,7 +130,7 @@ func (a *App) syncNow() {
 	syncUI.mu.Unlock()
 	a.inv()
 	go func() {
-		n, w, err := track.SyncAll()
+		n, w, err := track.SyncAll(true)
 		track.RefreshPersonal(true)
 		syncUI.mu.Lock()
 		syncUI.syncing = false
@@ -315,7 +322,7 @@ func (a *App) syncRows(text func(gtx C, t, sub string) D, side func(gtx C, t, su
 			if busy {
 				lbl = "Syncing…"
 			}
-			return side(gtx, "Sync now", "Runs by itself every 20 minutes.", func(gtx C) D {
+			return side(gtx, "Sync now", "Checks for changes every few minutes.", func(gtx C) D {
 				return a.capsuleI(gtx, c, "refresh", lbl, cS3, cInk, 34)
 			})
 		},

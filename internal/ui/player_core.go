@@ -60,7 +60,11 @@ func (a *App) startPlayback(pl *PlayerState) {
 	cs := pl.cs()
 	cs.hints = buildHints(pl, m)
 	if p, ok := catalog.DB.Get(pl.key()); ok && p.D > 0 && p.T/p.D < 0.95 {
-		cs.resume = p.T
+		if p.Frac {
+			pl.fracAt = p.T / p.D
+		} else {
+			cs.resume = p.T
+		}
 	}
 	pl.setStatus("Searching sources…")
 	pl.mu.Lock()

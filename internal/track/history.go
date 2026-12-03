@@ -1,6 +1,8 @@
 package track
 
 import (
+	"net/url"
+	"sync"
 	"fmt"
 	"movio/internal/catalog"
 	"sort"
@@ -30,7 +32,7 @@ func parseTime(s string) int64 {
 }
 
 // fetchWatched lists everything the account has marked as watched.
-func fetchWatched(s Service) ([]wItem, error) {
+func fetchWatched(s Service, full bool) ([]wItem, error) {
 	var out []wItem
 	type eps struct {
 		Seasons []struct {
@@ -87,7 +89,7 @@ func fetchWatched(s Service) ([]wItem, error) {
 			Movie entry  `json:"movie"`
 		} `json:"movies"`
 	}
-	if err := call(Simkl, "GET", "/sync/all-items/movies/completed", nil, &mv); err != nil {
+	if err := call(Simkl, "GET", "/sync/all-items/movies/completed"+dateFrom(s, full, "?"), nil, &mv); err != nil {
 		return nil, err
 	}
 	for _, x := range mv.Movies {
@@ -102,7 +104,7 @@ func fetchWatched(s Service) ([]wItem, error) {
 			eps
 		} `json:"shows"`
 	}
-	if err := call(Simkl, "GET", "/sync/all-items/shows/?episode_watched_at=yes", nil, &sh); err != nil {
+	if err := call(Simkl, "GET", "/sync/all-items/shows?extended=full&episode_watched_at=yes&include_all_episodes=yes"+dateFrom(s, full, "&"), nil, &sh); err != nil {
 		return out, err
 	}
 	for _, x := range sh.Shows {
@@ -150,7 +152,7 @@ func applyWatched(items []wItem) int {
 
 // PushLocal sends what was watched on this PC (also before signing in) to the services: finished films and
 // episodes into the history, titles still in progress as "watching". Nothing the account already has is sent again.
-func PushLocal() (sent, pulled int) {
+func PushLocal(want func(Service) bool) (sent, pulled int, err error) {
 	catalog.DB.Mu.Lock()
 	var local []catalog.Progress
 	keys := map[string]string{}
@@ -180,7 +182,17 @@ func PushLocal() (sent, pulled int) {
 			tag = "S|"
 		}
 		onService := map[string]bool{}
-		if items, err := fetchWatched(s); err == nil {
+		fresh := pending(local, synced, tag, keys)
+		if !want(s) && !fresh {
+			continue // nothing changed on the service and nothing new here: no request at all
+		}
+		// with something new to send the whole history is needed to avoid sending a play twice; otherwise only
+		// what changed since the last round is asked for
+		items, ferr := fetchWatched(s, fresh)
+		if ferr != nil && err == nil {
+			err = ferr // shown to the person: a failed pull must not look like "everything is up to date"
+		}
+		if ferr == nil {
 			for _, it := range items {
 				onService[it.key()] = true
 			}
@@ -292,13 +304,214 @@ func ProgressStop(m catalog.Mini, season, episode int, pct float64) {
 
 // SyncAll is the whole round trip: My List both ways, then watched history both ways. It returns how many titles
 // and episodes were new on this PC.
-func SyncAll() (list, watched int, err error) {
-	list, err = PullList()
-	PushList()
-	_, watched = PushLocal()
+func SyncAll(force bool) (list, watched int, err error) {
+	roundMu.Lock()
+	defer roundMu.Unlock()
+	// A service is only asked for its lists when its "last activity" stamp moved since the last round (the services
+	// ask apps to work this way: downloading whole libraries on a timer gets an app key suspended).
+	stamps := map[Service]string{}
+	changed := map[Service]bool{}
+	for _, s := range []Service{Trakt, Simkl} {
+		if Connected(s) {
+			stamps[s] = activities(s)
+			changed[s] = force || stamps[s] == "" || stamps[s] != savedStamp(s)
+		}
+	}
+	round.since = map[Service]string{}
+	for s := range changed {
+		if !force {
+			round.since[s] = savedStamp(s)
+		}
+	}
+	want := func(s Service) bool { return changed[s] }
+	list, err = PullList(want)
+	if changed[Trakt] || changed[Simkl] {
+		PushList() // single changes are sent the moment they happen; this is the catch-up
+	}
+	var perr error
+	_, watched, perr = PushLocal(want)
+	if n, e := PullPlayback(want); n > 0 || e != nil {
+		watched += n
+		if perr == nil {
+			perr = e
+		}
+	}
+	if err == nil {
+		err = perr
+	}
+	if err == nil {
+		for s, v := range stamps {
+			saveStamp(s, v) // read before anything was fetched, so a change made meanwhile is still picked up next round
+		}
+	}
 	catalog.DB.Mu.Lock()
 	catalog.DB.LastSync = time.Now().Unix()
 	catalog.DB.Save()
 	catalog.DB.Mu.Unlock()
 	return
+}
+
+// activities is the service's tiny "something changed" stamp (empty when it cannot be read).
+func activities(s Service) string {
+	var r struct {
+		All string `json:"all"`
+	}
+	path := "/sync/last_activities"
+	if s == Simkl {
+		path = "/sync/activities"
+	}
+	if call(s, "GET", path, nil, &r) != nil {
+		return ""
+	}
+	return r.All
+}
+
+func savedStamp(s Service) string {
+	catalog.DB.Mu.Lock()
+	defer catalog.DB.Mu.Unlock()
+	return catalog.DB.Acts[s.Name()]
+}
+
+func saveStamp(s Service, v string) {
+	if v == "" {
+		return
+	}
+	catalog.DB.Set(func() {
+		if catalog.DB.Acts == nil {
+			catalog.DB.Acts = map[string]string{}
+		}
+		catalog.DB.Acts[s.Name()] = v
+	})
+}
+
+// pending says whether something watched here was not sent to this service yet.
+func pending(local []catalog.Progress, synced map[string]int64, tag string, keys map[string]string) bool {
+	for _, p := range local {
+		k := p.Mini.ID
+		if p.Season > 0 {
+			k = fmt.Sprintf("%s:%d:%d", p.Mini.ID, p.Season, p.Episode)
+		}
+		r := p.T / p.D
+		switch {
+		case r >= 0.9:
+			if synced[tag+k] == 0 {
+				return true
+			}
+		case r >= 0.03:
+			pk := fmt.Sprintf("p%d|%s", p.At, keys[fmt.Sprintf("%s:%d:%d", p.Mini.ID, p.Season, p.Episode)])
+			if synced[tag+pk] == 0 {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+var (
+	roundMu sync.Mutex // one sync round at a time
+	round   struct{ since map[Service]string }
+)
+
+// dateFrom asks Simkl only for what changed since the last round (continuous sync). full asks for everything.
+func dateFrom(s Service, full bool, sep string) string {
+	if s != Simkl || full || round.since[s] == "" {
+		return ""
+	}
+	return sep + "date_from=" + url.QueryEscape(round.since[s])
+}
+
+// playbackEntry is a saved resume point as Trakt and Simkl both report it (GET /sync/playback).
+type playbackEntry struct {
+	Progress float64 `json:"progress"`
+	Paused   string  `json:"paused_at"`
+	Type     string  `json:"type"`
+	Movie    *entry  `json:"movie"`
+	Show     *entry  `json:"show"`
+	Anime    *entry  `json:"anime"`
+	Episode  struct {
+		Season  int `json:"season"`
+		Number  int `json:"number"`
+		Runtime int `json:"runtime"` // minutes, Trakt with extended=full
+	} `json:"episode"`
+}
+
+// PullPlayback brings in what was paused part-way on the services (their "Continue Watching"): a title you were
+// watching in another app shows up here with its resume point. Anything this PC has a newer row for is left alone.
+// It returns how many rows were new or newer.
+func PullPlayback(want func(Service) bool) (n int, err error) {
+	type pb struct {
+		w    wItem
+		pct  float64
+		runM int
+	}
+	var all []pb
+	for _, s := range []Service{Trakt, Simkl} {
+		if !Connected(s) || !want(s) {
+			continue
+		}
+		var list []playbackEntry
+		path := "/sync/playback"
+		if s == Trakt {
+			path = "/sync/playback?extended=full"
+		}
+		if e := call(s, "GET", path, nil, &list); e != nil {
+			if err == nil {
+				err = e
+			}
+			continue
+		}
+		for _, x := range list {
+			if x.Progress < 1 || x.Progress >= 95 {
+				continue
+			}
+			at := parseTime(x.Paused)
+			switch {
+			case x.Type == "movie" && x.Movie != nil:
+				if m, ok := x.Movie.mini("movie"); ok {
+					all = append(all, pb{wItem{m, 0, 0, at}, x.Progress, 0})
+				}
+			case x.Type == "episode":
+				e := x.Show
+				if e == nil {
+					e = x.Anime
+				}
+				if e == nil || x.Episode.Season < 1 {
+					continue
+				}
+				if m, ok := e.mini("series"); ok {
+					all = append(all, pb{wItem{m, x.Episode.Season, x.Episode.Number, at}, x.Progress, x.Episode.Runtime})
+				}
+			}
+		}
+	}
+	if len(all) == 0 {
+		return 0, err
+	}
+	catalog.DB.Mu.Lock()
+	defer catalog.DB.Mu.Unlock()
+	pg := catalog.DB.Pd().Progress
+	for _, x := range all {
+		k := x.w.key()
+		if old, ok := pg[k]; ok && old.At >= x.w.At {
+			continue // this PC knows the title and its row is as new or newer
+		}
+		p := catalog.Progress{Mini: x.w.Mini, Season: x.w.S, Episode: x.w.E, At: x.w.At}
+		if x.runM > 0 {
+			p.D = float64(x.runM) * 60
+			p.T = p.D * x.pct / 100
+		} else {
+			p.T, p.D, p.Frac = x.pct*100, 10000, true // no runtime known: keep the fraction, the player applies it to the real length
+		}
+		pg[k] = p
+		if x.w.S > 0 { // the show row is what "Continue Watching" lists
+			if cur, ok := pg[x.w.Mini.ID]; !ok || cur.At < x.w.At {
+				pg[x.w.Mini.ID] = p
+			}
+		}
+		n++
+	}
+	if n > 0 {
+		catalog.DB.Save()
+	}
+	return n, err
 }
