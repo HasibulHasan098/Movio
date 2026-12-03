@@ -13,10 +13,12 @@ import (
 	"image"
 	"movio/internal/catalog"
 	"movio/internal/sources"
+	"movio/internal/track"
 	"movio/internal/util"
 	"movio/internal/winapi"
 	"os"
 	"sort"
+	"strconv"
 	"time"
 )
 
@@ -42,6 +44,16 @@ func (a *App) layoutPlayer(gtx C) D {
 		pl.dur = pl.p.Float("duration")
 		pl.pos = pl.p.Float("time-pos")
 		pl.paused = pl.p.Bool("pause")
+		a.loadSegs(pl)
+		if !pl.sentNow && pl.dur > 60 && pl.pos > 5 {
+			pl.sentNow = true
+			go track.NowWatching(pl.meta.Mini(), pl.r.season, pl.r.episode, pl.pos/pl.dur*100)
+		}
+		if devSeek > 0 && !pl.devSeeked && pl.dur > 0 {
+			pl.devSeeked = true
+			pl.p.SeekTo(devSeek)
+			pl.p.Set("pause", "yes")
+		}
 		if !pl.seek.Dragging() && pl.dur > 0 {
 			pl.seek.Value = float32(pl.pos / pl.dur)
 		}
@@ -72,7 +84,7 @@ func (a *App) layoutPlayer(gtx C) D {
 		ev, ok := gtx.Event(
 			key.Filter{Name: key.NameSpace}, key.Filter{Name: key.NameLeftArrow}, key.Filter{Name: key.NameRightArrow},
 			key.Filter{Name: key.NameUpArrow}, key.Filter{Name: key.NameDownArrow}, key.Filter{Name: key.NameEscape},
-			key.Filter{Name: "F"}, key.Filter{Name: "M"}, key.Filter{Name: "N"},
+			key.Filter{Name: "F"}, key.Filter{Name: "M"}, key.Filter{Name: "N"}, key.Filter{Name: "S"},
 		)
 		if !ok {
 			break
@@ -96,6 +108,11 @@ func (a *App) layoutPlayer(gtx C) D {
 				a.toggleFull(pl)
 			case "M":
 				pl.p.Cmd("cycle", "mute")
+			case "S", "N": // skip the intro / go to the next episode, whichever is on offer
+				if id, _, to := a.skipNow(pl); id != "" && (ke.Name == "S" || id == "nextep") {
+					a.skipDo(pl, id, to)
+					return D{Size: gtx.Constraints.Max}
+				}
 			case key.NameEscape:
 				if pl.pip {
 					a.togglePip(pl)
@@ -147,6 +164,9 @@ func (a *App) layoutPlayer(gtx C) D {
 	rect := image.Rect(0, topH, W-panelW, H-ctlH)
 	ovShow := visible && !pl.lock && !loadingNow
 	a.playerOverlay(pl, rect, float64(dp(gtx, 1)), ovShow, cur, inWin, panel)
+	if !loadingNow && !pl.lock {
+		a.skipOverlay(pl, rect, float64(dp(gtx, 1)), cur, inWin)
+	}
 	if rect != pl.rect && pl.child != 0 {
 		pl.rect = rect
 		winapi.MoveChild(pl.child, rect.Min.X, rect.Min.Y, rect.Dx(), rect.Dy())
@@ -238,7 +258,7 @@ func (a *App) layoutPlayer(gtx C) D {
 			st.Pop()
 		}
 	}
-	if press && inWin && over && cur.In(rect) && !pl.lock && pl.p != nil && ovShow && a.ovPress(pl, rect, cur) {
+	if press && inWin && over && cur.In(rect) && !pl.lock && pl.p != nil && (ovShow || pl.skipID != "") && a.ovPress(pl, rect, cur) {
 		pl.lastActive = now
 		winapi.FocusWindow(a.hwnd)
 	} else if press && inWin && over && cur.In(rect) && !pl.lock && pl.p != nil {
@@ -437,3 +457,6 @@ func pipEdge(p image.Point, W, H, e int) int {
 
 // devBlackVideo (MOVIO_BLACKVIDEO=1) turns the picture black so screenshots of the player show no film frame.
 var devBlackVideo = os.Getenv("MOVIO_BLACKVIDEO") != ""
+
+// devSeek (MOVIO_SEEK=seconds) jumps there once the film plays: a dev aid for checking the skip button.
+var devSeek, _ = strconv.ParseFloat(os.Getenv("MOVIO_SEEK"), 64)

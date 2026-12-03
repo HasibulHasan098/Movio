@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"gioui.org/layout"
 	"movio/internal/catalog"
+	"movio/internal/track"
 )
 
 func (a *App) pageLibrary(gtx C) D {
@@ -41,16 +42,9 @@ func (a *App) pageLibrary(gtx C) D {
 			return strip("wl", mini2meta(d), func(k int) cardOpt {
 				id := d[k].ID
 				return cardOpt{remove: func() {
-					catalog.DB.Mu.Lock()
-					pd := catalog.DB.Pd()
-					for j, x := range pd.Watchlist {
-						if x.ID == id {
-							pd.Watchlist = append(pd.Watchlist[:j], pd.Watchlist[j+1:]...)
-							break
-						}
+					if m, ok := catalog.DB.RemoveFromList(id); ok {
+						track.ListChanged(m, false) // the connected services drop it too
 					}
-					catalog.DB.Save()
-					catalog.DB.Mu.Unlock()
 				}}
 			}, "Nothing here yet. Tap “+ Watchlist” on any title.")
 		case 3:

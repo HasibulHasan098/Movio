@@ -484,6 +484,9 @@ func PullList() (int, error) {
 	for _, m := range d.Watchlist {
 		have[m.ID] = true
 	}
+	for id := range d.Gone {
+		have[id] = true // taken off on purpose here: the service may still list it, but it must not come back
+	}
 	for _, m := range found {
 		if !have[m.ID] {
 			have[m.ID] = true
@@ -499,6 +502,7 @@ func PullList() (int, error) {
 
 // PushList sends every My List title to the connected services (the first sync after signing in).
 func PushList() {
+	pushRemovals()
 	var movies, shows []any
 	for _, m := range catalog.DB.Watchlist() {
 		if !strings.HasPrefix(m.ID, "tt") {
@@ -525,4 +529,54 @@ func PushList() {
 		}
 		call(Simkl, "POST", "/sync/add-to-list", map[string]any{"movies": tag(movies), "shows": tag(shows)}, nil)
 	}
+}
+
+// pushRemovals repeats the removals made here that a service may not have received (offline at the time, or made
+// before signing in). Trakt can drop titles from its watchlist; Simkl has no such call, so for Simkl the note only
+// keeps the title from coming back on this PC. Notes older than 30 days are forgotten.
+func pushRemovals() {
+	catalog.DB.Mu.Lock()
+	off := catalog.DB.NoList
+	catalog.DB.Mu.Unlock()
+	if off {
+		return
+	}
+	gone := catalog.DB.Gone()
+	var stale, ids2 []string
+	var list []any
+	for id, at := range gone {
+		if time.Since(time.Unix(at, 0)) > 30*24*time.Hour {
+			stale = append(stale, id)
+		} else if strings.HasPrefix(id, "tt") {
+			ids2 = append(ids2, id)
+			list = append(list, map[string]any{"ids": map[string]string{"imdb": id}})
+		}
+	}
+	if len(list) > 0 && Connected(Trakt) {
+		if call(Trakt, "POST", "/sync/watchlist/remove", map[string]any{"movies": list, "shows": list}, nil) == nil && !Connected(Simkl) {
+			stale = append(stale, ids2...)
+		}
+	}
+	if len(stale) > 0 {
+		catalog.DB.ForgetGone(stale...)
+	}
+}
+
+// NowWatching tells Trakt that a title just started playing (it shows as "watching now" on the profile and in the
+// apps). Where you stopped is sent by ProgressStop when the player closes.
+func NowWatching(m catalog.Mini, season, episode int, pct float64) {
+	catalog.DB.Mu.Lock()
+	off := catalog.DB.NoMark
+	catalog.DB.Mu.Unlock()
+	if off || !Connected(Trakt) || !strings.HasPrefix(m.ID, "tt") {
+		return
+	}
+	body := map[string]any{"progress": pct}
+	if m.Type == "series" || season > 0 {
+		body["show"] = ids(m)
+		body["episode"] = map[string]any{"season": season, "number": episode}
+	} else {
+		body["movie"] = ids(m)
+	}
+	go call(Trakt, "POST", "/scrobble/start", body, nil)
 }

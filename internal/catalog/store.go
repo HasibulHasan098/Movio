@@ -61,6 +61,7 @@ type ProfileData struct {
 	Watchlist []Mini              `json:"watchlist"`
 	Progress  map[string]Progress `json:"progress"`
 	Playlists map[string][]Mini   `json:"playlists"`
+	Gone      map[string]int64    `json:"gone,omitempty"` // titles taken off My List on purpose (id -> time), so a sync never brings them back
 }
 
 type Store struct {
@@ -208,13 +209,59 @@ func (s *Store) ToggleList(m Mini) bool {
 	for i, x := range d.Watchlist {
 		if x.ID == m.ID {
 			d.Watchlist = append(d.Watchlist[:i], d.Watchlist[i+1:]...)
+			markGone(d, m.ID)
 			s.Save()
 			return false
 		}
 	}
 	d.Watchlist = append([]Mini{m}, d.Watchlist...)
+	delete(d.Gone, m.ID)
 	s.Save()
 	return true
+}
+
+func markGone(d *ProfileData, id string) {
+	if d.Gone == nil {
+		d.Gone = map[string]int64{}
+	}
+	d.Gone[id] = time.Now().Unix()
+}
+
+// RemoveFromList takes a title off My List and returns it (false when it was not there).
+func (s *Store) RemoveFromList(id string) (Mini, bool) {
+	s.Mu.Lock()
+	defer s.Mu.Unlock()
+	d := s.Pd()
+	for i, x := range d.Watchlist {
+		if x.ID == id {
+			d.Watchlist = append(d.Watchlist[:i], d.Watchlist[i+1:]...)
+			markGone(d, id)
+			s.Save()
+			return x, true
+		}
+	}
+	return Mini{}, false
+}
+
+// Gone lists the titles taken off My List on purpose.
+func (s *Store) Gone() map[string]int64 {
+	s.Mu.Lock()
+	defer s.Mu.Unlock()
+	out := map[string]int64{}
+	for k, v := range s.Pd().Gone {
+		out[k] = v
+	}
+	return out
+}
+
+// ForgetGone drops a note once it was sent (or has gone stale).
+func (s *Store) ForgetGone(ids ...string) {
+	s.Mu.Lock()
+	defer s.Mu.Unlock()
+	for _, id := range ids {
+		delete(s.Pd().Gone, id)
+	}
+	s.Save()
 }
 
 func (s *Store) SetProgress(key string, p Progress) {

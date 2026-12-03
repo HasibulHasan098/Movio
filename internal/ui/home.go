@@ -12,6 +12,7 @@ import (
 	"image/color"
 	"movio/internal/catalog"
 	"movio/internal/gfx"
+	"movio/internal/track"
 	"strings"
 	"time"
 )
@@ -40,15 +41,54 @@ func (a *App) pageHome(gtx C) D {
 	}
 	cont := catalog.DB.Continue()
 	wl := mini2meta(catalog.DB.Watchlist())
-	n := 1 + len(rows)
-	if len(rows) == 0 {
-		n += 3 // skeleton rows while the first catalogs load
+	soon := track.Upcoming()
+	if len(soon) > 14 {
+		soon = soon[:14]
+	}
+	recs := mini2meta(track.Recommended())
+	// the rows that belong to this person come first, then the catalog rows
+	var mine []func(gtx C) D
+	if len(cont) > 0 {
+		mine = append(mine, func(gtx C) D {
+			var ms []catalog.Meta
+			for _, p := range cont {
+				ms = append(ms, catalog.Meta{ID: p.Mini.ID, Type: p.Mini.Type, Name: p.Mini.Name, Year: p.Mini.Year, Rating: p.Mini.Rating})
+			}
+			return a.rowWide(gtx, "cont", "Continue Watching", ms, func(k int) cardOpt {
+				p := cont[k]
+				o := cardOpt{}
+				if p.D > 0 {
+					o.pg = p.T / p.D * 100
+				}
+				id := p.Mini.ID
+				o.remove = func() { catalog.DB.RemoveTitle(id); a.inv() }
+				rt := route{kind: "watch", typ: p.Mini.Type, id: p.Mini.ID, season: p.Season, episode: p.Episode}
+				o.watch = &rt
+				if p.Season > 0 {
+					o.sub = fmt.Sprintf("S%d · E%d", p.Season, p.Episode)
+				}
+				return o
+			})
+		})
+	}
+	if len(soon) > 0 {
+		mine = append(mine, func(gtx C) D {
+			var ms []catalog.Meta
+			for _, s := range soon {
+				ms = append(ms, s.Mini.Meta())
+			}
+			return a.rowWide(gtx, "soon", "Coming Up", ms, func(k int) cardOpt { return cardOpt{sub: soon[k].Label()} })
+		})
 	}
 	if len(wl) > 0 {
-		n++
+		mine = append(mine, func(gtx C) D { return a.rowView(gtx, "wl", "My Watchlist", wl, false) })
 	}
-	if len(cont) > 0 {
-		n++
+	if len(recs) > 0 {
+		mine = append(mine, func(gtx C) D { return a.rowView(gtx, "recs", "Recommended for You", recs, false) })
+	}
+	n := 1 + len(mine) + len(rows)
+	if len(rows) == 0 {
+		n += 3 // skeleton rows while the first catalogs load
 	}
 	a.page.Axis = layout.Vertical
 	return a.page.Layout(gtx, n, func(gtx C, i int) D {
@@ -56,36 +96,10 @@ func (a *App) pageHome(gtx C) D {
 			return a.hero(gtx, heroes, idx)
 		}
 		i--
-		if len(cont) > 0 {
-			if i == 0 {
-				var ms []catalog.Meta
-				for _, p := range cont {
-					ms = append(ms, catalog.Meta{ID: p.Mini.ID, Type: p.Mini.Type, Name: p.Mini.Name, Year: p.Mini.Year, Rating: p.Mini.Rating})
-				}
-				return a.rowWide(gtx, "cont", "Continue Watching", ms, func(k int) cardOpt {
-					p := cont[k]
-					o := cardOpt{}
-					if p.D > 0 {
-						o.pg = p.T / p.D * 100
-					}
-					id := p.Mini.ID
-					o.remove = func() { catalog.DB.RemoveTitle(id); a.inv() }
-					rt := route{kind: "watch", typ: p.Mini.Type, id: p.Mini.ID, season: p.Season, episode: p.Episode}
-					o.watch = &rt
-					if p.Season > 0 {
-						o.sub = fmt.Sprintf("S%d · E%d", p.Season, p.Episode)
-					}
-					return o
-				})
-			}
-			i--
+		if i < len(mine) {
+			return mine[i](gtx)
 		}
-		if len(wl) > 0 {
-			if i == 0 {
-				return a.rowView(gtx, "wl", "My Watchlist", wl, false)
-			}
-			i--
-		}
+		i -= len(mine)
 		if len(rows) == 0 {
 			return a.skeletonRow(gtx, i)
 		}

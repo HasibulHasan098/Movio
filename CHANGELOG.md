@@ -4,6 +4,17 @@ All notable changes to Movio. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-03
+
+### Added
+- **Skip Intro, Skip Recap and Next Episode** buttons in the player, shown on the timeline while the intro, recap or end credits play (keys `S` and `N`). Times come from the IntroDB and TheIntroDB community databases, or from chapters inside the file; with no data, no button appears.
+- **Personal rows from Trakt** on Home: Recommended for You and Coming Up (the next episodes of shows you follow, with air times), and your total watch time in Settings.
+- Trakt now learns when you start watching a title ("watching now").
+
+### Changed
+- The production Trakt app key is used for sign-in. If you connected Trakt with an earlier test build, Disconnect and Connect again.
+- Titles you remove from My List stay removed after a sync, and the removal is sent to Trakt again if it was missed; removing from the My List page now also removes it on Trakt.
+
 ## [2.0.0] - 2026-12-03
 
 ### Added

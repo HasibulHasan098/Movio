@@ -87,9 +87,12 @@ func (pl *PlayerState) ovClear() {
 		return
 	}
 	for id := range pl.ovCache {
+		if id == 3 {
+			continue // the skip button stays while the controls are hidden
+		}
 		pl.p.Cmd("osd-overlay", fmt.Sprint(id), "none", "")
+		delete(pl.ovCache, id)
 	}
-	pl.ovCache = nil
 	pl.ovBtns = nil
 	pl.ovShown = false
 }
@@ -376,6 +379,9 @@ func clampF(v float64) float64 {
 
 func (a *App) ovHit(pl *PlayerState, rect image.Rectangle, cur image.Point) string {
 	pt := cur.Sub(rect.Min)
+	if b := pl.skipBtn; pl.skipID != "" && pt.X >= b.x && pt.X < b.x+b.w && pt.Y >= b.y && pt.Y < b.y+b.h {
+		return pl.skipID
+	}
 	// topmost (last added) first; the seek and volume areas are drawn before the icons, so check icons first
 	for i := len(pl.ovBtns) - 1; i >= 0; i-- {
 		b := pl.ovBtns[i]
@@ -395,6 +401,8 @@ func (a *App) ovPress(pl *PlayerState, rect image.Rectangle, cur image.Point) bo
 		return false
 	}
 	switch id {
+	case "skip", "nextep":
+		a.skipDo(pl, id, pl.skipTo)
 	case "play":
 		p.TogglePause()
 	case "back10":

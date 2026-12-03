@@ -17,6 +17,13 @@ import (
 )
 
 type PlayerState struct {
+	segs       []skipSeg // intro / recap / credits times of this episode
+	segsFor    string
+	devSeeked  bool
+	sentNow    bool // Trakt was told this title started playing
+	skipID     string // button on offer: "skip", "nextep" or ""
+	skipTo     float64
+	skipBtn    ovBtn
 	sentWatched string // key of the title already reported as watched
 	mu         sync.Mutex
 	p          *mpv.Player

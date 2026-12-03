@@ -94,8 +94,15 @@ func (a *App) startLogin(s track.Service) {
 
 // autoSync keeps the accounts in step without being asked: a few seconds after launch, then every 20 minutes.
 func (a *App) autoSync() {
-	time.Sleep(6 * time.Second)
+	time.Sleep(2 * time.Second)
+	if track.RefreshPersonal(false) {
+		a.inv() // recommendations and the calendar show up on Home as soon as they arrive
+	}
+	time.Sleep(4 * time.Second)
 	for {
+		if track.RefreshPersonal(false) {
+			a.inv()
+		}
 		if track.Connected(track.Trakt) || track.Connected(track.Simkl) {
 			if n, w, _ := track.SyncAll(); n+w > 0 {
 				a.inv()
@@ -117,6 +124,7 @@ func (a *App) syncNow() {
 	a.inv()
 	go func() {
 		n, w, err := track.SyncAll()
+		track.RefreshPersonal(true)
 		syncUI.mu.Lock()
 		syncUI.syncing = false
 		syncUI.mu.Unlock()
@@ -130,6 +138,18 @@ func (a *App) syncNow() {
 		}
 		a.inv()
 	}()
+}
+
+// watchTime words a number of minutes: "3 days 4 h" or "5 h 20 min".
+func watchTime(min int) string {
+	h := min / 60
+	switch {
+	case h >= 48:
+		return fmt.Sprintf("%d days %d h", h/24, h%24)
+	case h > 0:
+		return fmt.Sprintf("%d h %d min", h, min%60)
+	}
+	return fmt.Sprintf("%d min", min)
 }
 
 func ago(ts int64) string {
@@ -166,6 +186,7 @@ func (a *App) syncRows(text func(gtx C, t, sub string) D, side func(gtx C, t, su
 			}
 			if disc.Clicked(gtx) {
 				track.Disconnect(s)
+				go func() { track.RefreshPersonal(true); a.inv() }() // takes the personal rows off Home
 			}
 			if cancel.Clicked(gtx) {
 				syncUI.mu.Lock()
@@ -250,6 +271,13 @@ func (a *App) syncRows(text func(gtx C, t, sub string) D, side func(gtx C, t, su
 		})
 	}
 	rows = append(rows,
+		func(gtx C) D {
+			st, ok := track.MyStats()
+			if !ok || !track.Connected(track.Trakt) {
+				return D{}
+			}
+			return text(gtx, "Your watch time on Trakt", fmt.Sprintf("%s watched · %d films · %d episodes. Recommendations and Coming Up on Home come from your Trakt account.", watchTime(st.Minutes), st.Movies, st.Episodes))
+		},
 		func(gtx C) D {
 			c := a.clk("syncMark")
 			if c.Clicked(gtx) {
