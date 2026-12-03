@@ -32,6 +32,14 @@ type Progress struct {
 	At      int64   `json:"at"`
 }
 
+// Link is a signed-in Trakt or Simkl account (only the access token is kept, never a password).
+type Link struct {
+	Access  string `json:"access,omitempty"`
+	Refresh string `json:"refresh,omitempty"`
+	Expires int64  `json:"expires,omitempty"`
+	User    string `json:"user,omitempty"`
+}
+
 type Addon struct {
 	Name string `json:"name"`
 	URL  string `json:"url"`
@@ -69,6 +77,15 @@ type Store struct {
 	Migrated          int                     `json:"migrated"`
 	Addons            []Addon                 `json:"addons"`
 	Data              map[string]*ProfileData `json:"data"`
+	Trakt             Link                    `json:"trakt"`
+	Simkl             Link                    `json:"simkl"`
+	TraktID           string                  `json:"traktId,omitempty"` // app keys pasted in Settings (a release build can carry its own)
+	TraktSecret       string                  `json:"traktSecret,omitempty"`
+	SimklID           string                  `json:"simklId,omitempty"`
+	NoMark            bool                    `json:"noMark,omitempty"` // switches: do not send watched titles / My List changes
+	NoList            bool                    `json:"noList,omitempty"`
+	LastSync          int64                   `json:"lastSync,omitempty"`
+	Synced            map[string]int64        `json:"synced,omitempty"` // what was already sent to each service ("T|key" / "S|key" -> time), so nothing is sent twice
 }
 
 var DB = &Store{

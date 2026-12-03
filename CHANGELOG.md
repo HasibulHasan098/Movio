@@ -4,6 +4,21 @@ All notable changes to Movio. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-03
+
+### Added
+- **Sync with Trakt and Simkl.** Connect with a one-time code on the service's own site (no password in Movio, sign-in survives updates). Finished films and episodes, what you watched before signing in, where you stopped (Trakt) and My List are kept in step automatically at launch and every 20 minutes, in both directions, without duplicating plays. Sync now, switches for what is sent, and backups never contain your sign-in.
+- Right-click any card (Top 10, Continue Watching, rows, grids) for a quick menu: Play or Resume, Details, My List, Add to playlist, Open on IMDb, Remove.
+- A visible Back button in the top bar, and keyboard shortcuts: Esc / Backspace / Alt+Left back, `/` or Ctrl+K search, 1-5 for Home, Movies, Series, Anime and My List, `,` Settings, Enter/P play, L list, T trailer on a title page, arrows to change the home banner and `?` for the full list.
+- Smooth motion everywhere: pages ease in, pictures fade in, the title page banner settles with a slow zoom and its details rise in one after another, and buttons and cards respond to the pointer with eased hovers.
+
+### Changed
+- A new bento Settings page: tiles for Playback, Sync, Sources and Profiles with their current state on each, and small tiles for Backup, Clear data and Privacy. Much less text.
+- A bento title page: Story, Rating, Genres, Released, Runtime and Directed by (Seasons for series) as separate tiles under the banner.
+- Pictures are saved on disk (up to 500 MB, oldest removed first), so posters and banners no longer download again; up to 10 big banners stay in memory (was 4) and banners have their own download lane. TMDB answers are saved too and opened title pages are remembered for 30 minutes, so reopening a title is instant.
+- The title page opens with the same banner already shown on the home billboard or card, and resting the pointer on a card pre-loads its page.
+- Main sections (logo, tabs, number keys) are starting points: Back no longer walks through a long trail of the same pages.
+
 ## [1.0.9] - 2026-12-03
 
 ### Added

@@ -94,6 +94,7 @@ func Run() {
 	}
 	if os.Getenv("MOVIO_SHOT") == "" {
 		go a.checkUpdate()
+		go a.autoSync()
 	}
 	if os.Getenv("MOVIO_SHOT") == "" {
 		util.Prefetch("v3-cinemeta.strem.io", "images.metahub.space", "raw.githubusercontent.com", "api.github.com", "api.themoviedb.org")

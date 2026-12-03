@@ -191,8 +191,10 @@ func (a *App) cover(gtx C, url string, w, h, r int) D {
 			oy := (float32(is.Y)*s - float32(h)) * 0.35
 			tr := f32.Affine2D{}.Scale(f32.Point{}, f32.Pt(s, s)).Offset(f32.Pt(-ox, -oy))
 			st := op.Affine(tr).Push(gtx.Ops)
+			fd := paint.PushOpacity(gtx.Ops, imgFade(gtx, url)) // the picture fades in over the placeholder
 			o.Add(gtx.Ops)
 			paint.PaintOp{}.Add(gtx.Ops)
+			fd.Pop()
 			st.Pop()
 		}
 	}

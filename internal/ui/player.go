@@ -8,6 +8,7 @@ import (
 	"movio/internal/mpv"
 	"movio/internal/p2p"
 	"movio/internal/sources"
+	"movio/internal/track"
 	"movio/internal/util"
 	"movio/internal/winapi"
 	"sort"
@@ -16,6 +17,7 @@ import (
 )
 
 type PlayerState struct {
+	sentWatched string // key of the title already reported as watched
 	mu         sync.Mutex
 	p          *mpv.Player
 	child      uintptr
@@ -152,6 +154,10 @@ func (a *App) closePlayer() {
 	pl.mu.Unlock()
 	if pl.p != nil && pl.p.H != 0 {
 		a.saveProgress(pl)
+		if pl.dur > 60 {
+			m, s, e, pct := pl.meta.Mini(), pl.r.season, pl.r.episode, pl.pos/pl.dur*100
+			go track.ProgressStop(m, s, e, pct) // Trakt remembers where you stopped
+		}
 		pl.p.Destroy()
 	}
 	if pl.child != 0 {
@@ -184,6 +190,10 @@ func (a *App) saveProgress(pl *PlayerState) {
 	catalog.DB.SetProgress(pl.key(), catalog.Progress{Mini: pl.meta.Mini(), Season: pl.r.season, Episode: pl.r.episode, T: pl.pos, D: pl.dur})
 	if pl.r.season > 0 {
 		catalog.DB.SetProgress(pl.r.id, catalog.Progress{Mini: pl.meta.Mini(), Season: pl.r.season, Episode: pl.r.episode, T: pl.pos, D: pl.dur})
+	}
+	if pl.dur > 60 && pl.pos/pl.dur >= 0.9 && pl.sentWatched != pl.key() { // finished: tell Trakt / Simkl once
+		pl.sentWatched = pl.key()
+		track.MarkWatched(pl.meta.Mini(), pl.r.season, pl.r.episode)
 	}
 }
 

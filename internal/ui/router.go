@@ -64,12 +64,29 @@ func (a *App) go_(r route) {
 	}
 	util.Dbg("go " + r.kind + " " + r.typ + " " + r.id)
 	a.mu.Lock()
+	if a.cur == r {
+		a.mu.Unlock()
+		return
+	}
 	if a.cur.kind != "" {
 		a.stack = append(a.stack, a.cur)
 	}
 	a.cur = r
 	a.mu.Unlock()
 	a.enter(r)
+}
+
+// goRoot opens one of the main sections (logo, tabs, number keys): they are starting points, so Back history is cleared.
+func (a *App) goRoot(r route) {
+	a.mu.Lock()
+	a.stack = nil
+	if a.cur == r {
+		a.mu.Unlock()
+		return
+	}
+	a.cur = route{}
+	a.mu.Unlock()
+	a.go_(r)
 }
 
 func (a *App) back() {

@@ -143,6 +143,10 @@ func hfade(gtx C, rect image.Rectangle, c color.NRGBA, x1, x2 int, a1, a2 uint8)
 // and the bottom melts into the page background.
 func (a *App) heroBackdrop(gtx C, url string, w, h int) {
 	a.cover(gtx, url, w, h, 0)
+	heroFades(gtx, w, h)
+}
+
+func heroFades(gtx C, w, h int) {
 	// same blend as the streaming site: the page colour, solid at the left edge, 40% at the middle, clear at the right;
 	// and solid at the bottom, clear from the middle up
 	hfade(gtx, image.Rect(0, 0, w/2, h), cBg, 0, w/2, 255, 90)
@@ -311,15 +315,13 @@ func (a *App) banner(m catalog.Meta) (backdrop, logo string) {
 		typ = "movie"
 	}
 	art := catalog.ArtFor(m.ID, typ, m.TMDB, a.inv)
-	backdrop, logo = art.Backdrop, art.Logo
-	if strings.Contains(m.Background, "image.tmdb.org") && (backdrop == "" || art.Small == "") { // titles from the TMDB lists already carry theirs
-		backdrop = m.Background
-	}
-	if backdrop == "" {
-		backdrop = catalog.BackdropURL(m.ID, m.Background)
-	}
-	if logo == "" {
-		logo = m.Logo
+	backdrop, logo = pickBanner(m, art)
+	if p := bannerPickGet(m.ID); p != "" && strings.Contains(p, "image.tmdb.org") {
+		backdrop = p // keep the picture already shown for this title
+	} else if strings.Contains(backdrop, "image.tmdb.org") && m.ID != "" {
+		bannerMu.Lock()
+		bannerPick[m.ID] = backdrop
+		bannerMu.Unlock()
 	}
 	return
 }

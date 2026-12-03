@@ -57,8 +57,27 @@ func (a *App) nav(gtx C, r route) {
 			a.searchQ = strings.TrimSpace(a.search.Text())
 		}
 	}
+	a.mu.Lock()
+	canBack := len(a.stack) > 0
+	a.mu.Unlock()
+	backBtn := func(gtx C) D {
+		if !canBack {
+			return D{}
+		}
+		c := a.clk("navback")
+		return inset(gtx, 12, 0, 0, 0, func(gtx C) D {
+			s := dp(gtx, 38)
+			d := c.Layout(gtx, func(gtx C) D {
+				gtx.Constraints = layout.Exact(image.Pt(s, s))
+				fillRR(gtx, mixc(alpha(rgb(0, 0, 0), 110), alpha(rgb(255, 255, 255), 40), c.Glow(gtx)), image.Pt(s, s), s/2)
+				return layout.Center.Layout(gtx, func(gtx C) D { return a.ico(gtx, "arrowLeft", dp(gtx, 20), cInk) })
+			})
+			a.tip(gtx, c, "Back  (Esc)", d.Size.X)
+			return d
+		})
+	}
 	brand := func(gtx C) D {
-		return inset(gtx, 16, 0, 0, 0, func(gtx C) D {
+		return inset(gtx, 10, 0, 0, 0, func(gtx C) D {
 			return a.clk("brand").Layout(gtx, func(gtx C) D {
 				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 					layout.Rigid(func(gtx C) D { return logo(gtx, dp(gtx, 40)) }),
@@ -144,6 +163,7 @@ func (a *App) nav(gtx C, r route) {
 		)
 	}
 	layout.Flex{Alignment: layout.Middle}.Layout(g,
+		layout.Rigid(func(gtx C) D { return layout.Center.Layout(gtx, backBtn) }),
 		layout.Rigid(func(gtx C) D { return layout.Center.Layout(gtx, brand) }),
 		layout.Rigid(func(gtx C) D {
 			return layout.Center.Layout(gtx, func(gtx C) D { return inset(gtx, 14, 0, 0, 0, tabs) })
@@ -153,11 +173,18 @@ func (a *App) nav(gtx C, r route) {
 	)
 
 	if a.clk("brand").Clicked(gtx) {
-		a.go_(route{kind: "home"})
+		a.goRoot(route{kind: "home"})
+	}
+	if a.clk("navback").Clicked(gtx) {
+		a.goBack()
+	}
+	if a.focusSearch {
+		a.focusSearch = false
+		gtx.Execute(key.FocusCmd{Tag: &a.search})
 	}
 	for _, t := range []struct{ label, k, typ string }{{"Home", "home", ""}, {"Movies", "browse", "movie"}, {"Series", "browse", "series"}, {"Anime", "browse", "anime"}, {"My List", "library", ""}} {
 		if a.clk("tab" + t.label).Clicked(gtx) {
-			a.go_(route{kind: t.k, typ: t.typ})
+			a.goRoot(route{kind: t.k, typ: t.typ})
 		}
 	}
 	if a.clk("settings").Clicked(gtx) {

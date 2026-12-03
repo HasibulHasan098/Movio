@@ -51,6 +51,23 @@ func ArtFor(id, typ, tmdb string, redraw func()) Art {
 	return Art{}
 }
 
+// ArtNow is ArtFor that waits for the answer (for background warm-ups).
+func ArtNow(id, typ, tmdb string) Art {
+	artMu.Lock()
+	e := arts[id]
+	if e != nil && e.done {
+		a := e.art
+		artMu.Unlock()
+		return a
+	}
+	artMu.Unlock()
+	a := fetchArt(id, typ, tmdb)
+	artMu.Lock()
+	arts[id] = &artEntry{art: a, done: true}
+	artMu.Unlock()
+	return a
+}
+
 func fetchArt(id, typ, known string) Art {
 	tid := known
 	if tid == "" {

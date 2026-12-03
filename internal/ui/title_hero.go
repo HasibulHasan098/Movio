@@ -1,13 +1,16 @@
 package ui
 
 import (
+	"gioui.org/f32"
 	"strings"
+	"time"
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/op/clip"
 	"gioui.org/op/paint"
 	"image"
 	"movio/internal/catalog"
+	"movio/internal/track"
 	"movio/internal/util"
 )
 
@@ -50,7 +53,19 @@ func (a *App) titleHero(gtx C, m catalog.Meta, r route) D {
 	off := op.Offset(image.Pt(mx, top)).Push(gtx.Ops)
 	defer off.Pop()
 	bd, logo := a.banner(m)
-	a.heroBackdrop(gtx, bd, w, h)
+	p := reveal(gtx, "title|"+m.ID, 1100*time.Millisecond)
+	func() { // the artwork settles in: a slow zoom out while it fades up
+		defer clip.Rect{Max: image.Pt(w, h)}.Push(gtx.Ops).Pop()
+		z := 1 + 0.06*(1-p)
+		tr := f32.Affine2D{}.Scale(f32.Pt(float32(w)/2, float32(h)/2), f32.Pt(z, z))
+		st := op.Affine(tr).Push(gtx.Ops)
+		a.cover(gtx, bd, w, h, 0)
+		st.Pop()
+	}()
+	heroFades(gtx, w, h)
+	st := func(i int, w func(C) D) layout.FlexChild {
+		return layout.Rigid(func(gtx C) D { return staged(gtx, p, i, w) })
+	}
 	g := gtx
 	g.Constraints = layout.Exact(image.Pt(w, h))
 	layout.Inset{Left: 48, Bottom: 44}.Layout(g, func(gtx C) D {
@@ -78,7 +93,9 @@ func (a *App) titleHero(gtx C, m catalog.Meta, r route) D {
 				a.openTrailer(yt, m.Name)
 			}
 			if a.clk("tlist").Clicked(gtx) {
-				if catalog.DB.ToggleList(m.Mini()) {
+				added := catalog.DB.ToggleList(m.Mini())
+				track.ListChanged(m.Mini(), added)
+				if added {
 					a.toast("Added to watchlist")
 				} else {
 					a.toast("Removed from watchlist")
@@ -96,7 +113,7 @@ func (a *App) titleHero(gtx C, m catalog.Meta, r route) D {
 			}
 			info := func(gtx C) D {
 				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-					layout.Rigid(func(gtx C) D {
+					st(0, func(gtx C) D {
 						if logo != "" {
 							if _, ok := a.imgOp(logo); ok {
 								return inset(gtx, 0, 0, 0, 4, func(gtx C) D { return a.fit(gtx, logo, dp(gtx, 460), dp(gtx, 150)) })
@@ -104,7 +121,7 @@ func (a *App) titleHero(gtx C, m catalog.Meta, r route) D {
 						}
 						return a.label(gtx, 36, cInk, m.Name, true, 2)
 					}),
-					layout.Rigid(func(gtx C) D {
+					st(1, func(gtx C) D {
 						var kids []layout.FlexChild
 						if m.Rating != "" {
 							kids = append(kids, layout.Rigid(func(gtx C) D {
@@ -142,13 +159,13 @@ func (a *App) titleHero(gtx C, m catalog.Meta, r route) D {
 						}
 						return inset(gtx, 0, 8, 0, 12, func(gtx C) D { return layout.Flex{Alignment: layout.Middle}.Layout(gtx, kids...) })
 					}),
-					layout.Rigid(func(gtx C) D {
+					st(2, func(gtx C) D {
 						return inset(gtx, 0, 0, 0, 14, func(gtx C) D {
 							gtx.Constraints.Max.X = dp(gtx, 640)
-							return a.label(gtx, 15, rgb(0xee, 0xea, 0xe2), m.Description, false, 5)
+							return a.label(gtx, 15, rgb(0xee, 0xea, 0xe2), m.Description, false, 3)
 						})
 					}),
-					layout.Rigid(func(gtx C) D {
+					st(3, func(gtx C) D {
 						wic := "add"
 						if inList {
 							wic = "check"

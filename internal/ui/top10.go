@@ -104,10 +104,7 @@ func (a *App) rowTitle(gtx C, title string) D {
 
 // siteButton is the big light "PLAY" pill of the streaming site's title page.
 func (a *App) siteButton(gtx C, c *Clk, ic, label string) D {
-	bg := rgb(0xe5, 0xe5, 0xe5)
-	if c.Hovered() {
-		bg = rgb(255, 255, 255)
-	}
+	bg := mixc(rgb(0xe5, 0xe5, 0xe5), rgb(255, 255, 255), c.Glow(gtx))
 	return c.Layout(gtx, func(gtx C) D {
 		h := dp(gtx, 48)
 		gtx.Constraints.Min.Y = h
@@ -129,10 +126,7 @@ func (a *App) roundBtn(key, ic, tip string) layout.FlexChild {
 	return layout.Rigid(func(gtx C) D {
 		c := a.clk(key)
 		sz := dp(gtx, 48)
-		bg := rgba(0, 0, 0, 120)
-		if c.Hovered() {
-			bg = rgba(0, 0, 0, 175)
-		}
+		bg := mixc(rgba(0, 0, 0, 120), rgba(0, 0, 0, 185), c.Glow(gtx))
 		d := c.Layout(gtx, func(gtx C) D {
 			gtx.Constraints = layout.Exact(image.Pt(sz, sz))
 			return wrap(gtx, bg, sz/2, func(gtx C) D {

@@ -1,11 +1,14 @@
 package ui
 
 import (
+	"fmt"
 	"gioui.org/layout"
 	"image"
 	"image/color"
 	"movio/internal/catalog"
+	"movio/internal/util"
 	"strings"
+	"time"
 )
 
 // chipText is a small rounded label.
@@ -116,41 +119,11 @@ func (a *App) aboutPanel(gtx C, m catalog.Meta) D {
 	for _, c := range firstN(m.Cast, 14) {
 		people = append(people, person{c, ""})
 	}
-	facts := [][2]string{}
-	add := func(k, v string) {
-		if strings.TrimSpace(v) != "" {
-			facts = append(facts, [2]string{k, v})
-		}
-	}
-	add("Genres", strings.Join(firstN(m.Genres, 4), ", "))
-	add("Released", m.YearStr())
-	add("Runtime", m.Runtime)
-	if m.Rating != "" {
-		add("IMDb", m.Rating+" / 10")
-	}
-	if len(people) == 0 && len(facts) == 0 {
+	if len(people) == 0 && m.Description == "" && m.Rating == "" && len(m.Genres) == 0 {
 		return D{}
 	}
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-		layout.Rigid(func(gtx C) D {
-			if len(facts) == 0 {
-				return D{}
-			}
-			return inset(gtx, 48, 6, 48, 4, func(gtx C) D {
-				var cols []layout.FlexChild
-				for _, f := range facts {
-					f := f
-					cols = append(cols, layout.Rigid(func(gtx C) D {
-						return inset(gtx, 0, 0, 44, 0, func(gtx C) D {
-							return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-								layout.Rigid(func(gtx C) D { return a.label(gtx, 12, cMut, f[0], false, 1) }),
-								layout.Rigid(func(gtx C) D { return a.label(gtx, 15, cInk, f[1], true, 1) }))
-						})
-					}))
-				}
-				return layout.Flex{}.Layout(gtx, cols...)
-			})
-		}),
+		layout.Rigid(func(gtx C) D { return a.bento(gtx, m) }),
 		layout.Rigid(func(gtx C) D {
 			if len(people) == 0 {
 				return D{}
@@ -166,4 +139,116 @@ func (a *App) aboutPanel(gtx C, m catalog.Meta) D {
 					})
 				}))
 		}))
+}
+
+// bento is the block of cards under the billboard: the story, the score and the key facts, each its own tile.
+func (a *App) bento(gtx C, m catalog.Meta) D {
+	p := reveal(gtx, "bento|"+m.ID, 1000*time.Millisecond)
+	tile := func(gtx C, h int, idx int, body func(C) D) D {
+		return staged(gtx, p, idx+1, func(gtx C) D {
+			gtx.Constraints.Min.X = gtx.Constraints.Max.X
+			gtx.Constraints.Min.Y, gtx.Constraints.Max.Y = dp(gtx, h), dp(gtx, h)
+			return wrap(gtx, cS1, dp(gtx, 24), func(gtx C) D {
+				gtx.Constraints.Min.X = gtx.Constraints.Max.X
+				gtx.Constraints.Min.Y, gtx.Constraints.Max.Y = dp(gtx, h), dp(gtx, h)
+				return inset(gtx, 24, 20, 24, 18, body)
+			})
+		})
+	}
+	cap := func(gtx C, t string) D { return a.label(gtx, 12, cMut, strings.ToUpper(t), true, 1) }
+	story := func(gtx C) D {
+		d := m.Description
+		if strings.TrimSpace(d) == "" {
+			d = "No description yet."
+		}
+		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+			layout.Rigid(func(gtx C) D { return cap(gtx, "Story") }),
+			layout.Rigid(func(gtx C) D {
+				return inset(gtx, 0, 10, 0, 0, func(gtx C) D { return a.label(gtx, 16, rgb(0xe4, 0xe0, 0xd8), d, false, 5) })
+			}))
+	}
+	score := func(gtx C) D {
+		return layout.Flex{Axis: layout.Vertical, Alignment: layout.Start}.Layout(gtx,
+			layout.Rigid(func(gtx C) D { return cap(gtx, "Rating") }),
+			layout.Rigid(func(gtx C) D {
+				return inset(gtx, 0, 10, 0, 0, func(gtx C) D {
+					return layout.Flex{Alignment: layout.Baseline}.Layout(gtx,
+						layout.Rigid(func(gtx C) D { return a.ico(gtx, "star", dp(gtx, 30), cGold) }),
+						layout.Rigid(func(gtx C) D {
+							return inset(gtx, 10, 0, 0, 0, func(gtx C) D { return a.label(gtx, 46, cInk, util.FirstNonEmpty(m.Rating, "–"), true, 1) })
+						}))
+				})
+			}),
+			layout.Rigid(func(gtx C) D {
+				if m.Rating == "" {
+					return D{}
+				}
+				return a.label(gtx, 13, cMut, "out of 10  ·  IMDb", false, 1)
+			}))
+	}
+	genres := func(gtx C) D {
+		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+			layout.Rigid(func(gtx C) D { return cap(gtx, "Genres") }),
+			layout.Rigid(func(gtx C) D {
+				return inset(gtx, 0, 12, 0, 0, func(gtx C) D { return a.flowChips(gtx, firstN(m.Genres, 5), gtx.Constraints.Max.X) })
+			}))
+	}
+	fact := func(label, value string) func(C) D {
+		return func(gtx C) D {
+			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+				layout.Rigid(func(gtx C) D { return cap(gtx, label) }),
+				layout.Rigid(func(gtx C) D {
+					return inset(gtx, 0, 10, 0, 0, func(gtx C) D { return a.label(gtx, 19, cInk, value, true, 2) })
+				}))
+		}
+	}
+	type small struct{ k, v string }
+	var smalls []small
+	if y := m.YearStr(); y != "" {
+		smalls = append(smalls, small{"Released", y})
+	}
+	if m.Runtime != "" {
+		smalls = append(smalls, small{"Runtime", m.Runtime})
+	}
+	if len(m.Director) > 0 {
+		smalls = append(smalls, small{"Directed by", strings.Join(firstN(m.Director, 2), ", ")})
+	}
+	if m.Type == "series" {
+		seen := map[int]bool{}
+		for _, v := range m.Videos {
+			if v.Season > 0 {
+				seen[v.Season] = true
+			}
+		}
+		if len(seen) > 0 {
+			smalls = append(smalls, small{"Seasons", fmt.Sprint(len(seen))})
+		}
+	}
+	gap := func(gtx C) D { return D{Size: image.Pt(dp(gtx, 14), dp(gtx, 14))} }
+	return inset(gtx, 48, 8, 48, 6, func(gtx C) D {
+		var rows []layout.FlexChild
+		rows = append(rows, layout.Rigid(func(gtx C) D {
+			if m.Rating == "" { // no score yet: the story takes the whole row
+				return tile(gtx, 170, 0, story)
+			}
+			return layout.Flex{}.Layout(gtx,
+				layout.Flexed(2, func(gtx C) D { return tile(gtx, 170, 0, story) }),
+				layout.Rigid(gap),
+				layout.Flexed(1, func(gtx C) D { return tile(gtx, 170, 1, score) }))
+		}))
+		if len(m.Genres) > 0 || len(smalls) > 0 {
+			rows = append(rows, layout.Rigid(gap), layout.Rigid(func(gtx C) D {
+				var kids []layout.FlexChild
+				if len(m.Genres) > 0 {
+					kids = append(kids, layout.Flexed(2, func(gtx C) D { return tile(gtx, 112, 2, genres) }))
+				}
+				for i, sm := range smalls {
+					i, sm := i, sm
+					kids = append(kids, layout.Rigid(gap), layout.Flexed(1, func(gtx C) D { return tile(gtx, 112, 3+i, fact(sm.k, sm.v)) }))
+				}
+				return layout.Flex{}.Layout(gtx, kids...)
+			}))
+		}
+		return layout.Flex{Axis: layout.Vertical}.Layout(gtx, rows...)
+	})
 }

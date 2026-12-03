@@ -5,7 +5,7 @@ You only need the [Go toolchain](https://go.dev/dl/) (the version in `go.mod`) o
 ```powershell
 git clone https://github.com/HasibulHasan098/Movio.git
 cd Movio
-.\build.ps1            # writes dist\Movio.exe and dist\Movio-Setup-1.0.9.exe
+.\build.ps1            # writes dist\Movio.exe and dist\Movio-Setup-2.0.0.exe
 .\build.ps1 -Version 1.2.0
 ```
 

@@ -24,13 +24,16 @@ func (a *App) cardX(gtx C, m catalog.Meta, key string, w int, o cardOpt) D {
 	if o.remove != nil && rm.Clicked(gtx) {
 		o.remove()
 	}
-	hov := c.Hovered()
+	glow := c.Glow(gtx)
+	if glow >= 1 {
+		a.warm(m)
+	}
 	d := c.Layout(gtx, func(gtx C) D {
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 			layout.Rigid(func(gtx C) D {
 				d := a.cover(gtx, catalog.PosterURL(m.ID, m.Poster), pw, ph, dp(gtx, 16))
-				if hov { // a light veil marks the card under the pointer (same corners as the picture)
-					paint.FillShape(gtx.Ops, alpha(rgb(255, 255, 255), 26), gfx.SqClip(gtx.Ops, image.Rectangle{Max: image.Pt(pw, ph)}, dp(gtx, 16)))
+				if glow > 0 { // a light veil marks the card under the pointer (same corners as the picture)
+					paint.FillShape(gtx.Ops, alpha(rgb(255, 255, 255), uint8(26*glow)), gfx.SqClip(gtx.Ops, image.Rectangle{Max: image.Pt(pw, ph)}, dp(gtx, 16)))
 				}
 				if o.pg > 0 {
 					bw := int(float64(pw) * o.pg / 100)
@@ -52,6 +55,7 @@ func (a *App) cardX(gtx C, m catalog.Meta, key string, w int, o cardOpt) D {
 		})
 		st.Pop()
 	}
+	a.rightClick(gtx, key, d.Size, func() { a.openCtx(m, o) })
 	if c.Clicked(gtx) {
 		if o.watch != nil {
 			a.go_(*o.watch)
@@ -103,7 +107,10 @@ func (a *App) wideCardW(gtx C, m catalog.Meta, key string, o cardOpt, pw int) D 
 	if o.remove != nil && rm.Clicked(gtx) {
 		o.remove()
 	}
-	hov := c.Hovered()
+	glow := c.Glow(gtx)
+	if glow >= 1 {
+		a.warm(m)
+	}
 	d := c.Layout(gtx, func(gtx C) D {
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 			layout.Rigid(func(gtx C) D {
@@ -111,8 +118,8 @@ func (a *App) wideCardW(gtx C, m catalog.Meta, key string, o cardOpt, pw int) D 
 				fs := gfx.SqClip(gtx.Ops, image.Rectangle{Max: image.Pt(pw, ph)}, r).Push(gtx.Ops) // the fade follows the rounded corners
 				vfade(gtx, image.Rect(0, 0, pw, ph), rgb(0, 0, 0), ph*45/100, ph, 0, 215)
 				fs.Pop()
-				if hov {
-					paint.FillShape(gtx.Ops, alpha(rgb(255, 255, 255), 22), gfx.SqClip(gtx.Ops, image.Rectangle{Max: image.Pt(pw, ph)}, r))
+				if glow > 0 {
+					paint.FillShape(gtx.Ops, alpha(rgb(255, 255, 255), uint8(22*glow)), gfx.SqClip(gtx.Ops, image.Rectangle{Max: image.Pt(pw, ph)}, r))
 				}
 				// the title's own logo at the lower left (its name when there is none), the kind at the upper left
 				g := gtx
@@ -166,6 +173,7 @@ func (a *App) wideCardW(gtx C, m catalog.Meta, key string, o cardOpt, pw int) D 
 		})
 		st.Pop()
 	}
+	a.rightClick(gtx, key, d.Size, func() { a.openCtx(m, o) })
 	if c.Clicked(gtx) {
 		if o.watch != nil {
 			a.go_(*o.watch)

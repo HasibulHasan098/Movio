@@ -104,6 +104,31 @@ func runShot(a *App, out string) {
 			frame()
 		}
 	}
+	for _, c := range strings.Split(os.Getenv("MOVIO_RCLICK"), ";") { // right-click at x,y
+		var x, y float32
+		if n, _ := fmt.Sscanf(c, "%f,%f", &x, &y); n == 2 {
+			p := f32.Pt(x, y)
+			router.Queue(pointer.Event{Kind: pointer.Move, Source: pointer.Mouse, Position: p})
+			frame()
+			router.Queue(pointer.Event{Kind: pointer.Press, Source: pointer.Mouse, Buttons: pointer.ButtonSecondary, Position: p})
+			frame()
+			router.Queue(pointer.Event{Kind: pointer.Release, Source: pointer.Mouse, Position: p})
+			frame()
+			frame()
+			fmt.Println("after rclick", x, y, "modal=", a.modal.kind)
+		}
+	}
+	if k := os.Getenv("MOVIO_KEY"); k != "" { // a key press, e.g. "/" with MOVIO_KEYSHIFT=1
+		mods := key.Modifiers(0)
+		if os.Getenv("MOVIO_KEYSHIFT") != "" {
+			mods = key.ModShift
+		}
+		frame()
+		router.Queue(key.Event{Name: key.Name(k), Modifiers: mods, State: key.Press})
+		frame()
+		frame()
+		fmt.Println("after key", k, "modal=", a.modal.kind, "cur=", a.cur.kind)
+	}
 	if t := os.Getenv("MOVIO_TYPE"); t != "" {
 		router.Queue(key.EditEvent{Range: key.Range{Start: 0, End: 0}, Text: t})
 		frame()

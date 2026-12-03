@@ -57,8 +57,23 @@ func (a *App) layoutApp(gtx C) D {
 		body = func(gtx C) D { return a.pageHome(gtx) }
 	}
 	// colour wash from the banner (home, title and browse pages), then the content, then the nav on top
-	body(gtx)
+	{ // every page eases in: a short fade and a small rise
+		k := fmt.Sprint(r.kind, "|", r.typ, "|", r.id, "|", r.genre, "|", r.query, "|", r.year)
+		if k != uiAnim.pageKey {
+			uiAnim.pageKey, uiAnim.pageAt = k, nowMs()
+		}
+		p := ease(clamp01(float32(nowMs()-uiAnim.pageAt) / 260))
+		if p < 1 {
+			keepAnimating(gtx)
+		}
+		o := op.Offset(image.Pt(0, int((1-p)*float32(dp(gtx, 14))))).Push(gtx.Ops)
+		f := paint.PushOpacity(gtx.Ops, p)
+		body(gtx)
+		f.Pop()
+		o.Pop()
+	}
 	a.nav(gtx, r)
+	a.handleKeys(gtx, r)
 	a.toastLayout(gtx)
 	a.layoutUpdate(gtx)
 	a.maybeTour()

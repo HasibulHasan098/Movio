@@ -7,6 +7,7 @@ import (
 	"image"
 	"movio/internal/catalog"
 	"movio/internal/sources"
+	"movio/internal/track"
 	"movio/internal/util"
 	"os"
 	"path/filepath"
@@ -18,61 +19,69 @@ func (a *App) pageSettings(gtx C) D {
 	a.page.Axis = layout.Vertical
 	addons := catalog.DB.AddonList()
 	st := &a.setting
-	maxW := func(gtx C) C {
-		if mx := dp(gtx, 920); gtx.Constraints.Max.X > mx {
-			gtx.Constraints.Max.X = mx
-		}
-		return gtx
+	const gap = 16
+	hair := func(gtx C) D {
+		sz := image.Pt(gtx.Constraints.Max.X, 1)
+		fillRR(gtx, alpha(cInk, 18), sz, 0)
+		return D{Size: sz}
 	}
-	column := func(gtx C, w layout.Widget) D {
-		return layout.N.Layout(gtx, func(gtx C) D {
-			gtx = maxW(gtx)
+	// tile: one rounded bento card with an icon, a title, a line of description and rows separated by hairlines
+	tile := func(gtx C, ic, title, desc, status string, on bool, rows ...layout.Widget) D {
+		return wrap(gtx, cS1, dp(gtx, 26), func(gtx C) D {
 			gtx.Constraints.Min.X = gtx.Constraints.Max.X
-			return w(gtx)
-		})
-	}
-	// group: an uppercase caption over one rounded card; the rows inside are separated by hairlines
-	group := func(gtx C, ic, title string, rows ...layout.Widget) D {
-		return column(gtx, func(gtx C) D {
-			return inset(gtx, 24, 14, 24, 8, func(gtx C) D {
-				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-					layout.Rigid(func(gtx C) D {
-						return inset(gtx, 4, 0, 0, 10, func(gtx C) D {
-							return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-								layout.Rigid(func(gtx C) D { return a.ico(gtx, ic, dp(gtx, 18), cMut) }),
-								layout.Rigid(func(gtx C) D {
-									return inset(gtx, 10, 0, 0, 0, func(gtx C) D { return a.label(gtx, 13, cMut, strings.ToUpper(title), true, 1) })
-								}))
-						})
-					}),
-					layout.Rigid(func(gtx C) D {
-						return wrap(gtx, cS1, dp(gtx, 20), func(gtx C) D {
-							gtx.Constraints.Min.X = gtx.Constraints.Max.X
-							var kids []layout.FlexChild
-							for i, r := range rows {
-								i, r := i, r
-								kids = append(kids, layout.Rigid(func(gtx C) D {
+			return inset(gtx, 24, 22, 24, 22, func(gtx C) D {
+				kids := []layout.FlexChild{layout.Rigid(func(gtx C) D {
+					return inset(gtx, 0, 0, 0, 16, func(gtx C) D {
+						return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+							layout.Rigid(func(gtx C) D {
+								sz := dp(gtx, 42)
+								fillRR(gtx, cS2, image.Pt(sz, sz), dp(gtx, 13))
+								g := gtx
+								g.Constraints = layout.Exact(image.Pt(sz, sz))
+								layout.Center.Layout(g, func(gtx C) D { return a.ico(gtx, ic, dp(gtx, 20), cInk) })
+								return D{Size: image.Pt(sz, sz)}
+							}),
+							layout.Flexed(1, func(gtx C) D {
+								return inset(gtx, 14, 0, 12, 0, func(gtx C) D {
 									return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-										layout.Rigid(func(gtx C) D {
-											if i == 0 {
-												return D{}
-											}
-											sz := image.Pt(gtx.Constraints.Max.X-dp(gtx, 44), 1)
-											return inset(gtx, 22, 0, 22, 0, func(gtx C) D {
-												fillRR(gtx, alpha(cInk, 18), sz, 0)
-												return D{Size: sz}
-											})
-										}),
-										layout.Rigid(func(gtx C) D { return inset(gtx, 22, 16, 22, 16, r) }))
-								}))
-							}
-							return layout.Flex{Axis: layout.Vertical}.Layout(gtx, kids...)
-						})
-					}))
+										layout.Rigid(func(gtx C) D { return a.label(gtx, 22, cInk, title, true, 1) }),
+										layout.Rigid(func(gtx C) D { return a.label(gtx, 14, cMut, desc, false, 1) }))
+								})
+							}),
+							layout.Rigid(func(gtx C) D { // what is set right now, readable without opening anything
+								if status == "" {
+									return D{}
+								}
+								dot := cMut
+								if on {
+									dot = rgb(0x6c, 0xd3, 0x8c)
+								}
+								return wrap(gtx, cS2, -1, func(gtx C) D {
+									return inset(gtx, 14, 7, 14, 7, func(gtx C) D {
+										return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+											layout.Rigid(func(gtx C) D {
+												d := dp(gtx, 8)
+												fillRR(gtx, dot, image.Pt(d, d), d/2)
+												return D{Size: image.Pt(d, d)}
+											}),
+											layout.Rigid(func(gtx C) D {
+												return inset(gtx, 8, 0, 0, 0, func(gtx C) D { return a.label(gtx, 13, cInk, status, true, 1) })
+											}))
+									})
+								})
+							}))
+					})
+				})}
+				for _, r := range rows {
+					r := r
+					kids = append(kids,
+						layout.Rigid(hair),
+						layout.Rigid(func(gtx C) D { return inset(gtx, 0, 16, 0, 16, r) }))
+				}
+				return layout.Flex{Axis: layout.Vertical}.Layout(gtx, kids...)
 			})
 		})
 	}
-	// text block: a bold title and a muted explanation
 	text := func(gtx C, t, sub string) D {
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 			layout.Rigid(func(gtx C) D { return a.label(gtx, 16, cInk, t, true, 1) }),
@@ -83,19 +92,16 @@ func (a *App) pageSettings(gtx C) D {
 				return inset(gtx, 0, 3, 0, 0, func(gtx C) D { return a.label(gtx, 13, cMut, sub, false, 4) })
 			}))
 	}
-	// row with the control on the right
 	side := func(gtx C, t, sub string, ctl layout.Widget) D {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 			layout.Flexed(1, func(gtx C) D { return inset(gtx, 0, 0, 16, 0, func(gtx C) D { return text(gtx, t, sub) }) }),
 			layout.Rigid(ctl))
 	}
-	// row with the control under the text
 	below := func(gtx C, t, sub string, ctl layout.Widget) D {
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 			layout.Rigid(func(gtx C) D { return text(gtx, t, sub) }),
 			layout.Rigid(func(gtx C) D { return inset(gtx, 0, 12, 0, 0, ctl) }))
 	}
-	// segmented control: one dark pill, the chosen option lit
 	segmented := func(gtx C, prefix string, labels []string, cur string, pick func(string)) D {
 		return wrap(gtx, cS2, dp(gtx, 20), func(gtx C) D {
 			return inset(gtx, 3, 3, 3, 3, func(gtx C) D {
@@ -118,189 +124,263 @@ func (a *App) pageSettings(gtx C) D {
 			})
 		})
 	}
-	order := []int{0, 1, 2, 3, 4, 5}
-	return a.page.Layout(gtx, len(order), func(gtx C, i int) D {
-		switch order[i] {
-		case 0:
-			return column(gtx, func(gtx C) D {
-				return inset(gtx, 24, 76, 24, 6, func(gtx C) D {
-					return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-						layout.Rigid(func(gtx C) D { return a.label(gtx, 32, cInk, "Settings", true, 1) }),
-						layout.Rigid(func(gtx C) D {
-							return inset(gtx, 0, 4, 0, 0, func(gtx C) D {
-								return a.label(gtx, 15, cMut, "Playback, sources, profiles and your data. Everything stays on this PC.", false, 1)
-							})
-						}))
-				})
-			})
-		case 1: // playback and look
-			return group(gtx, "qualityHd", "Playback & look",
-				func(gtx C) D {
-					return below(gtx, "Preferred quality", "Used to rank sources and pick the best one automatically. You can still change the quality while watching.", func(gtx C) D {
-						return segmented(gtx, "q", []string{"Auto", "4K", "2K", "1080p", "720p", "480p"}, catalog.DB.Quality, func(l string) {
-							catalog.DB.Set(func() { catalog.DB.Quality = l })
-						})
-					})
-				},
-				func(gtx C) D {
-					return below(gtx, "Card size", "How large posters appear in rows and grids.", func(gtx C) D {
-						return segmented(gtx, "size", []string{"Compact", "Balanced", "Flagship"}, catalog.DB.Size, func(l string) {
-							catalog.DB.Set(func() { catalog.DB.Size = strings.ToLower(l) })
-						})
+
+	playback := func(gtx C) D {
+		return tile(gtx, "qualityHd", "Playback", "Video quality and poster size", catalog.DB.Quality+" · "+strings.Title(catalog.DB.Size), true,
+			func(gtx C) D {
+				return below(gtx, "Video quality", "Movio starts the best source at this quality.", func(gtx C) D {
+					return segmented(gtx, "q", []string{"Auto", "4K", "2K", "1080p", "720p", "480p"}, catalog.DB.Quality, func(l string) {
+						catalog.DB.Set(func() { catalog.DB.Quality = l })
 					})
 				})
-		case 2: // sources
-			rows := []layout.Widget{func(gtx C) D {
-				return text(gtx, "Where titles come from", "Movio hosts no media. Add a Nuvio provider repo or a Stremio addon you have the right to use. Direct HTTP/HLS and torrent streams play in the built-in player.")
-			}}
-			for k, ad := range addons {
-				k, ad := k, ad
-				rows = append(rows, func(gtx C) D {
-					c := a.clk(fmt.Sprint("rma", k))
-					if c.Clicked(gtx) {
-						catalog.DB.Set(func() {
-							if k < len(catalog.DB.Addons) {
-								catalog.DB.Addons = append(catalog.DB.Addons[:k], catalog.DB.Addons[k+1:]...)
-								catalog.DB.SourcesCustomised = true
-							}
-						})
-					}
-					return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-						layout.Flexed(1, func(gtx C) D {
-							return inset(gtx, 0, 0, 12, 0, func(gtx C) D {
-								return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-									layout.Rigid(func(gtx C) D { return a.label(gtx, 15, cInk, ad.Name, true, 1) }),
-									layout.Rigid(func(gtx C) D { return a.label(gtx, 12, cMut, ad.URL, false, 1) }))
-							})
-						}),
-						layout.Rigid(func(gtx C) D { return a.capsule(gtx, c, "Remove", cS3, cInk, 30) }))
+			},
+			func(gtx C) D {
+				return below(gtx, "Poster size", "", func(gtx C) D {
+					return segmented(gtx, "size", []string{"Compact", "Balanced", "Flagship"}, catalog.DB.Size, func(l string) {
+						catalog.DB.Set(func() { catalog.DB.Size = strings.ToLower(l) })
+					})
 				})
-			}
-			rows = append(rows, func(gtx C) D {
-				if a.clk("addsrc").Clicked(gtx) || submitted(gtx, &st.addon) {
-					u := strings.TrimSpace(st.addon.Text())
-					go a.addSource(u)
-					st.addon.SetText("")
-				}
-				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-					layout.Flexed(1, func(gtx C) D { return a.field(gtx, &st.addon, "https://example.com/manifest.json", 38) }),
-					layout.Rigid(func(gtx C) D {
-						return inset(gtx, 8, 0, 0, 0, func(gtx C) D { return a.capsule(gtx, a.clk("addsrc"), "Add source", cAcc, cInk, 38) })
-					}))
 			})
-			return group(gtx, "sources", "Sources", rows...)
-		case 3: // profiles
-			catalog.DB.Mu.Lock()
-			profs := append([]string(nil), catalog.DB.Profiles...)
-			cur := catalog.DB.Profile
-			catalog.DB.Mu.Unlock()
-			rows := []layout.Widget{func(gtx C) D {
-				return text(gtx, "Who is watching", "Each profile keeps its own watchlist, playlists and progress.")
-			}}
-			for _, p := range profs {
-				p := p
-				rows = append(rows, func(gtx C) D {
-					sw, del := a.clk("use"+p), a.clk("delp"+p)
-					if sw.Clicked(gtx) {
-						catalog.DB.SwitchProfile(p)
-					}
-					if del.Clicked(gtx) {
-						a.confirm("Delete this profile and its data?", func() { catalog.DB.DeleteProfile(p) })
-					}
-					return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-						layout.Flexed(1, func(gtx C) D {
-							t := p
-							if p == cur {
-								t += "   · active"
-							}
-							return a.label(gtx, 15, cInk, t, p == cur, 1)
-						}),
-						layout.Rigid(func(gtx C) D {
-							if p == cur {
-								return D{}
-							}
-							return inset(gtx, 0, 0, 6, 0, func(gtx C) D { return a.capsule(gtx, sw, "Switch", cS3, cInk, 30) })
-						}),
-						layout.Rigid(func(gtx C) D {
-							if len(profs) <= 1 {
-								return D{}
-							}
-							return a.capsule(gtx, del, "Delete", cS2, cMut, 30)
-						}))
-				})
+	}
+	syncTile := func(gtx C) D {
+		n := 0
+		for _, s := range []track.Service{track.Trakt, track.Simkl} {
+			if track.Connected(s) {
+				n++
 			}
+		}
+		status := "Not connected"
+		if n > 0 {
+			status = fmt.Sprintf("%d connected", n)
+		}
+		return tile(gtx, "link", "Sync", "Trakt and Simkl", status, n > 0, a.syncRows(text, side)...)
+	}
+	sourcesTile := func(gtx C) D {
+		rows := []layout.Widget{func(gtx C) D {
+			return text(gtx, "Movio hosts no media", "Add Nuvio repos or Stremio addons you have the right to use.")
+		}}
+		for k, ad := range addons {
+			k, ad := k, ad
 			rows = append(rows, func(gtx C) D {
-				if a.clk("addprof").Clicked(gtx) || submitted(gtx, &st.profile) {
-					if n := strings.TrimSpace(st.profile.Text()); n != "" {
-						catalog.DB.AddProfile(n)
-						st.profile.SetText("")
-					}
-				}
-				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-					layout.Flexed(1, func(gtx C) D { return a.field(gtx, &st.profile, "New profile name", 38) }),
-					layout.Rigid(func(gtx C) D {
-						return inset(gtx, 8, 0, 0, 0, func(gtx C) D { return a.capsule(gtx, a.clk("addprof"), "Add", cS3, cInk, 38) })
-					}))
-			})
-			return group(gtx, "episodes", "Profiles", rows...)
-		case 4: // data
-			if a.clk("export").Clicked(gtx) {
-				a.exportBackup()
-			}
-			if a.clk("import").Clicked(gtx) {
-				a.importBackup()
-			}
-			if a.clk("clear").Clicked(gtx) {
-				a.confirm("Delete all Movio data on this PC?", func() {
+				c := a.clk(fmt.Sprint("rma", k))
+				if c.Clicked(gtx) {
 					catalog.DB.Set(func() {
-						catalog.DB.Data = map[string]*catalog.ProfileData{}
-						catalog.DB.Profiles = []string{"Main"}
-						catalog.DB.Profile = "Main"
-						catalog.DB.Setup = false
+						if k < len(catalog.DB.Addons) {
+							catalog.DB.Addons = append(catalog.DB.Addons[:k], catalog.DB.Addons[k+1:]...)
+							catalog.DB.SourcesCustomised = true
+						}
 					})
-				})
-			}
-			return group(gtx, "refresh", "Data & privacy",
-				func(gtx C) D {
-					return side(gtx, "Backup", "Export or restore profiles, watchlist, playlists, progress and settings (movio-backup.json in Downloads).", func(gtx C) D {
-						return layout.Flex{}.Layout(gtx,
-							layout.Rigid(func(gtx C) D {
-								return inset(gtx, 0, 0, 8, 0, func(gtx C) D { return a.capsule(gtx, a.clk("export"), "Export", cS3, cInk, 34) })
-							}),
-							layout.Rigid(func(gtx C) D { return a.capsule(gtx, a.clk("import"), "Import", cS3, cInk, 34) }))
-					})
-				},
-				func(gtx C) D {
-					return side(gtx, "Clear local data", "Removes every profile, list and resume point from this PC. This cannot be undone.", func(gtx C) D {
-						return a.capsule(gtx, a.clk("clear"), "Clear", rgb(0x7a, 0x1f, 0x24), cInk, 34)
-					})
-				},
-				func(gtx C) D {
-					return text(gtx, "Privacy", "Movio is ad-free: no ads, no pop-ups, no analytics, no tracking. Your data never leaves this PC.")
-				})
-		default: // about + legal links
-			return column(gtx, func(gtx C) D {
-				return inset(gtx, 28, 18, 24, 40, func(gtx C) D {
-					var kids []layout.FlexChild
-					kids = append(kids, layout.Rigid(func(gtx C) D {
-						return inset(gtx, 0, 0, 14, 0, func(gtx C) D {
-							return a.label(gtx, 14, cMut, "Movio "+util.Version+" · made by Hasibul Hasan", false, 1)
+				}
+				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+					layout.Flexed(1, func(gtx C) D {
+						return inset(gtx, 0, 0, 12, 0, func(gtx C) D {
+							return a.label(gtx, 15, cInk, ad.Name, true, 1)
 						})
+					}),
+					layout.Rigid(func(gtx C) D { return a.capsule(gtx, c, "Remove", cS3, cInk, 30) }))
+			})
+		}
+		rows = append(rows, func(gtx C) D {
+			if a.clk("addsrc").Clicked(gtx) || submitted(gtx, &st.addon) {
+				u := strings.TrimSpace(st.addon.Text())
+				go a.addSource(u)
+				st.addon.SetText("")
+			}
+			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+				layout.Flexed(1, func(gtx C) D { return a.field(gtx, &st.addon, "https://example.com/manifest.json", 38) }),
+				layout.Rigid(func(gtx C) D {
+					return inset(gtx, 8, 0, 0, 0, func(gtx C) D { return a.capsule(gtx, a.clk("addsrc"), "Add source", cAcc, cInk, 38) })
+				}))
+		})
+		return tile(gtx, "sources", "Sources", "Where titles come from", fmt.Sprintf("%d added", len(addons)), len(addons) > 0, rows...)
+	}
+	profilesTile := func(gtx C) D {
+		catalog.DB.Mu.Lock()
+		profs := append([]string(nil), catalog.DB.Profiles...)
+		cur := catalog.DB.Profile
+		catalog.DB.Mu.Unlock()
+		var rows []layout.Widget
+		for _, p := range profs {
+			p := p
+			rows = append(rows, func(gtx C) D {
+				sw, del := a.clk("use"+p), a.clk("delp"+p)
+				if sw.Clicked(gtx) {
+					catalog.DB.SwitchProfile(p)
+				}
+				if del.Clicked(gtx) {
+					a.confirm("Delete this profile and its data?", func() { catalog.DB.DeleteProfile(p) })
+				}
+				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+					layout.Flexed(1, func(gtx C) D {
+						t := p
+						if p == cur {
+							t += "   · active"
+						}
+						return a.label(gtx, 15, cInk, t, p == cur, 1)
+					}),
+					layout.Rigid(func(gtx C) D {
+						if p == cur {
+							return D{}
+						}
+						return inset(gtx, 0, 0, 6, 0, func(gtx C) D { return a.capsule(gtx, sw, "Switch", cS3, cInk, 30) })
+					}),
+					layout.Rigid(func(gtx C) D {
+						if len(profs) <= 1 {
+							return D{}
+						}
+						return a.capsule(gtx, del, "Delete", cS2, cMut, 30)
 					}))
-					for _, l := range []string{"privacy", "terms", "dmca"} {
-						l := l
-						kids = append(kids, layout.Rigid(func(gtx C) D {
-							c := a.clk("legal" + l)
-							if c.Clicked(gtx) {
-								a.go_(route{kind: "legal", id: l})
-							}
-							return inset(gtx, 0, 0, 6, 0, func(gtx C) D { return a.capsule(gtx, c, legalPages[l].title, cS2, cMut, 30) })
-						}))
-					}
-					return layout.Flex{}.Layout(gtx, kids...)
+			})
+		}
+		rows = append(rows, func(gtx C) D {
+			if a.clk("addprof").Clicked(gtx) || submitted(gtx, &st.profile) {
+				if n := strings.TrimSpace(st.profile.Text()); n != "" {
+					catalog.DB.AddProfile(n)
+					st.profile.SetText("")
+				}
+			}
+			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+				layout.Flexed(1, func(gtx C) D { return a.field(gtx, &st.profile, "New profile name", 38) }),
+				layout.Rigid(func(gtx C) D {
+					return inset(gtx, 8, 0, 0, 0, func(gtx C) D { return a.capsule(gtx, a.clk("addprof"), "Add", cS3, cInk, 38) })
+				}))
+		})
+		return tile(gtx, "episodes", "Profiles", "Separate lists and progress", cur, true, rows...)
+	}
+	// small tiles for the data actions
+	mini := func(gtx C, ic, title, desc string, btns layout.Widget) D {
+		return wrap(gtx, cS1, dp(gtx, 26), func(gtx C) D {
+			gtx.Constraints.Min.X = gtx.Constraints.Max.X
+			return inset(gtx, 24, 22, 24, 22, func(gtx C) D {
+				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+					layout.Rigid(func(gtx C) D { return a.ico(gtx, ic, dp(gtx, 26), cInk) }),
+					layout.Rigid(func(gtx C) D {
+						return inset(gtx, 0, 14, 0, 0, func(gtx C) D { return a.label(gtx, 20, cInk, title, true, 1) })
+					}),
+					layout.Rigid(func(gtx C) D {
+						return inset(gtx, 0, 4, 0, 14, func(gtx C) D { return a.label(gtx, 13, cMut, desc, false, 5) })
+					}),
+					layout.Rigid(btns))
+			})
+		})
+	}
+	dataTiles := func(gtx C) D {
+		if a.clk("export").Clicked(gtx) {
+			a.exportBackup()
+		}
+		if a.clk("import").Clicked(gtx) {
+			a.importBackup()
+		}
+		if a.clk("clear").Clicked(gtx) {
+			a.confirm("Delete all Movio data on this PC?", func() {
+				catalog.DB.Set(func() {
+					catalog.DB.Data = map[string]*catalog.ProfileData{}
+					catalog.DB.Profiles = []string{"Main"}
+					catalog.DB.Profile = "Main"
+					catalog.DB.Setup = false
 				})
 			})
 		}
+		backup := func(gtx C) D {
+			return mini(gtx, "refresh", "Backup", "Save or restore your lists and progress as a file in Downloads.", func(gtx C) D {
+				return layout.Flex{}.Layout(gtx,
+					layout.Rigid(func(gtx C) D {
+						return inset(gtx, 0, 0, 8, 0, func(gtx C) D { return a.capsule(gtx, a.clk("export"), "Export", cS3, cInk, 34) })
+					}),
+					layout.Rigid(func(gtx C) D { return a.capsule(gtx, a.clk("import"), "Import", cS3, cInk, 34) }))
+			})
+		}
+		clear := func(gtx C) D {
+			return mini(gtx, "close", "Clear local data", "Erase every profile, list and resume point on this PC.", func(gtx C) D {
+				return a.capsule(gtx, a.clk("clear"), "Clear", rgb(0x7a, 0x1f, 0x24), cInk, 34)
+			})
+		}
+		privacy := func(gtx C) D {
+			return mini(gtx, "lock", "Privacy", "No ads, no tracking. Your data stays on this PC unless you connect Trakt or Simkl.", func(gtx C) D {
+				return a.capsule(gtx, a.clk("privpolicy"), "Read the policy", cS3, cInk, 34)
+			})
+		}
+		if a.clk("privpolicy").Clicked(gtx) {
+			a.go_(route{kind: "legal", id: "privacy"})
+		}
+		if gtx.Constraints.Max.X < dp(gtx, 900) {
+			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+				layout.Rigid(func(gtx C) D { return inset(gtx, 0, 0, 0, gap, backup) }),
+				layout.Rigid(func(gtx C) D { return inset(gtx, 0, 0, 0, gap, clear) }),
+				layout.Rigid(privacy))
+		}
+		return layout.Flex{}.Layout(gtx,
+			layout.Flexed(1, backup),
+			layout.Rigid(func(gtx C) D { return D{Size: image.Pt(dp(gtx, gap), 0)} }),
+			layout.Flexed(1, clear),
+			layout.Rigid(func(gtx C) D { return D{Size: image.Pt(dp(gtx, gap), 0)} }),
+			layout.Flexed(1, privacy))
+	}
+	vgap := func(w layout.Widget) layout.FlexChild {
+		return layout.Rigid(func(gtx C) D { return inset(gtx, 0, 0, 0, gap, w) })
+	}
+	column := func(gtx C, w layout.Widget) D {
+		return layout.N.Layout(gtx, func(gtx C) D {
+			if mx := dp(gtx, 1180); gtx.Constraints.Max.X > mx {
+				gtx.Constraints.Max.X = mx
+			}
+			gtx.Constraints.Min.X = gtx.Constraints.Max.X
+			return inset(gtx, 24, 0, 24, 0, w)
+		})
+	}
+	return a.page.Layout(gtx, 4, func(gtx C, i int) D {
+		switch i {
+		case 0:
+			return column(gtx, func(gtx C) D {
+				return inset(gtx, 0, 76, 0, 22, func(gtx C) D {
+					return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+						layout.Rigid(func(gtx C) D { return a.label(gtx, 38, cInk, "Settings", true, 1) }),
+						layout.Rigid(func(gtx C) D {
+							return inset(gtx, 0, 4, 0, 0, func(gtx C) D {
+								return a.label(gtx, 15, cMut, "Everything you can change, with what is set right now.", false, 1)
+							})
+						}))
+				})
+			})
+		case 1: // the bento: two columns of tiles (one column on a narrow window)
+			return column(gtx, func(gtx C) D {
+				if gtx.Constraints.Max.X < dp(gtx, 940) {
+					return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+						vgap(playback), vgap(syncTile), vgap(sourcesTile), vgap(profilesTile))
+				}
+				return layout.Flex{Alignment: layout.Start}.Layout(gtx,
+					layout.Flexed(5, func(gtx C) D {
+						return layout.Flex{Axis: layout.Vertical}.Layout(gtx, vgap(playback), vgap(sourcesTile))
+					}),
+					layout.Rigid(func(gtx C) D { return D{Size: image.Pt(dp(gtx, gap), 0)} }),
+					layout.Flexed(6, func(gtx C) D {
+						return layout.Flex{Axis: layout.Vertical}.Layout(gtx, vgap(syncTile), vgap(profilesTile))
+					}))
+			})
+		case 2:
+			return column(gtx, dataTiles)
+		}
+		return column(gtx, func(gtx C) D {
+			return inset(gtx, 4, 22, 0, 40, func(gtx C) D {
+				var kids []layout.FlexChild
+				kids = append(kids, layout.Rigid(func(gtx C) D {
+					return inset(gtx, 0, 0, 14, 0, func(gtx C) D {
+						return a.label(gtx, 14, cMut, "Movio "+util.Version+" · made by Hasibul Hasan", false, 1)
+					})
+				}))
+				for _, l := range []string{"privacy", "terms", "dmca"} {
+					l := l
+					kids = append(kids, layout.Rigid(func(gtx C) D {
+						c := a.clk("legal" + l)
+						if c.Clicked(gtx) {
+							a.go_(route{kind: "legal", id: l})
+						}
+						return inset(gtx, 0, 0, 6, 0, func(gtx C) D { return a.capsule(gtx, c, legalPages[l].title, cS2, cMut, 30) })
+					}))
+				}
+				return layout.Flex{}.Layout(gtx, kids...)
+			})
+		})
 	})
 }
 
@@ -361,7 +441,10 @@ func backupPath() string {
 
 func (a *App) exportBackup() {
 	catalog.DB.Mu.Lock()
+	t, s := catalog.DB.Trakt, catalog.DB.Simkl
+	catalog.DB.Trakt, catalog.DB.Simkl = catalog.Link{}, catalog.Link{} // the sign-ins never go into a backup file
 	b, _ := json.MarshalIndent(catalog.DB, "", "  ")
+	catalog.DB.Trakt, catalog.DB.Simkl = t, s
 	catalog.DB.Mu.Unlock()
 	if err := os.WriteFile(backupPath(), b, 0o644); err != nil {
 		a.toast("Export failed: " + err.Error())
@@ -377,7 +460,9 @@ func (a *App) importBackup() {
 		return
 	}
 	catalog.DB.Mu.Lock()
+	t, s := catalog.DB.Trakt, catalog.DB.Simkl
 	err = json.Unmarshal(b, catalog.DB)
+	catalog.DB.Trakt, catalog.DB.Simkl = t, s // restoring a backup keeps the accounts you are signed in to
 	catalog.DB.Mu.Unlock()
 	if err != nil {
 		a.toast("Invalid backup file")

@@ -51,6 +51,7 @@ type App struct {
 	upd       updateState
 	booted    bool
 	needAnim  bool
+	focusSearch bool // a shortcut asked for the search box
 	searchAt  time.Time
 	searchQ   string
 }
@@ -67,7 +68,7 @@ func (a *App) list(k string, axis layout.Axis) *layout.List {
 func (a *App) imgOp(u string) (paint.ImageOp, bool) {
 	big := catalog.IsBigImage(u)
 	if big {
-		// the decoded image can be evicted by the 4-image cache: drop our op with it
+		// the decoded image can be evicted by the big-image cache: drop our op with it
 		if catalog.Image(u, a.inv) == nil {
 			delete(a.imgOps, u)
 			return paint.ImageOp{}, false
@@ -82,7 +83,7 @@ func (a *App) imgOp(u string) (paint.ImageOp, bool) {
 	}
 	if big {
 		a.bigKeys = append(a.bigKeys, u)
-		if len(a.bigKeys) > 4 {
+		if len(a.bigKeys) > 10 {
 			delete(a.imgOps, a.bigKeys[0])
 			a.bigKeys = a.bigKeys[1:]
 		}

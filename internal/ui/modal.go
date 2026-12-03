@@ -15,6 +15,7 @@ type modalState struct {
 	kind    string // tour | playlist | confirm
 	step    int
 	meta    catalog.Meta
+	opt     cardOpt // for the quick menu
 	text    string
 	onOK    func()
 	newName widget.Editor
@@ -138,6 +139,10 @@ func (a *App) layoutModal(gtx C) {
 					return layout.Flex{}.Layout(gtx, kids...)
 				}))
 		})
+	case "ctx":
+		box(area, func(gtx C) D { return a.ctxBody(gtx, ms) })
+	case "keys":
+		box(area, func(gtx C) D { return a.keysBody(gtx) })
 	case "confirm":
 		box(area, func(gtx C) D {
 			if a.clk("cfyes").Clicked(gtx) {

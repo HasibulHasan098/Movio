@@ -278,12 +278,49 @@ func relevance(name, q string) int {
 	return 0
 }
 
+// titleDone remembers a finished title page (details, episodes, "more like this") so opening it again is instant.
+type titleDone struct {
+	meta *catalog.Meta
+	more []catalog.Meta
+	t    time.Time
+}
+
+var (
+	tdMu    sync.Mutex
+	tdCache = map[string]titleDone{}
+)
+
+func startSeason(m catalog.Meta) int {
+	if lp, ok := catalog.DB.Latest(m.ID); ok && lp.Season > 0 {
+		return lp.Season
+	}
+	for _, v := range m.Videos {
+		if v.Season > 0 {
+			return v.Season
+		}
+	}
+	return 1
+}
+
 func (a *App) loadTitle(r route) {
 	a.mu.Lock()
 	if a.title.id == r.id && a.title.meta != nil {
 		a.mu.Unlock()
 		return
 	}
+	a.mu.Unlock()
+	key := r.typ + "|" + r.id
+	tdMu.Lock()
+	d, hit := tdCache[key]
+	tdMu.Unlock()
+	if hit && time.Since(d.t) < 30*time.Minute && d.meta != nil {
+		a.mu.Lock()
+		a.title = titleState{id: r.id, meta: d.meta, more: d.more, season: startSeason(*d.meta)}
+		a.mu.Unlock()
+		a.inv()
+		return
+	}
+	a.mu.Lock()
 	a.title = titleState{id: r.id, loading: true}
 	a.mu.Unlock()
 	m, err := catalog.GetMeta(r.typ, r.id)
@@ -293,35 +330,21 @@ func (a *App) loadTitle(r route) {
 		a.title.err = "Couldn't load this title."
 	} else {
 		a.title.meta = &m
-		a.title.season = 1
-		if lp, ok := catalog.DB.Latest(m.ID); ok && lp.Season > 0 {
-			a.title.season = lp.Season
-		}
-		for _, v := range m.Videos {
-			if lp, ok := catalog.DB.Latest(m.ID); ok && lp.Season > 0 {
-				break
-			}
-			if v.Season > 0 {
-				a.title.season = v.Season
-				break
-			}
-		}
+		a.title.season = startSeason(m)
 	}
 	a.mu.Unlock()
 	a.inv()
-	if err == nil && m.Name != "" { // fill what the catalog lacks (new shows have no episode names or pictures)
-		m2 := m
-		m2.Videos = append([]catalog.Video(nil), m.Videos...)
-		catalog.EnrichMeta(&m2)
-		a.mu.Lock()
-		if a.title.id == r.id {
-			a.title.meta = &m2
-		}
-		a.mu.Unlock()
-		a.inv()
-		m = m2
+	if err != nil || m.Name == "" {
+		return
 	}
-	if err == nil && len(m.Genres) > 0 {
+	// what the catalog lacks (new shows have no episode names or pictures) and the related titles load side by side
+	var more []catalog.Meta
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		if len(m.Genres) == 0 {
+			return
+		}
 		if l, e := catalog.Catalog(r.typ, "top", map[string]string{"genre": m.Genres[0]}); e == nil {
 			var f []catalog.Meta
 			for _, x := range l {
@@ -329,14 +352,31 @@ func (a *App) loadTitle(r route) {
 					f = append(f, x)
 				}
 			}
+			more = uniq(f)
 			a.mu.Lock()
 			if a.title.id == r.id {
-				a.title.more = uniq(f)
+				a.title.more = more
 			}
 			a.mu.Unlock()
 			a.inv()
 		}
+	}()
+	m2 := m
+	m2.Videos = append([]catalog.Video(nil), m.Videos...)
+	catalog.EnrichMeta(&m2)
+	a.mu.Lock()
+	if a.title.id == r.id {
+		a.title.meta = &m2
 	}
+	a.mu.Unlock()
+	a.inv()
+	<-done
+	tdMu.Lock()
+	if len(tdCache) > 60 {
+		tdCache = map[string]titleDone{}
+	}
+	tdCache[key] = titleDone{meta: &m2, more: more, t: time.Now()}
+	tdMu.Unlock()
 }
 
 // topTen keeps the first ten titles that are already released and have a poster.

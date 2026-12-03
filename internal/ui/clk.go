@@ -3,13 +3,16 @@ package ui
 import (
 	"gioui.org/layout"
 	"gioui.org/widget"
+	"time"
 )
 
 // Clk wraps widget.Clickable so a click is never lost: Clickable.Layout consumes
 // click events, which broke "Layout first, Clicked afterwards" code paths.
 type Clk struct {
 	widget.Clickable
-	n int
+	n  int
+	h  float32 // eased hover amount (see Glow)
+	at time.Time
 }
 
 func (c *Clk) drain(gtx C) {
