@@ -33,7 +33,7 @@ func (s Service) Name() string {
 // Keys baked into a release build. Anyone can register a free app at trakt.tv/oauth/applications or
 // simkl.com/settings/developer and paste the keys in Settings instead.
 var (
-	DefaultTraktID     = "qrtkmK_5ibt99-9ra0yXp6WjP90cBx0TYQDAoh2QnHI" // Movio's Trakt app (signs in with PKCE: no secret, the ID is public)
+	DefaultTraktID     = "mqcF2yHDzahs5gO2k8v7cx_GsXQj36UHPG6_HlRrM5w" // Movio's Trakt app (signs in with PKCE: no secret, the ID is public)
 	DefaultTraktSecret string
 	DefaultSimklID     = "d8a53e7e2040ed11b1bf0885f74bcf0fe4d856160c8554798dd171eb33294872" // Movio's Simkl app (public ID, no secret needed)
 )
