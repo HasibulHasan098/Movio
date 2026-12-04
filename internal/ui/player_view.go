@@ -63,14 +63,14 @@ func (a *App) layoutPlayer(gtx C) D {
 		}
 		if !pl.paused {
 			a.playingAt.Store(time.Now().Unix())
-			if pl.dur > 60 && pl.pos > 5 && time.Since(pl.lastPush) > 5*time.Minute { // keep the resume point fresh on the services
-				first := pl.lastPush.IsZero()
-				pl.lastPush = time.Now()
-				if !first {
-					m, s, e, pct := pl.meta.Mini(), pl.r.season, pl.r.episode, pl.pos/pl.dur*100
-					go func() { track.ProgressStop(m, s, e, pct); track.NowWatching(m, s, e, pct) }()
-				}
+		}
+		if pl.sentNow && pl.paused != pl.scrobPaused && pl.dur > 60 { // pause / resume: the only moments the services want to hear about
+			pl.scrobPaused = pl.paused
+			act := "start"
+			if pl.paused {
+				act = "pause"
 			}
+			go track.Scrobble(act, pl.meta.Mini(), pl.r.season, pl.r.episode, pl.pos/pl.dur*100)
 		}
 		if time.Since(pl.lastSave) > 10*time.Second && pl.dur > 0 {
 			pl.lastSave = time.Now()

@@ -21,7 +21,7 @@ type PlayerState struct {
 	segsFor    string
 	devSeeked  bool
 	fracAt     float64 // resume point as a fraction of the length, applied once the length is known
-	lastPush   time.Time // when the resume point last went to Trakt while playing
+	scrobPaused bool // the services were told the player is paused
 	sentNow    bool // Trakt was told this title started playing
 	skipID     string // button on offer: "skip", "nextep" or ""
 	skipOffer  skipOffer

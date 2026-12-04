@@ -287,20 +287,8 @@ func PushLocal(want func(Service) bool) (sent, pulled int, err error) {
 	return
 }
 
-// ProgressStop saves where you stopped (Trakt shows it as "continue watching" on its other apps).
-func ProgressStop(m catalog.Mini, season, episode int, pct float64) {
-	if !Connected(Trakt) || !strings.HasPrefix(m.ID, "tt") || pct < 3 || pct >= 90 {
-		return
-	}
-	body := map[string]any{"progress": pct}
-	if m.Type == "series" || season > 0 {
-		body["show"] = ids(m)
-		body["episode"] = map[string]any{"season": season, "number": episode}
-	} else {
-		body["movie"] = ids(m)
-	}
-	call(Trakt, "POST", "/scrobble/pause", body, nil)
-}
+// ProgressStop is called when the player closes: Trakt keeps the resume point, Simkl keeps it or marks it watched.
+func ProgressStop(m catalog.Mini, season, episode int, pct float64) { Scrobble("stop", m, season, episode, pct) }
 
 // SyncAll is the whole round trip: My List both ways, then watched history both ways. It returns how many titles
 // and episodes were new on this PC.

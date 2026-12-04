@@ -585,21 +585,35 @@ func pushRemovals() {
 	}
 }
 
-// NowWatching tells Trakt that a title just started playing (it shows as "watching now" on the profile and in the
-// apps). Where you stopped is sent by ProgressStop when the player closes.
-func NowWatching(m catalog.Mini, season, episode int, pct float64) {
+// Scrobble reports playback to Trakt and Simkl: action is "start" (playing: shows as "watching now"), "pause" (the
+// resume point is saved) or "stop" (closed: Simkl marks it watched from 80%). Both services want one call per
+// real action by the person (play, pause, close), never a timer.
+func Scrobble(action string, m catalog.Mini, season, episode int, pct float64) {
 	catalog.DB.Mu.Lock()
 	off := catalog.DB.NoMark
 	catalog.DB.Mu.Unlock()
-	if off || !Connected(Trakt) || !strings.HasPrefix(m.ID, "tt") {
+	if off || !strings.HasPrefix(m.ID, "tt") || pct < 0 || pct > 100 {
 		return
 	}
-	body := map[string]any{"progress": pct}
+	body := map[string]any{"progress": float64(int(pct*100)) / 100}
 	if m.Type == "series" || season > 0 {
 		body["show"] = ids(m)
 		body["episode"] = map[string]any{"season": season, "number": episode}
 	} else {
 		body["movie"] = ids(m)
 	}
-	go call(Trakt, "POST", "/scrobble/start", body, nil)
+	if Connected(Trakt) {
+		switch {
+		case action == "start":
+			go call(Trakt, "POST", "/scrobble/start", body, nil)
+		case pct >= 3 && pct < 90: // a resume point only makes sense in the middle
+			go call(Trakt, "POST", "/scrobble/pause", body, nil)
+		}
+	}
+	if Connected(Simkl) && (action == "start" || pct >= 1) {
+		go call(Simkl, "POST", "/scrobble/"+action, body, nil)
+	}
 }
+
+// NowWatching tells the services that a title started (or resumed) playing.
+func NowWatching(m catalog.Mini, season, episode int, pct float64) { Scrobble("start", m, season, episode, pct) }

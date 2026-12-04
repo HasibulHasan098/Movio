@@ -4,6 +4,12 @@ All notable changes to Movio. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [2.2.3] - 2026-12-05
+
+### Fixed
+- Simkl now tracks playback like Trakt: "watching now" when you press play, a saved resume point when you pause, and your position or the watched mark when you close the player.
+- Movio no longer sends progress on a timer (the services ask apps not to).
+
 ## [2.2.2] - 2026-12-04
 
 ### Fixed
