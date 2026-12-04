@@ -61,6 +61,17 @@ func (a *App) layoutPlayer(gtx C) D {
 		if !pl.seek.Dragging() && pl.dur > 0 {
 			pl.seek.Value = float32(pl.pos / pl.dur)
 		}
+		if !pl.paused {
+			a.playingAt.Store(time.Now().Unix())
+			if pl.dur > 60 && pl.pos > 5 && time.Since(pl.lastPush) > 5*time.Minute { // keep the resume point fresh on the services
+				first := pl.lastPush.IsZero()
+				pl.lastPush = time.Now()
+				if !first {
+					m, s, e, pct := pl.meta.Mini(), pl.r.season, pl.r.episode, pl.pos/pl.dur*100
+					go func() { track.ProgressStop(m, s, e, pct); track.NowWatching(m, s, e, pct) }()
+				}
+			}
+		}
 		if time.Since(pl.lastSave) > 10*time.Second && pl.dur > 0 {
 			pl.lastSave = time.Now()
 			go a.saveProgress(pl)
@@ -113,8 +124,8 @@ func (a *App) layoutPlayer(gtx C) D {
 			case "M":
 				pl.p.Cmd("cycle", "mute")
 			case "S", "N": // skip the intro / go to the next episode, whichever is on offer
-				if id, _, to := a.skipNow(pl); id != "" && (ke.Name == "S" || id == "nextep") {
-					a.skipDo(pl, id, to)
+				if o := a.skipNow(pl); o.id != "" && (ke.Name == "S" || o.id == "nextep") {
+					a.skipDo(pl, o)
 					return D{Size: gtx.Constraints.Max}
 				}
 			case key.NameEscape:

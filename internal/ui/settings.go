@@ -368,6 +368,14 @@ func (a *App) pageSettings(gtx C) D {
 						return a.label(gtx, 14, cMut, "Movio "+util.Version+" · made by Hasibul Hasan", false, 1)
 					})
 				}))
+				kids = append(kids, layout.Rigid(func(gtx C) D {
+					c := a.clk("checkupd")
+					if c.Clicked(gtx) {
+						a.toast("Checking for updates…")
+						go a.checkUpdateNow(true)
+					}
+					return inset(gtx, 0, 0, 10, 0, func(gtx C) D { return a.capsuleI(gtx, c, "refresh", "Check for updates", cS3, cInk, 30) })
+				}))
 				for _, l := range []string{"privacy", "terms", "dmca"} {
 					l := l
 					kids = append(kids, layout.Rigid(func(gtx C) D {

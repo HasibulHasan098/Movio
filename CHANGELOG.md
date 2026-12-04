@@ -4,6 +4,20 @@ All notable changes to Movio. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [2.2.0] - 2026-12-04
+
+### Added
+- **Faster start.** Movio remembers which source you use most and tries it first for every title, then searches the rest only if needed.
+- **Check for updates** button in Settings.
+- Sync keeps running while a video plays (also in the small window), and your resume point is sent to Trakt every few minutes.
+
+### Changed
+- The Skip Intro / Skip Recap / Next Episode button now matches the Play button's look.
+
+### Fixed
+- Skip Recap no longer jumps to the end of the episode, and the button goes away once used.
+- Recaps and intros that start at 0:00 in TheIntroDB are found, recaps missing from IntroDB are filled in from TheIntroDB, and a show's opening credits no longer trigger "Next Episode" at the start.
+
 ## [2.1.0] - 2026-12-03
 
 ### Added

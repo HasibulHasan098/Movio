@@ -104,7 +104,7 @@ func (a *App) autoSync() {
 	time.Sleep(4 * time.Second)
 	last := time.Time{}
 	for {
-		if time.Since(last) >= 3*time.Minute && (last.IsZero() || winapi.IsForeground(a.hwnd)) {
+		if time.Since(last) >= 3*time.Minute && (last.IsZero() || winapi.IsForeground(a.hwnd) || time.Now().Unix()-a.playingAt.Load() < 30) {
 			last = time.Now()
 			if track.RefreshPersonal(false) {
 				a.inv()

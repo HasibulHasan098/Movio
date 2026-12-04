@@ -402,7 +402,7 @@ func (a *App) ovPress(pl *PlayerState, rect image.Rectangle, cur image.Point) bo
 	}
 	switch id {
 	case "skip", "nextep":
-		a.skipDo(pl, id, pl.skipTo)
+		a.skipDo(pl, pl.skipOffer)
 	case "play":
 		p.TogglePause()
 	case "back10":

@@ -59,22 +59,35 @@ func newerVersion(remote, local string) bool {
 
 // checkUpdate runs once at launch, in the background.
 func (a *App) checkUpdate() {
+	time.Sleep(3 * time.Second) // let the first screen load first
+	a.checkUpdateNow(false)
+}
+
+// checkUpdateNow asks GitHub for the latest release. When the person asked for it (the Settings button) the answer
+// is also shown as a message.
+func (a *App) checkUpdateNow(manual bool) {
+	say := func(s string) {
+		if manual {
+			a.toast(s)
+		}
+	}
 	cur := util.Version
 	if v := os.Getenv("MOVIO_FAKEVER"); v != "" { // dev: pretend to be an older build
 		cur = v
 	}
-	time.Sleep(3 * time.Second) // let the first screen load first
 	req, _ := http.NewRequest("GET", "https://api.github.com/repos/"+updateRepo+"/releases/latest", nil)
 	req.Header.Set("Accept", "application/vnd.github+json")
 	req.Header.Set("User-Agent", "Movio-updater")
 	resp, err := (&http.Client{Timeout: 15 * time.Second}).Do(req)
 	if err != nil {
 		util.Dbg("update check: " + err.Error())
+		say("Couldn't reach GitHub. Check your connection.")
 		return
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != 200 {
 		util.Dbg(fmt.Sprintf("update check: HTTP %d", resp.StatusCode))
+		say(fmt.Sprintf("Update check failed (HTTP %d)", resp.StatusCode))
 		return
 	}
 	var rel struct {
@@ -86,6 +99,7 @@ func (a *App) checkUpdate() {
 	}
 	if json.NewDecoder(resp.Body).Decode(&rel) != nil || !newerVersion(rel.Tag, cur) {
 		util.Dbg("update check: up to date (" + rel.Tag + ")")
+		say("Movio " + cur + " is up to date")
 		return
 	}
 	for _, as := range rel.Assets {
@@ -94,10 +108,12 @@ func (a *App) checkUpdate() {
 			a.upd.stage, a.upd.tag, a.upd.url = 1, strings.TrimPrefix(rel.Tag, "v"), as.URL
 			a.upd.mu.Unlock()
 			util.Dbg("update available: " + rel.Tag)
+			say("Movio " + strings.TrimPrefix(rel.Tag, "v") + " is available")
 			a.inv()
 			return
 		}
 	}
+	say("A new version exists but has no installer yet")
 }
 
 func (a *App) startUpdate() {

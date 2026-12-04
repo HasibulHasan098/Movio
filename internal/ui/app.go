@@ -10,10 +10,12 @@ import (
 	"image"
 	"movio/internal/catalog"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
 type App struct {
+	playingAt atomic.Int64 // unix time of the last playing tick: sync keeps running while a video plays, even in the small window
 	lastSource string // provider of the source that played last: the next episode starts on the same one
 	lastLang   string
 	nextWant   string

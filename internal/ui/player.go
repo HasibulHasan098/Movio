@@ -21,9 +21,11 @@ type PlayerState struct {
 	segsFor    string
 	devSeeked  bool
 	fracAt     float64 // resume point as a fraction of the length, applied once the length is known
+	lastPush   time.Time // when the resume point last went to Trakt while playing
 	sentNow    bool // Trakt was told this title started playing
 	skipID     string // button on offer: "skip", "nextep" or ""
-	skipTo     float64
+	skipOffer  skipOffer
+	skipUsed   map[string]bool // intro / recap buttons already used
 	skipBtn    ovBtn
 	sentWatched string // key of the title already reported as watched
 	mu         sync.Mutex
@@ -111,6 +113,15 @@ func (a *App) openPlayer(r route) {
 	if pl.wantSrc == "" { // a fresh title: start on the source picked by hand last time
 		catalog.DB.Mu.Lock()
 		pl.wantSrc, pl.wantLang = catalog.DB.LastSource, catalog.DB.LastLang
+		best, n := "", 0 // the provider that played most often wins over the last hand pick
+		for s, c := range catalog.DB.SourceHits {
+			if c > n || (c == n && s == catalog.DB.LastSource) {
+				best, n = s, c
+			}
+		}
+		if best != "" && best != pl.wantSrc {
+			pl.wantSrc, pl.wantLang = best, ""
+		}
 		catalog.DB.Mu.Unlock()
 	}
 	a.nextWant, a.nextLang = "", ""

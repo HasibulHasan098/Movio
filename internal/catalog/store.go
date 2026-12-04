@@ -73,6 +73,7 @@ type Store struct {
 	Quality           string                  `json:"quality"`
 	LastSource        string                  `json:"lastSource"` // provider of the source picked by hand last
 	LastLang          string                  `json:"lastLang"`   // and its audio-language tag ("" = English / original)
+	SourceHits        map[string]int          `json:"sourceHits"` // how many times each provider played: the top one is tried first
 	TMDB              string                  `json:"tmdbKey"`
 	Setup             bool                    `json:"setup"`
 	SourcesCustomised bool                    `json:"sourcesCustomised"`

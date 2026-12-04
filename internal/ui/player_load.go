@@ -74,6 +74,15 @@ func (a *App) loadSrc(pl *PlayerState, x *sources.Src, at float64) {
 			pl.mu.Lock()
 			cs.frameAt = time.Now()
 			a.lastSource, a.lastLang = x.Source, x.Language()
+			if src := x.Source; src != "" && !cs.counted {
+				cs.counted = true // one vote per title, however often the source switches
+				go catalog.DB.Set(func() {
+					if catalog.DB.SourceHits == nil {
+						catalog.DB.SourceHits = map[string]int{}
+					}
+					catalog.DB.SourceHits[src]++
+				})
+			}
 			cs.switching = false
 			pl.mu.Unlock()
 			a.inv()
@@ -246,6 +255,11 @@ func (a *App) switchStream(pl *PlayerState, i int) {
 	}
 	pl.mu.Unlock()
 	src, lang := x.Source, x.Language()
-	catalog.DB.Set(func() { catalog.DB.LastSource, catalog.DB.LastLang = src, lang }) // remembered for the next title
+	catalog.DB.Set(func() { catalog.DB.LastSource, catalog.DB.LastLang = src, lang
+		if catalog.DB.SourceHits == nil {
+			catalog.DB.SourceHits = map[string]int{}
+		}
+		catalog.DB.SourceHits[src] += 2 // a hand pick counts more than an automatic one
+	}) // remembered for the next title
 	go a.loadSrc(pl, x, pl.pos)
 }

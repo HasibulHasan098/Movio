@@ -14,6 +14,7 @@ type coreState struct {
 	all          []*sources.Src
 	failed       map[string]bool
 	explicit     bool
+	counted      bool // this title already voted for its source
 	upgraded     bool
 	algoStarted  bool
 	playbackAt   time.Time
