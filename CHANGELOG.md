@@ -4,6 +4,12 @@ All notable changes to Movio. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [2.2.2] - 2026-12-04
+
+### Fixed
+- The watch-time card in Settings showed zeros: it now also counts what you watched in Movio.
+- The Back button's hover tip no longer runs off the top of the window.
+
 ## [2.2.1] - 2026-12-04
 
 ### Fixed

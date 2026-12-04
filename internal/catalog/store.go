@@ -1,6 +1,7 @@
 package catalog
 
 import (
+	"strconv"
 	"encoding/json"
 	"movio/internal/util"
 	"os"
@@ -456,4 +457,39 @@ func (s *Store) AddonList() []Addon {
 	s.Mu.Lock()
 	defer s.Mu.Unlock()
 	return append([]Addon(nil), s.Addons...)
+}
+
+// WatchedTotals counts what was watched in Movio itself: finished films and episodes, and the minutes played
+// (finished titles count their whole length, the rest the part that was played).
+func (s *Store) WatchedTotals() (movies, episodes, minutes int) {
+	s.Mu.Lock()
+	defer s.Mu.Unlock()
+	seen := map[string]bool{}
+	var secs float64
+	for _, p := range s.Pd().Progress {
+		if p.Mini.ID == "" || p.D <= 0 {
+			continue
+		}
+		k := p.Mini.ID + "|" + strconv.Itoa(p.Season) + "|" + strconv.Itoa(p.Episode)
+		if seen[k] {
+			continue
+		}
+		seen[k] = true
+		done := p.T/p.D >= 0.9
+		switch {
+		case done && p.Season > 0:
+			episodes++
+		case done:
+			movies++
+		}
+		if p.Frac { // a position pulled from a service: the length is not known
+			continue
+		}
+		if done {
+			secs += p.D
+		} else {
+			secs += p.T
+		}
+	}
+	return movies, episodes, int(secs / 60)
 }

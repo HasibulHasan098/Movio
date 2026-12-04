@@ -72,7 +72,7 @@ func (a *App) nav(gtx C, r route) {
 				fillRR(gtx, mixc(alpha(rgb(0, 0, 0), 110), alpha(rgb(255, 255, 255), 40), c.Glow(gtx)), image.Pt(s, s), s/2)
 				return layout.Center.Layout(gtx, func(gtx C) D { return a.ico(gtx, "arrowLeft", dp(gtx, 20), cInk) })
 			})
-			a.tip(gtx, c, "Back  (Esc)", d.Size.X)
+			a.tipBelowLeft(gtx, c, "Back  (Esc)", d.Size.Y)
 			return d
 		})
 	}

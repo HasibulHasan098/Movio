@@ -283,7 +283,10 @@ func (a *App) syncRows(text func(gtx C, t, sub string) D, side func(gtx C, t, su
 			if !ok || !track.Connected(track.Trakt) {
 				return D{}
 			}
-			return text(gtx, "Your watch time on Trakt", fmt.Sprintf("%s watched · %d films · %d episodes. Recommendations and Coming Up on Home come from your Trakt account.", watchTime(st.Minutes), st.Movies, st.Episodes))
+			// Trakt's own totals only count what its history holds; what was watched in Movio counts too
+			lm, le, lmin := catalog.DB.WatchedTotals()
+			st.Movies, st.Episodes, st.Minutes = max(st.Movies, lm), max(st.Episodes, le), max(st.Minutes, lmin)
+			return text(gtx, "Your watch time", fmt.Sprintf("%s watched · %d films · %d episodes. Recommendations and Coming Up on Home come from your Trakt account.", watchTime(st.Minutes), st.Movies, st.Episodes))
 		},
 		func(gtx C) D {
 			c := a.clk("syncMark")

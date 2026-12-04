@@ -171,6 +171,25 @@ func (a *App) tipBelow(gtx C, c *Clk, text string, w, h int) {
 	st.Pop()
 }
 
+// tipBelowLeft shows the hover name under the control with its left edge aligned to the control: for controls
+// at the top-left, where a tip above would leave the window.
+func (a *App) tipBelowLeft(gtx C, c *Clk, text string, h int) {
+	if !c.Hovered() {
+		return
+	}
+	g := gtx
+	g.Constraints.Min = image.Point{}
+	g.Constraints.Max.X = dp(gtx, 260)
+	m := op.Record(gtx.Ops)
+	wrap(g, cInk, -1, func(gtx C) D {
+		return inset(gtx, 10, 4, 10, 4, func(gtx C) D { return a.label(gtx, 12, cBg, text, true, 1) })
+	})
+	call := m.Stop()
+	st := op.Offset(image.Pt(0, h+dp(gtx, 6))).Push(gtx.Ops)
+	call.Add(gtx.Ops)
+	st.Pop()
+}
+
 // tipAbove shows a name above a control (centred).
 func (a *App) tipAbove(gtx C, c *Clk, text string, w int) { a.tip(gtx, c, text, w) }
 
