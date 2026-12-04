@@ -4,6 +4,11 @@ All notable changes to Movio. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [2.2.1] - 2026-12-04
+
+### Fixed
+- "Update check failed (HTTP 403)": the update check no longer uses GitHub's rate-limited API, so it works on shared networks and VPNs.
+
 ## [2.2.0] - 2026-12-04
 
 ### Added

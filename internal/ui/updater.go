@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"encoding/json"
 	"fmt"
 	"gioui.org/layout"
 	"image"
@@ -75,45 +74,38 @@ func (a *App) checkUpdateNow(manual bool) {
 	if v := os.Getenv("MOVIO_FAKEVER"); v != "" { // dev: pretend to be an older build
 		cur = v
 	}
-	req, _ := http.NewRequest("GET", "https://api.github.com/repos/"+updateRepo+"/releases/latest", nil)
-	req.Header.Set("Accept", "application/vnd.github+json")
+	// The releases page redirects to the newest tag. Unlike api.github.com it has no 60-requests-an-hour limit per
+	// address (which answers 403 on shared networks and VPNs), and the installer's file name is predictable.
+	client := &http.Client{Timeout: 15 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	req, _ := http.NewRequest("GET", "https://github.com/"+updateRepo+"/releases/latest", nil)
 	req.Header.Set("User-Agent", "Movio-updater")
-	resp, err := (&http.Client{Timeout: 15 * time.Second}).Do(req)
+	resp, err := client.Do(req)
 	if err != nil {
 		util.Dbg("update check: " + err.Error())
 		say("Couldn't reach GitHub. Check your connection.")
 		return
 	}
-	defer resp.Body.Close()
-	if resp.StatusCode != 200 {
-		util.Dbg(fmt.Sprintf("update check: HTTP %d", resp.StatusCode))
+	resp.Body.Close()
+	loc := resp.Header.Get("Location")
+	tag := loc[strings.LastIndex(loc, "/")+1:]
+	if resp.StatusCode < 300 || resp.StatusCode > 399 || !strings.Contains(loc, "/releases/tag/") || tag == "" {
+		util.Dbg(fmt.Sprintf("update check: HTTP %d %q", resp.StatusCode, loc))
 		say(fmt.Sprintf("Update check failed (HTTP %d)", resp.StatusCode))
 		return
 	}
-	var rel struct {
-		Tag    string `json:"tag_name"`
-		Assets []struct {
-			Name string `json:"name"`
-			URL  string `json:"browser_download_url"`
-		} `json:"assets"`
-	}
-	if json.NewDecoder(resp.Body).Decode(&rel) != nil || !newerVersion(rel.Tag, cur) {
-		util.Dbg("update check: up to date (" + rel.Tag + ")")
+	if !newerVersion(tag, cur) {
+		util.Dbg("update check: up to date (" + tag + ")")
 		say("Movio " + cur + " is up to date")
 		return
 	}
-	for _, as := range rel.Assets {
-		if strings.HasPrefix(as.Name, "Movio-Setup-") && strings.HasSuffix(as.Name, ".exe") {
-			a.upd.mu.Lock()
-			a.upd.stage, a.upd.tag, a.upd.url = 1, strings.TrimPrefix(rel.Tag, "v"), as.URL
-			a.upd.mu.Unlock()
-			util.Dbg("update available: " + rel.Tag)
-			say("Movio " + strings.TrimPrefix(rel.Tag, "v") + " is available")
-			a.inv()
-			return
-		}
-	}
-	say("A new version exists but has no installer yet")
+	ver := strings.TrimPrefix(tag, "v")
+	a.upd.mu.Lock()
+	a.upd.stage, a.upd.tag = 1, ver
+	a.upd.url = "https://github.com/" + updateRepo + "/releases/download/" + tag + "/Movio-Setup-" + ver + ".exe"
+	a.upd.mu.Unlock()
+	util.Dbg("update available: " + tag)
+	say("Movio " + ver + " is available")
+	a.inv()
 }
 
 func (a *App) startUpdate() {
