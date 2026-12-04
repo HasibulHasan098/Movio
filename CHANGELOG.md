@@ -4,6 +4,11 @@ All notable changes to Movio. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [2.2.4] - 2026-12-05
+
+### Fixed
+- The last card of the Top 10 row flickered when using the right arrow: the big rank number changed width on hover and moved the card.
+
 ## [2.2.3] - 2026-12-05
 
 ### Fixed

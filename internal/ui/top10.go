@@ -59,14 +59,25 @@ func (a *App) topCard(gtx C, i int, hovered bool, card func(gtx C) D) D {
 	m := op.Record(gtx.Ops)
 	cd := card(gtx)
 	call := m.Stop()
+	// the layout always uses the plain numeral's width: the filled one differs by a few pixels, and a card that
+	// moves under the pointer makes the hover flicker (worst at the end of the row, where the scroll range shifts)
 	nm := op.Record(gtx.Ops)
-	name := fmt.Sprint(i + 1)
-	if hovered { // the outline fills in white under the pointer
-		name += "f"
-	}
-	nd := top10Img(gtx, name, numH)
+	nd := top10Img(gtx, fmt.Sprint(i+1), numH)
 	ncall := nm.Stop()
-	// the poster sits in front of the numeral and hides its right third, like the streaming site
+	if hovered { // the outline fills in white under the pointer
+		hm := op.Record(gtx.Ops)
+		hd := top10Img(gtx, fmt.Sprint(i+1)+"f", numH)
+		hcall := hm.Stop()
+		if hd.Size.X > 0 {
+			ncall = func() op.CallOp {
+				m := op.Record(gtx.Ops)
+				st := op.Offset(image.Pt((nd.Size.X-hd.Size.X)/2, 0)).Push(gtx.Ops)
+				hcall.Add(gtx.Ops)
+				st.Pop()
+				return m.Stop()
+			}()
+		}
+	}
 	overlap := nd.Size.X * 38 / 100
 	x := nd.Size.X - overlap
 	y := cd.Size.Y - nd.Size.Y - dp(gtx, 46) // numeral's foot level with the poster's foot
