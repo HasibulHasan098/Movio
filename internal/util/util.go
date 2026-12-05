@@ -53,7 +53,7 @@ func OpenURL(u string) {
 var DbgOn = os.Getenv("MOVIO_LOG") != ""
 
 // version is stamped at build time (-ldflags "-X main.version=...").
-var Version = "2.2.4"
+var Version = "2.3.0"
 
 func FilterEmpty(s ...string) []string {
 	var o []string

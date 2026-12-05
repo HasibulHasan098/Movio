@@ -63,6 +63,7 @@ func (a *App) layoutPlayer(gtx C) D {
 		}
 		if !pl.paused {
 			a.playingAt.Store(time.Now().Unix())
+			a.prefetchTick(pl)
 		}
 		if pl.sentNow && pl.paused != pl.scrobPaused && pl.dur > 60 { // pause / resume: the only moments the services want to hear about
 			pl.scrobPaused = pl.paused
@@ -417,17 +418,28 @@ func (a *App) toggleFull(pl *PlayerState) {
 }
 
 func (a *App) nextAfter(pl *PlayerState) (int, int, bool) {
-	eps := a.episodeList(pl)
+	return nextEpisode(pl.meta.Videos, pl.r.season, pl.r.episode)
+}
+
+// nextEpisode is the episode after season/episode (the first of the next season at a season's end).
+func nextEpisode(videos []catalog.Video, season, episode int) (int, int, bool) {
+	var eps []catalog.Video
+	for _, v := range videos {
+		if v.Season == season && v.Season > 0 {
+			eps = append(eps, v)
+		}
+	}
+	sort.Slice(eps, func(i, j int) bool { return eps[i].Episode < eps[j].Episode })
 	for i, v := range eps {
-		if v.Episode == pl.r.episode && i+1 < len(eps) {
+		if v.Episode == episode && i+1 < len(eps) {
 			return v.Season, eps[i+1].Episode, true
 		}
 	}
 	// first episode of next season
 	var seasons []int
 	seen := map[int]bool{}
-	for _, v := range pl.meta.Videos {
-		if v.Season > pl.r.season && !seen[v.Season] {
+	for _, v := range videos {
+		if v.Season > season && !seen[v.Season] {
 			seen[v.Season] = true
 			seasons = append(seasons, v.Season)
 		}

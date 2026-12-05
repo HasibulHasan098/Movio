@@ -4,6 +4,14 @@ All notable changes to Movio. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [2.3.0] - 2026-12-05
+
+### Added
+- **Next episodes load instantly.** While a series episode plays, Movio finds and tests the sources of the next two episodes on the source that is playing, and repeats this in every episode.
+
+### Fixed
+- My List no longer runs off the right edge: Watchlist, History and playlists wrap into a grid that fills each line.
+
 ## [2.2.4] - 2026-12-05
 
 ### Fixed

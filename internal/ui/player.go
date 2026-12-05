@@ -21,6 +21,7 @@ type PlayerState struct {
 	segsFor    string
 	devSeeked  bool
 	fracAt     float64 // resume point as a fraction of the length, applied once the length is known
+	prefStage   int  // 0 nothing prefetched, 1 next episodes searched, 2 refreshed near the end
 	scrobPaused bool // the services were told the player is paused
 	sentNow    bool // Trakt was told this title started playing
 	skipID     string // button on offer: "skip", "nextep" or ""

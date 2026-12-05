@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"image"
 	"gioui.org/layout"
 	"movio/internal/catalog"
 	"movio/internal/track"
@@ -20,10 +21,9 @@ func (a *App) pageLibrary(gtx C) D {
 				return inset(gtx, 48, 0, 0, 12, func(gtx C) D { return a.label(gtx, 15, cMut, empty, false, 1) })
 			}
 			cw := catalog.DB.CardWidth()
-			l := a.list("lib-"+id, layout.Horizontal)
-			return inset(gtx, 48, 0, 0, 10, func(gtx C) D {
-				return l.Layout(gtx, len(ms), func(gtx C, k int) D {
-					return inset(gtx, 0, 0, 10, 0, func(gtx C) D { return a.cardX(gtx, ms[k], fmt.Sprintf("lib-%s-%d", id, k), cw, optf(k)) })
+			return inset(gtx, 48, 0, 48, 10, func(gtx C) D {
+				return fillGrid(gtx, dp(gtx, cw+10), len(ms), func(gtx C, k, w int) D {
+					return a.cardX(gtx, ms[k], fmt.Sprintf("lib-%s-%d", id, k), cw, optf(k))
 				})
 			})
 		}
@@ -54,24 +54,23 @@ func (a *App) pageLibrary(gtx C) D {
 			for _, p := range hist {
 				ms = append(ms, p.Mini.Meta())
 			}
-			if len(ms) > 0 { // wide thumbnails with a progress bar, like Netflix's Continue Watching
-					l := a.list("lib-hist", layout.Horizontal)
-					return inset(gtx, 48, 0, 0, 10, func(gtx C) D {
-						return l.Layout(gtx, len(ms), func(gtx C, k int) D {
-							p := hist[k]
-							o := cardOpt{}
-							if p.D > 0 {
-								o.pg = p.T / p.D * 100
-							}
-							rt := route{kind: "watch", typ: p.Mini.Type, id: p.Mini.ID, season: p.Season, episode: p.Episode}
-							o.watch = &rt
-							if p.Season > 0 {
-								o.sub = fmt.Sprintf("S%d · E%d", p.Season, p.Episode)
-							}
-							return inset(gtx, 0, 0, 10, 0, func(gtx C) D { return a.wideCard(gtx, ms[k], fmt.Sprintf("lib-hist-%d", k), o) })
-						})
+			if len(ms) > 0 { // wide thumbnails with a progress bar, wrapped into a grid whose cards fill each line
+				return inset(gtx, 48, 0, 48, 10, func(gtx C) D {
+					return fillGrid(gtx, dp(gtx, catalog.DB.CardWidth()*3/2+40+10), len(ms), func(gtx C, k, w int) D {
+						p := hist[k]
+						o := cardOpt{}
+						if p.D > 0 {
+							o.pg = p.T / p.D * 100
+						}
+						rt := route{kind: "watch", typ: p.Mini.Type, id: p.Mini.ID, season: p.Season, episode: p.Episode}
+						o.watch = &rt
+						if p.Season > 0 {
+							o.sub = fmt.Sprintf("S%d · E%d", p.Season, p.Episode)
+						}
+						return a.wideCardW(gtx, ms[k], fmt.Sprintf("lib-hist-%d", k), o, w)
 					})
-				}
+				})
+			}
 				return strip("hist", ms, func(k int) cardOpt {
 				p := hist[k]
 				o := cardOpt{pg: p.T / p.D * 100}
@@ -109,4 +108,32 @@ func mini2meta(l []catalog.Mini) []catalog.Meta {
 		o = append(o, m.Meta())
 	}
 	return o
+}
+
+// fillGrid lays n items out in lines of as many columns as fit (each at least minCell pixels wide), sharing the
+// line's width equally, so the right edge is never left empty and nothing runs off the window. item gets the width
+// of its card (the cell minus a 10 dp gap).
+func fillGrid(gtx C, minCell, n int, item func(gtx C, k, w int) D) D {
+	cols := max(1, gtx.Constraints.Max.X/max(1, minCell))
+	cell := gtx.Constraints.Max.X / cols
+	gap := dp(gtx, 10)
+	var rows []layout.FlexChild
+	for r := 0; r*cols < n; r++ {
+		r := r
+		rows = append(rows, layout.Rigid(func(gtx C) D {
+			var cells []layout.FlexChild
+			for k := r * cols; k < (r+1)*cols && k < n; k++ {
+				k := k
+				cells = append(cells, layout.Rigid(func(gtx C) D {
+					g := gtx
+					g.Constraints.Min = image.Point{}
+					g.Constraints.Max.X = cell
+					d := inset(g, 0, 0, 0, 12, func(gtx C) D { return item(gtx, k, cell-gap) })
+					return D{Size: image.Pt(cell, d.Size.Y)}
+				}))
+			}
+			return layout.Flex{}.Layout(gtx, cells...)
+		}))
+	}
+	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, rows...)
 }

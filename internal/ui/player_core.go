@@ -74,6 +74,9 @@ func (a *App) startPlayback(pl *PlayerState) {
 	a.inv()
 	go a.loadExtSubs(pl)
 
+	if a.useEpCache(pl) { // the next-episode prefetch already found and tested this episode's sources
+		return
+	}
 	if pl.wantSrc != "" { // the source that worked last time answers alone first: no need to search every server
 		a.searchSources(pl, pl.wantSrc)
 		pl.mu.Lock()
@@ -140,8 +143,12 @@ func (a *App) finishSearch(pl *PlayerState) {
 
 // searchSources asks the providers (only = the one shown under that name; "" = all of them) and waits for them.
 func (a *App) searchSources(pl *PlayerState, only string) {
+	a.searchSourcesTo(pl, only, func(list []*sources.Src) { a.feed(pl, list) })
+}
+
+// searchSourcesTo is searchSources with the results handed to feed (the next-episode prefetch collects them).
+func (a *App) searchSourcesTo(pl *PlayerState, only string, feed func([]*sources.Src)) {
 	var wg sync.WaitGroup
-	feed := func(list []*sources.Src) { a.feed(pl, list) }
 	for _, ad := range catalog.DB.AddonList() {
 		ad := ad
 		if only != "" && ad.Kind != "nuvio" {
