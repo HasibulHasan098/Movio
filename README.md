@@ -34,7 +34,7 @@
 
 Movio is a desktop app for browsing and watching movies, TV series and anime on Windows. It looks like the streaming apps you know (hero banner, Top 10, genre rows, continue watching) but it is a small native program, not a website in a wrapper: the interface and backend are written in Go, video plays in an embedded [mpv](https://mpv.io) player with hardware decoding, and the whole app is one file of about 80 MB that uses roughly 35 MB of memory on the home page.
 
-It is built for people who want a clean, ad-free player with sensible defaults: Movio scores every available source against the title, checks which ones are healthy, and starts the best one automatically.
+It is built for people who want a clean, ad-free player with sensible defaults: Movio scores every available source against the title, checks which ones are healthy, and starts the best one automatically
 
 <p align="center">
   <img src="docs/home.webp" alt="Movio home page with hero banner, Top 10 and rows" width="100%">
