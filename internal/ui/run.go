@@ -134,6 +134,8 @@ func (a *App) loop() error {
 		}
 		switch e := ev.(type) {
 		case app.ConfigEvent:
+			a.maximized = e.Config.Mode == app.Maximized // follows snap, Win+Up and double click too
+			a.inv()
 		case app.Win32ViewEvent:
 			a.hwnd = e.HWND
 			util.Dbg(fmt.Sprintf("HWND %d", e.HWND))
@@ -141,7 +143,7 @@ func (a *App) loop() error {
 			if !a.booted {
 				a.booted = true
 				a.maximized = true
-				winapi.SetMaximized(e.HWND, true) // open "maximized" like a normal app: taskbar stays visible
+				a.w.Option(app.Maximized.Option()) // open truly maximized: the work area, taskbar stays visible
 				if id := os.Getenv("MOVIO_TRAILERTEST"); id != "" {
 					go func() { time.Sleep(2 * time.Second); a.openTrailer(id, "Test") }()
 				}

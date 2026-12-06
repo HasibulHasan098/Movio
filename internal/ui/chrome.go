@@ -10,7 +10,6 @@ import (
 	"image"
 	"image/color"
 	"math"
-	"movio/internal/winapi"
 	"time"
 )
 
@@ -53,8 +52,12 @@ func (a *App) winControls(gtx C, h int) D {
 	return layout.Flex{}.Layout(gtx,
 		btn("wmin", "", cS2, func() { a.perform(system.ActionMinimize) }),
 		btn("wmax", max, cS2, func() {
-			a.maximized = !a.maximized
-			winapi.SetMaximized(a.hwnd, a.maximized)
+			// a real maximize (WS_MAXIMIZE): snapping, Win+Up and the taskbar all know the window is maximized
+			if a.maximized {
+				a.perform(system.ActionUnmaximize)
+			} else {
+				a.perform(system.ActionMaximize)
+			}
 		}),
 		btn("wclose", "", cAcc, func() { a.perform(system.ActionClose) }),
 	)

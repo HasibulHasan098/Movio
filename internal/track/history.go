@@ -113,6 +113,75 @@ func fetchWatched(s Service, full bool) ([]wItem, error) {
 	return out, nil
 }
 
+// PullUpNext asks Trakt for its own Continue Watching list (GET /sync/progress/up_next?intent=continue): for each show
+// the furthest episode you finished and the one to watch next. That is what the Trakt site and apps show, so the show
+// row here is moved to the next episode when it is further along than what this PC has.
+func PullUpNext(want func(Service) bool) (n int, err error) {
+	if !Connected(Trakt) || !want(Trakt) {
+		return 0, nil
+	}
+	var list []struct {
+		Show     entry `json:"show"`
+		Progress struct {
+			At   string `json:"last_watched_at"`
+			Next *struct {
+				Season int `json:"season"`
+				Number int `json:"number"`
+			} `json:"next_episode"`
+			Last *struct {
+				Season int `json:"season"`
+				Number int `json:"number"`
+			} `json:"last_episode"`
+		} `json:"progress"`
+	}
+	if err = call(Trakt, "GET", "/sync/progress/up_next?intent=continue&limit=40", nil, &list); err != nil {
+		return 0, err
+	}
+	catalog.DB.Mu.Lock()
+	defer catalog.DB.Mu.Unlock()
+	pg := catalog.DB.Pd().Progress
+	for _, x := range list {
+		m, ok := x.Show.mini("series")
+		if !ok || x.Progress.Next == nil || x.Progress.Next.Season < 1 {
+			continue
+		}
+		s, e := x.Progress.Next.Season, x.Progress.Next.Number
+		cur, have := pg[m.ID]
+		if have && cur.D > 0 && cur.T/cur.D < 0.95 && !higherEp(s, e, wItem{S: cur.Season, E: cur.Episode}) {
+			continue // a resume point here is at or past it: keep it
+		}
+		if have && cur.Season == s && cur.Episode == e {
+			continue
+		}
+		at := parseTime(x.Progress.At)
+		// a sliver of progress (0.11%) so the show is listed under Continue Watching at the episode that is next
+		p := catalog.Progress{Mini: m, Season: s, Episode: e, T: 11, D: 10000, Frac: true, At: at}
+		pg[m.ID] = p
+		if _, ok := pg[fmt.Sprintf("%s:%d:%d", m.ID, s, e)]; !ok {
+			pg[fmt.Sprintf("%s:%d:%d", m.ID, s, e)] = p
+		}
+		n++
+	}
+	if n > 0 {
+		catalog.DB.Save()
+	}
+	return n, nil
+}
+
+// sameSpot says whether a saved row already sits within a point of the given percentage.
+func sameSpot(p catalog.Progress, pct float64) bool {
+	if p.D <= 0 {
+		return false
+	}
+	cur := p.T / p.D * 100
+	return cur-pct < 1 && pct-cur < 1
+}
+
+// higherEp says whether season s episode e is further along than cur.
+func higherEp(s, e int, cur wItem) bool {
+	return s > cur.S || (s == cur.S && e > cur.E)
+}
+
 func firstNonEmpty(v ...string) string {
 	for _, s := range v {
 		if s != "" {
@@ -135,12 +204,12 @@ func applyWatched(items []wItem) int {
 			pg[it.key()] = catalog.Progress{Mini: it.Mini, Season: it.S, Episode: it.E, T: 1, D: 1, At: it.At}
 			n++
 		}
-		if it.S > 0 && it.At >= newest[it.Mini.ID].At {
-			newest[it.Mini.ID] = it
+		if it.S > 0 && higherEp(it.S, it.E, newest[it.Mini.ID]) {
+			newest[it.Mini.ID] = it // furthest episode wins, not the latest timestamp (bulk-marked plays share dates)
 		}
 	}
-	for id, it := range newest { // the show row points at the latest episode, so "continue" picks up after it
-		if p, ok := pg[id]; !ok || p.At < it.At {
+	for id, it := range newest { // the show row points at the furthest episode, so "continue" picks up after it
+		if p, ok := pg[id]; !ok || p.At < it.At || higherEp(it.S, it.E, wItem{S: p.Season, E: p.Episode}) {
 			pg[id] = catalog.Progress{Mini: it.Mini, Season: it.S, Episode: it.E, T: 1, D: 1, At: it.At}
 		}
 	}
@@ -324,6 +393,12 @@ func SyncAll(force bool) (list, watched int, err error) {
 			perr = e
 		}
 	}
+	if n, e := PullUpNext(want); n > 0 || e != nil {
+		watched += n
+		if perr == nil {
+			perr = e
+		}
+	}
 	if err == nil {
 		err = perr
 	}
@@ -482,6 +557,8 @@ func PullPlayback(want func(Service) bool) (n int, err error) {
 		k := x.w.key()
 		if old, ok := pg[k]; ok && old.At >= x.w.At {
 			continue // this PC knows the title and its row is as new or newer
+		} else if ok && sameSpot(old, x.pct) {
+			continue // same resume point: our own push bumped the service's pause time, adopting it would loop forever
 		}
 		p := catalog.Progress{Mini: x.w.Mini, Season: x.w.S, Episode: x.w.E, At: x.w.At}
 		if x.runM > 0 {
@@ -492,7 +569,7 @@ func PullPlayback(want func(Service) bool) (n int, err error) {
 		}
 		pg[k] = p
 		if x.w.S > 0 { // the show row is what "Continue Watching" lists
-			if cur, ok := pg[x.w.Mini.ID]; !ok || cur.At < x.w.At {
+			if cur, ok := pg[x.w.Mini.ID]; !ok || cur.At < x.w.At || higherEp(x.w.S, x.w.E, wItem{S: cur.Season, E: cur.Episode}) {
 				pg[x.w.Mini.ID] = p
 			}
 		}

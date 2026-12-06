@@ -38,6 +38,22 @@ var (
 	DefaultSimklID     = "d8a53e7e2040ed11b1bf0885f74bcf0fe4d856160c8554798dd171eb33294872" // Movio's Simkl app (public ID, no secret needed)
 )
 
+// Link is the sign-in page with the code already filled in, so the person only has to approve:
+// https://auth.trakt.tv/activate?user_code=XXXX (Trakt) or https://simkl.com/pin/XXXX (Simkl).
+func (d *Device) Link() string {
+	if d == nil || d.Code == "" || strings.Contains(d.URL, d.Code) {
+		if d == nil {
+			return ""
+		}
+		return d.URL
+	}
+	if strings.Contains(d.URL, "simkl") {
+		return strings.TrimRight(d.URL, "/") + "/" + url.PathEscape(d.Code)
+	}
+	u := strings.Replace(d.URL, "://trakt.tv/", "://auth.trakt.tv/", 1)
+	return u + "?user_code=" + url.QueryEscape(d.Code)
+}
+
 func keys(s Service) (id, secret string) {
 	catalog.DB.Mu.Lock()
 	defer catalog.DB.Mu.Unlock()

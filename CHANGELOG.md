@@ -4,6 +4,16 @@ All notable changes to Movio. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [2.3.1] - 2026-12-06
+
+### Fixed
+- Continue Watching no longer shuffles its cards back and forth: ties in the order are broken the same way every time, and a resume point is no longer re-sent to Trakt and re-imported in a loop.
+- Trakt sync now uses Trakt's own Continue Watching list (up next), so a show resumes at the same episode the Trakt site shows. Watched history picks the furthest episode instead of the newest timestamp, and a failed upload shows the service's error instead of "up to date".
+- The window is now truly maximized (snapping, Win+Up and the maximize button agree) instead of being resized by hand.
+
+### Changed
+- Signing in to Trakt or Simkl opens the page with your code already filled in, so you only approve.
+
 ## [2.3.0] - 2026-12-05
 
 ### Added

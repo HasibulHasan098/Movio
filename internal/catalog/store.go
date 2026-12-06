@@ -303,7 +303,8 @@ func (s *Store) Latest(id string) (Progress, bool) {
 	var best Progress
 	ok := false
 	for k, p := range s.Pd().Progress {
-		if (k == id || strings.HasPrefix(k, id+":")) && p.At >= best.At {
+		if (k == id || strings.HasPrefix(k, id+":")) && (!ok || p.At > best.At ||
+			(p.At == best.At && (p.Season > best.Season || (p.Season == best.Season && p.Episode > best.Episode)))) {
 			best, ok = p, true
 		}
 	}
@@ -324,7 +325,20 @@ func (s *Store) History(onlyUnfinished bool) []Progress {
 		}
 		all = append(all, p)
 	}
-	sort.Slice(all, func(i, j int) bool { return all[i].At > all[j].At })
+	// map order is random, so ties (same timestamp) need a fixed tie-break or the rows swap places on every redraw
+	sort.Slice(all, func(i, j int) bool {
+		a, b := all[i], all[j]
+		if a.At != b.At {
+			return a.At > b.At
+		}
+		if a.Mini.ID != b.Mini.ID {
+			return a.Mini.ID < b.Mini.ID
+		}
+		if a.Season != b.Season {
+			return a.Season > b.Season
+		}
+		return a.Episode > b.Episode
+	})
 	seen := map[string]bool{}
 	var out []Progress
 	for _, p := range all {

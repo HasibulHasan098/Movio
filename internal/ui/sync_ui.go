@@ -64,7 +64,7 @@ func (a *App) startLogin(s track.Service) {
 	syncUI.dev[s], syncUI.msg[s] = d, ""
 	syncUI.mu.Unlock()
 	a.inv()
-	util.OpenURL(d.URL)
+	util.OpenURL(d.Link())
 	go func() {
 		for {
 			time.Sleep(time.Duration(d.Interval) * time.Second)
@@ -201,7 +201,7 @@ func (a *App) syncRows(text func(gtx C, t, sub string) D, side func(gtx C, t, su
 				syncUI.mu.Unlock()
 			}
 			if open.Clicked(gtx) && dev != nil {
-				util.OpenURL(dev.URL)
+				util.OpenURL(dev.Link())
 			}
 			if cp.Clicked(gtx) && dev != nil {
 				gtx.Execute(clipboard.WriteCmd{Type: "application/text", Data: io.NopCloser(strings.NewReader(dev.Code))})
