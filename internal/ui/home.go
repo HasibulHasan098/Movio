@@ -71,6 +71,24 @@ func (a *App) pageHome(gtx C) D {
 			})
 		})
 	}
+	a.mu.Lock()
+	fy := append([]row(nil), a.home.fy...)
+	a.mu.Unlock()
+	for i, r := range fy { // rows built from the welcome questions
+		i, r := i, r
+		title := r.title
+		if i == 0 {
+			if n := strings.TrimSpace(catalog.DB.Me().Name); n != "" {
+				title = "Picked for you, " + n
+			}
+		}
+		mine = append(mine, func(gtx C) D {
+			if i == 0 {
+				return a.rowWide(gtx, "fy0", title, r.items, func(int) cardOpt { return cardOpt{} })
+			}
+			return a.rowView(gtx, fmt.Sprint("fy", i), title, r.items, false)
+		})
+	}
 	if len(soon) > 0 {
 		mine = append(mine, func(gtx C) D {
 			var ms []catalog.Meta

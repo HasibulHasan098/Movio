@@ -4,6 +4,16 @@ All notable changes to Movio. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [2.4.0] - 2026-12-08
+
+### Added
+- First-run welcome: asks your name, the kinds of titles, genres (picture tiles) and, optionally, countries, then builds "Picked for you" rows on Home.
+- Every profile has its own name and taste. Adding or switching to a new profile opens the welcome for it.
+- Sharper posters on cards (TMDB w780 / larger metahub art).
+
+### Changed
+- Settings is now a sidebar (Profiles, Playback, Sync, Sources, Data and privacy) with Profiles first, showing each profile's real name and taste.
+
 ## [2.3.1] - 2026-12-06
 
 ### Fixed

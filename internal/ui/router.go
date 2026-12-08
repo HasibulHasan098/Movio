@@ -33,6 +33,7 @@ type homeState struct {
 	heroes  []catalog.Meta
 	heroIdx int
 	heroAt  time.Time
+	fy      []row // "Picked for you" rows built from the welcome answers
 }
 
 type browseState struct {
@@ -56,6 +57,9 @@ type libState struct{}
 type settingsState struct {
 	addon, tmdb, profile widget.Editor
 	tmdbInit             bool
+	pname                widget.Editor // the name field in the profile card
+	pnameFor             string        // which profile the name field currently shows
+	tab                  string        // the section picked in the sidebar
 }
 
 func (a *App) go_(r route) {

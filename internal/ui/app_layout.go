@@ -38,6 +38,15 @@ func (a *App) layoutApp(gtx C) D {
 	if r.kind == "watch" {
 		return a.layoutPlayer(gtx)
 	}
+	if a.obActive() { // first run: the full-screen welcome questions replace the whole app until they are answered
+		a.layoutOnboarding(gtx)
+		a.toastLayout(gtx)
+		return D{Size: gtx.Constraints.Max}
+	}
+	if !a.ob.loadedFY {
+		a.ob.loadedFY = true
+		a.loadForYou()
+	}
 	if a.pl != nil {
 		a.closePlayer()
 	}
@@ -76,7 +85,6 @@ func (a *App) layoutApp(gtx C) D {
 	a.handleKeys(gtx, r)
 	a.toastLayout(gtx)
 	a.layoutUpdate(gtx)
-	a.maybeTour()
 	a.layoutModal(gtx)
 	a.layoutTrailer(gtx)
 	if a.trailer.open {

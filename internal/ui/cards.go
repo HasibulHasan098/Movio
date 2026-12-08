@@ -31,7 +31,7 @@ func (a *App) cardX(gtx C, m catalog.Meta, key string, w int, o cardOpt) D {
 	d := c.Layout(gtx, func(gtx C) D {
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 			layout.Rigid(func(gtx C) D {
-				d := a.cover(gtx, catalog.PosterURL(m.ID, m.Poster), pw, ph, dp(gtx, 16))
+				d := a.cover(gtx, catalog.PosterHD(m.ID, m.Poster), pw, ph, dp(gtx, 16))
 				if glow > 0 { // a light veil marks the card under the pointer (same corners as the picture)
 					paint.FillShape(gtx.Ops, alpha(rgb(255, 255, 255), uint8(26*glow)), gfx.SqClip(gtx.Ops, image.Rectangle{Max: image.Pt(pw, ph)}, dp(gtx, 16)))
 				}

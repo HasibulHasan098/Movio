@@ -45,7 +45,7 @@ var logoPNG []byte
 //go:embed movio.ico
 var icoBytes []byte
 
-var version = "2.3.1"
+var version = "2.4.0"
 
 const uninstallKey = `Software\Microsoft\Windows\CurrentVersion\Uninstall\Movio`
 

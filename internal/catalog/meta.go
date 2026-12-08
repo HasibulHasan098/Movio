@@ -224,9 +224,37 @@ var (
 	bigSem   = make(chan struct{}, 3) // banners get their own lane so a page of posters never holds them up
 )
 
+// PosterURL is the picture for a poster card. TMDB's own poster (what Euthopiar shows) is sharper than metahub's
+// "small" one (a 23 KB webp), so it wins whenever the catalog knows it; otherwise metahub's "medium" JPEG is used.
 func PosterURL(id, fallback string) string {
+	if strings.Contains(fallback, "image.tmdb.org/t/p/") {
+		return fallback
+	}
 	if strings.HasPrefix(id, "tt") {
-		u := "https://images.metahub.space/poster/small/" + id + "/img"
+		u := "https://images.metahub.space/poster/medium/" + id + "/img"
+		if fallback != "" {
+			imu.Lock()
+			posterFallback[u] = fallback
+			imu.Unlock()
+		}
+		return u
+	}
+	return fallback
+}
+
+// PosterHD is the picture for the big poster cards: TMDB's w780 poster (what Euthopiar shows), or metahub's large JPEG
+// when the catalog has no TMDB poster. Small uses (search rows, hero thumbnails) stay on PosterURL.
+func PosterHD(id, fallback string) string {
+	if strings.Contains(fallback, "image.tmdb.org/t/p/") {
+		if i := strings.Index(fallback, "/t/p/w"); i >= 0 {
+			if j := strings.Index(fallback[i+6:], "/"); j > 0 {
+				return fallback[:i] + "/t/p/w780" + fallback[i+6+j:]
+			}
+		}
+		return fallback
+	}
+	if strings.HasPrefix(id, "tt") {
+		u := "https://images.metahub.space/poster/large/" + id + "/img"
 		if fallback != "" {
 			imu.Lock()
 			posterFallback[u] = fallback
@@ -266,8 +294,10 @@ func maxWFor(u string) int {
 		return 1920
 	case strings.Contains(u, "image.tmdb.org/t/p/w500"):
 		return 600
-	case strings.Contains(u, "image.tmdb.org/t/p/w780"):
-		return 800
+	case strings.Contains(u, "image.tmdb.org/t/p/w780"), strings.Contains(u, "/poster/large/"):
+		return 720 // sharp on the biggest cards without holding a full 780 px bitmap for every poster in memory
+	case strings.Contains(u, "/poster/medium/"):
+		return 500
 	case strings.Contains(u, "/background/"):
 		return 640
 	case strings.Contains(u, "/logo/"):

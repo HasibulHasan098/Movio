@@ -48,6 +48,7 @@ type App struct {
 	setting   settingsState
 	pl        *PlayerState
 	modal     modalState
+	ob        obState
 	maximized bool
 	trailer   trailerState
 	upd       updateState

@@ -145,14 +145,25 @@ func tmdbToIMDb(kind string, id int) string {
 	return r.IMDb
 }
 
+func tvOnlyGenre(id int) bool { return id == 10759 || (id >= 10762 && id <= 10768) }
+
 // TMDBBrowse lists titles the way the browse pages show them: most popular first, optionally one genre and year,
 // only titles already released. typ is "movie", "series", "anime" or "all"; pages are 20 titles each.
 func TMDBBrowse(typ, genre, year string, pages int) ([]Meta, error) {
+	return TMDBBrowseLang(typ, genre, year, "", pages)
+}
+
+// TMDBBrowseLang is TMDBBrowse limited to titles whose original language is lang (an ISO 639-1 code such as "ko" or
+// "hi"); "" means any language. Anime is always Japanese, so lang is ignored there.
+func TMDBBrowseLang(typ, genre, year, lang string, pages int) ([]Meta, error) {
 	today := time.Now().Format("2006-01-02")
 	build := func(kind string, extra string) []string {
 		var ps []string
+		if lang != "" && typ != "anime" {
+			extra += "&with_original_language=" + lang
+		}
 		for p := 1; p <= pages; p++ {
-			q := fmt.Sprintf("discover/%s?sort_by=popularity.desc&include_adult=false&vote_count.gte=20&page=%d%s", kind, p, extra)
+			q :=fmt.Sprintf("discover/%s?sort_by=popularity.desc&include_adult=false&vote_count.gte=20&page=%d%s", kind, p, extra)
 			if kind == "movie" {
 				q += "&primary_release_date.lte=" + today
 				if year != "" {
@@ -184,7 +195,9 @@ func TMDBBrowse(typ, genre, year string, pages int) ([]Meta, error) {
 			}
 		}
 		for id, name := range tmdbGenres {
-			if strings.ToLower(name) == g && id < 10000 {
+			// skip the TV-only duplicates (10759, 10762-10768); Family 10751, Romance 10749, War 10752 and Music 10402
+			// are real movie genres even though their ids are large
+			if strings.ToLower(name) == g && !tvOnlyGenre(id) {
 				return fmt.Sprint(id)
 			}
 		}

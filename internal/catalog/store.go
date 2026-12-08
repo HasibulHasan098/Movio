@@ -64,6 +64,36 @@ type ProfileData struct {
 	Progress  map[string]Progress `json:"progress"`
 	Playlists map[string][]Mini   `json:"playlists"`
 	Gone      map[string]int64    `json:"gone,omitempty"` // titles taken off My List on purpose (id -> time), so a sync never brings them back
+	// the welcome answers belong to the profile, so each profile gets its own recommendations
+	Name      string   `json:"name,omitempty"`      // what to call the person
+	Likes     []string `json:"likes,omitempty"`     // genres they picked
+	Kinds     []string `json:"kinds,omitempty"`     // movie | series | anime
+	Langs     []string `json:"langs,omitempty"`     // original-language codes of the countries they like (empty = anywhere)
+	Onboarded bool     `json:"onboarded,omitempty"` // the welcome questions were answered or skipped
+}
+
+// Taste is a read-only copy of a profile's welcome answers.
+type Taste struct {
+	Name                string
+	Likes, Kinds, Langs []string
+	Onboarded           bool
+}
+
+// Me returns the active profile's welcome answers.
+func (s *Store) Me() Taste { return s.TasteOf("") }
+
+// TasteOf returns a profile's welcome answers ("" = the active profile).
+func (s *Store) TasteOf(profile string) Taste {
+	s.Mu.Lock()
+	defer s.Mu.Unlock()
+	if profile == "" {
+		profile = s.Profile
+	}
+	d := s.Data[profile]
+	if d == nil {
+		return Taste{}
+	}
+	return Taste{d.Name, append([]string(nil), d.Likes...), append([]string(nil), d.Kinds...), append([]string(nil), d.Langs...), d.Onboarded}
 }
 
 type Store struct {
@@ -77,6 +107,11 @@ type Store struct {
 	SourceHits        map[string]int          `json:"sourceHits"` // how many times each provider played: the top one is tried first
 	TMDB              string                  `json:"tmdbKey"`
 	Setup             bool                    `json:"setup"`
+	OldName           string                  `json:"name,omitempty"` // legacy (v2.3.x builds): moved into the active profile on load
+	OldLikes          []string                `json:"likes,omitempty"`
+	OldKinds          []string                `json:"kinds,omitempty"`
+	OldLangs          []string                `json:"langs,omitempty"`
+	OldOnboarded      bool                    `json:"onboarded,omitempty"`
 	SourcesCustomised bool                    `json:"sourcesCustomised"`
 	Migrated          int                     `json:"migrated"`
 	Addons            []Addon                 `json:"addons"`
@@ -113,6 +148,11 @@ func (s *Store) Load() {
 	}
 	if s.Data == nil {
 		s.Data = map[string]*ProfileData{}
+	}
+	if s.OldOnboarded || s.OldName != "" || len(s.OldLikes) > 0 {
+		d := s.Pd()
+		d.Name, d.Likes, d.Kinds, d.Langs, d.Onboarded = s.OldName, s.OldLikes, s.OldKinds, s.OldLangs, s.OldOnboarded
+		s.OldName, s.OldLikes, s.OldKinds, s.OldLangs, s.OldOnboarded = "", nil, nil, nil, false
 	}
 	if s.Size == "" {
 		s.Size = "balanced"
