@@ -254,6 +254,8 @@ fun BrowseGridScreen(title: String, key: String, m: AppModel, bottomPad: android
 @Composable
 private fun DownloadRow(m: AppModel, x: Downloads.Item, inFolder: Boolean = false) {
     Downloads.version // every change of any download redraws the row: the bar and numbers move live
+    var askDelete by remember { androidx.compose.runtime.mutableStateOf(false) }
+    if (askDelete) ConfirmRemove(if (x.done) "Delete this download?" else "Cancel and delete this download?", "\u201C${x.mini.name}\u201D will be removed from your phone\u2019s storage. You can download it again later.", { askDelete = false }) { Downloads.remove(x.id); m.message = "Removed"; askDelete = false }
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val title = if (inFolder) "${x.episode}. ${x.epTitle.ifBlank { "Episode ${x.episode}" }}" else x.mini.name + if (x.season > 0) " \u00B7 S${x.season} E${x.episode}" else ""
     val sub = when (x.state) {
@@ -274,8 +276,20 @@ private fun DownloadRow(m: AppModel, x: Downloads.Item, inFolder: Boolean = fals
         }
         if (x.state == "downloading" || x.state == "queued") Box(Modifier.size(40.dp).focusRing(20.dp).clip(SquircleShape(20.dp)).clickable { Downloads.pause(x) }, contentAlignment = Alignment.Center) { Ico("pause", 22.dp, C.ink) }
         else if (!x.done) Box(Modifier.size(40.dp).focusRing(20.dp).clip(SquircleShape(20.dp)).clickable { Downloads.resume(ctx, x) }, contentAlignment = Alignment.Center) { Ico("arrow-down", 22.dp, C.ink) }
-        Box(Modifier.size(40.dp).focusRing(20.dp).clip(SquircleShape(20.dp)).clickable { Downloads.remove(x.id); m.message = "Removed" }, contentAlignment = Alignment.Center) { Ico("trash-bin", 22.dp, C.dim) }
+        Box(Modifier.size(40.dp).focusRing(20.dp).clip(SquircleShape(20.dp)).clickable { askDelete = true }, contentAlignment = Alignment.Center) { Ico("trash-bin", 22.dp, C.dim) }
     }
+}
+
+/** A warning before something is erased from the phone: it says what goes, and Delete is red. */
+@Composable
+fun ConfirmRemove(title: String, text: String, onCancel: () -> Unit, onConfirm: () -> Unit) {
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onCancel, containerColor = C.surface,
+        title = { Text(title, color = C.ink) },
+        text = { Text(text, color = C.dim) },
+        confirmButton = { androidx.compose.material3.TextButton(onConfirm) { Text("Delete", color = C.accent, fontWeight = FontWeight.Bold) } },
+        dismissButton = { androidx.compose.material3.TextButton(onCancel) { Text("Cancel", color = C.ink) } },
+    )
 }
 
 /** One folder per series: the poster and name and how many episodes are saved. Tap it to open its own page with the seasons. */
@@ -305,6 +319,8 @@ fun SavedSeriesScreen(m: AppModel, id: String) {
     val all = Downloads.all().filter { it.mini.id == id && it.season > 0 }
     if (all.isEmpty()) { LaunchedEffect(Unit) { m.back() }; return }
     val first = all.first()
+    var askDeleteAll by remember { androidx.compose.runtime.mutableStateOf(false) }
+    if (askDeleteAll) ConfirmRemove("Delete all downloads of this series?", "All ${all.size} saved episode${if (all.size == 1) "" else "s"} of \u201C${first.mini.name}\u201D will be removed from your phone\u2019s storage.", { askDeleteAll = false }) { Downloads.removeSeries(id); m.message = "Removed ${first.mini.name}"; askDeleteAll = false; m.back() }
     val seasons = all.map { it.season }.distinct().sorted()
     var season by androidx.compose.runtime.saveable.rememberSaveable(id) { androidx.compose.runtime.mutableIntStateOf(seasons.first()) }
     if (season !in seasons) season = seasons.first()
@@ -318,7 +334,7 @@ fun SavedSeriesScreen(m: AppModel, id: String) {
                     Text(first.mini.name, color = C.ink, fontSize = 22.sp, fontWeight = FontWeight.Black, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                     Text("$done of ${all.size} episode${if (all.size == 1) "" else "s"} saved", color = C.dim, fontSize = 12.sp)
                 }
-                Box(Modifier.size(44.dp).focusRing(22.dp).clip(SquircleShape(22.dp)).clickable { Downloads.removeSeries(id); m.message = "Removed ${first.mini.name}"; m.back() }, contentAlignment = Alignment.Center) { Ico("trash-bin", 24.dp, C.dim) }
+                Box(Modifier.size(44.dp).focusRing(22.dp).clip(SquircleShape(22.dp)).clickable { askDeleteAll = true }, contentAlignment = Alignment.Center) { Ico("trash-bin", 24.dp, C.dim) }
             }
         }
         item {
