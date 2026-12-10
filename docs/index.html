@@ -271,7 +271,7 @@ details p{padding:0 0 18px;color:var(--mut);max-width:66ch;font-size:16px}
 </style>
 
 <div class="pbar" id="pbar"></div>
-<div class="ann" id="ann"><b>NEW</b><span>Movio 3.1 makes Android TV easier to use with a remote</span><a href="https://github.com/HasibulHasan098/Movio/releases/tag/v3.1.0">Read notes <span>→</span></a><button type="button" id="annx" aria-label="Dismiss announcement">×</button></div>
+<div class="ann" id="ann"><b>NEW</b><span>Movio 3.2.0: put Movio on your TV from your phone</span><a href="https://github.com/HasibulHasan098/Movio/releases/tag/v3.2.0">Read notes <span>→</span></a><button type="button" id="annx" aria-label="Dismiss announcement">×</button></div>
 <header class="top" id="top">
   <a class="brand" href="#hero"><img src="img/logo.png" alt="" width="30" height="30">Movio<small data-ver></small></a>
   <nav aria-label="Sections"><a href="#windows">Windows</a><a href="#android">Android</a><a href="#sources">Sources</a><a href="#get">Download</a><a href="#faq">FAQ</a></nav>
@@ -387,6 +387,9 @@ details p{padding:0 0 18px;color:var(--mut);max-width:66ch;font-size:16px}
     <h2>Latest updates</h2>
     <div class="drows" style="margin-top:20px">
       <div class="sep"></div>
+      <div class="urow"><time datetime="2026-12-10">Dec 10, 2026</time><h4>3.2.0: Put Movio on your TV from your phone</h4><a class="btn pill" href="https://github.com/HasibulHasan098/Movio/releases/tag/v3.2.0">Read notes</a></div>
+      <div class="urow"><time datetime="2026-12-10">Dec 10, 2026</time><h4>3.1.2: A more comfortable details page on Android TV</h4><a class="btn pill" href="https://github.com/HasibulHasan098/Movio/releases/tag/v3.1.2">Read notes</a></div>
+      <div class="urow"><time datetime="2026-12-10">Dec 10, 2026</time><h4>3.1.1: A small fix for Android downloads</h4><a class="btn pill" href="https://github.com/HasibulHasan098/Movio/releases/tag/v3.1.1">Read notes</a></div>
       <div class="urow"><time datetime="2026-12-10">Dec 10, 2026</time><h4>3.1.0: Android TV remote fixes</h4><a class="btn pill" href="https://github.com/HasibulHasan098/Movio/releases/tag/v3.1.0">Read notes</a></div>
       <div class="urow"><time datetime="2026-12-10">Dec 10, 2026</time><h4>3.0.0: Movio for Android and Android TV</h4><a class="btn pill" href="https://github.com/HasibulHasan098/Movio/releases/tag/v3.0.0">Read notes</a></div>
       <div class="sep"></div>
@@ -458,6 +461,29 @@ details p{padding:0 0 18px;color:var(--mut);max-width:66ch;font-size:16px}
   /* announcement bar */
   var ann=$('#ann'); $('#annx').addEventListener('click',function(){ann.classList.add('off');document.body.classList.add('noann')});
 
+  /* the announcement and the update list come from the GitHub releases, so a new release shows up here by itself */
+  (function(){
+    var API='https://api.github.com/repos/HasibulHasan098/Movio/releases?per_page=12', KEY='movio-releases-1', MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+    function head(b){ var ls=(b||'').replace(/^\uFEFF/,'').split(/\r?\n/);
+      for(var i=0;i<ls.length;i++){ var l=ls[i].trim(); if(!l||l.charAt(0)==='#') continue;
+        l=l.replace(/^[-*]\s+/,'').replace(/\*\*|__|`/g,'').replace(/\[([^\]]+)\]\([^)]*\)/g,'$1');
+        var k=l.search(/[.!?](\s|$)/); if(k>0) l=l.slice(0,k);
+        if(l.length>90) l=l.slice(0,87).replace(/\s+\S*$/,'')+'\u2026';
+        return l }
+      return '' }
+    function render(rs){
+      rs=rs.filter(function(r){return !r.draft&&!r.prerelease&&/^v\d/.test(r.tag_name)}).slice(0,8); if(!rs.length) return;
+      var rows=$('#updates .drows'), out='<div class="sep"></div>', last='';
+      rs.forEach(function(r){ var d=new Date(r.published_at), iso=r.published_at.slice(0,10), label=MON[d.getUTCMonth()]+' '+d.getUTCDate()+', '+d.getUTCFullYear(), v=r.tag_name.slice(1), h=head(r.body);
+        if(last&&last!==iso) out+='<div class="sep"></div>'; last=iso;
+        out+='<div class="urow"><time datetime="'+iso+'">'+label+'</time><h4>'+esc(v+(h?': '+h:''))+'</h4><a class="btn pill" href="'+esc(r.html_url)+'">Read notes</a></div>' });
+      rows.innerHTML=out+'<div class="sep"></div>';
+      var n=rs[0], h0=head(n.body), sp=$('#ann span'), a=$('#ann a');
+      if(sp) sp.textContent='Movio '+n.tag_name.slice(1)+(h0?': '+h0:''); if(a) a.href=n.html_url }
+    try{ var c=JSON.parse(localStorage.getItem(KEY)||'null'); if(c&&Date.now()-c.t<1800000){ render(c.d); return } }catch(e){}
+    fetch(API,{headers:{Accept:'application/vnd.github+json'}}).then(function(r){return r.ok?r.json():Promise.reject()}).then(function(d){ try{localStorage.setItem(KEY,JSON.stringify({t:Date.now(),d:d.map(function(r){return {tag_name:r.tag_name,published_at:r.published_at,html_url:r.html_url,body:(r.body||'').slice(0,600),draft:r.draft,prerelease:r.prerelease}})}))}catch(e){} render(d) }).catch(function(){});
+  })();
   /* reveal on view, count-ups */
   function countUp(root){ $$('[data-count]',root).forEach(function(el){ if(el.dataset.done) return; el.dataset.done=1;
     var to=parseFloat(el.dataset.count), t0=performance.now();
