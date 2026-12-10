@@ -4,6 +4,13 @@ All notable changes to Movio. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [3.2.0] - 2026-12-10
+
+Put Movio on your TV from your phone. The Windows app is unchanged.
+
+### Added
+- **Install on TV (Android phone).** Settings, Install on TV finds a TV on your Wi-Fi, pairs with the code the TV shows, then sends this phone's copy of Movio to the TV and opens it. No computer needed. Turn on Wireless debugging (older TVs: Network debugging) in the TV's Developer options once. You can also type the TV's address. The page is hidden on a TV.
+
 ## [3.1.2] - 2026-12-10
 
 A more comfortable details page on Android TV. The Windows app is unchanged.

@@ -4,3 +4,10 @@
 -keep class com.dokar.quickjs.** { *; }
 -keepclasseswithmembernames class * { native <methods>; }
 -dontwarn **
+
+# Install on TV (Settings): the ADB client talks to the TV with reflection-free but protocol-heavy code; keep it whole
+-keep class com.flyfishxu.kadb.** { *; }
+-dontwarn org.conscrypt.**
+-dontwarn org.bouncycastle.**
+-dontwarn java.awt.**
+-dontwarn javax.swing.**

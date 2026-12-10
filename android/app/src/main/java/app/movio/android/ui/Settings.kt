@@ -70,6 +70,7 @@ private enum class Page(val title: String, val sub: String, val icon: String, va
     Appearance("Appearance", "Liquid glass look", "magic-star", "General", "appearance look style theme liquid glass blur frosted transparent ui design"),
     Sources("Sources", "Provider repositories", "box", "General", "providers repositories manifest scrapers plugins add link reset"),
     Sync("Sync", "Trakt and Simkl", "refresh-2", "General", "sync trakt simkl account sign in connect watched history list scrobble"),
+    TvInstall("Install on TV", "Put Movio on your TV over Wi-Fi", "monitor", "General", "tv television install sideload apk adb wifi wi-fi wireless debugging pair code android tv send app phone"),
     Profiles("Profiles", "Who is watching and what they like", "profile-2user", "Library", "profiles profile user who watching taste update recommendations picked for you welcome name add switch delete"),
     Data("Backup & data", "Save, restore or clear your lists", "folder-cloud", "Library", "backup restore export import clear delete history watchlist my list progress resume"),
     Storage("Storage & cache", "Clear downloaded images and streams", "folder-2", "Advanced", "cache storage clear images scripts disk space downloads torrent p2p"),
@@ -199,7 +200,7 @@ private fun PageHeader(title: String, onBack: () -> Unit) {
 @Composable
 private fun Hub(m: AppModel, bottomPad: Dp, open: (Page) -> Unit) {
     var q by rememberSaveable { mutableStateOf("") }
-    val hits = remember(q) { val s = q.trim().lowercase(); if (s.isEmpty()) emptyList() else Page.entries.filter { (it.title + " " + it.sub + " " + it.words).lowercase().contains(s) } }
+    val hits = remember(q) { val s = q.trim().lowercase(); if (s.isEmpty()) emptyList() else Page.entries.filter { (it != Page.TvInstall || !Glass.tv) && (it.title + " " + it.sub + " " + it.words).lowercase().contains(s) } }
     val ctx = LocalContext.current
     val version = remember { runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull().orEmpty() }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = bottomPad + 24.dp)) {
@@ -227,6 +228,7 @@ private fun Hub(m: AppModel, bottomPad: Dp, open: (Page) -> Unit) {
         } else {
             var last = ""
             for (p in Page.entries) {
+                if (p == Page.TvInstall && Glass.tv) continue // a TV cannot install onto itself
                 if (p.group != last) { last = p.group; val g = p.group; item(key = "g$g") { Section(g) } }
                 item(key = p.name) { HubRow(p.icon, p.title, p.sub) { open(p) } }
             }
@@ -356,6 +358,7 @@ private fun Sub(m: AppModel, p: Page, bottomPad: Dp, onBack: () -> Unit) {
                         Pill(if (Sync.syncing) "Syncing\u2026" else "Sync now", false) { if (Sync.anyConnected()) Sync.syncNow() else Sync.lastMessage = "Connect Trakt or Simkl first" }
                     })
                 }
+                Page.TvInstall -> TvInstallPage(m, ctx)
                 Page.Profiles -> {
                     @Suppress("UNUSED_VARIABLE") val lv = m.listVersion
                     var newName by remember { mutableStateOf("") }
@@ -464,4 +467,89 @@ private fun fmt(b: Long): String = when {
     b >= 1L shl 20 -> "%.1f MB".format(b / 1048576.0)
     b >= 1L shl 10 -> "%d KB".format(b shr 10)
     else -> "$b B"
+}
+
+// ------------------------------------------------------------------ install on TV
+
+/** Puts Movio on a TV from this phone: find the TV on Wi-Fi, pair with its code if it asks, send this phone's copy of Movio. Only the buttons are tappable. */
+@Composable
+private fun TvInstallPage(m: AppModel, ctx: Context) {
+    val ti = app.movio.android.data.TvInstall
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var code by remember { mutableStateOf("") }
+    var addr by remember { mutableStateOf("") }
+    var pairing by remember { mutableStateOf<app.movio.android.data.TvInstall.Found?>(null) }
+    androidx.compose.runtime.DisposableEffect(Unit) { ti.startScan(ctx); onDispose { ti.stopScan() } }
+    val card = Modifier.fillMaxWidth().padding(horizontal = SIDE).clip(SquircleShape(24.dp)).background(C.surface).padding(18.dp)
+    fun install(host: String, port: Int) { if (!ti.busy) scope.launch { ti.install(ctx, host, port).onSuccess { m.message = "Movio is on your TV" } } }
+
+    Text("Send Movio from this phone to your TV over Wi-Fi. Set the TV up once, then it takes a minute.", color = C.dim, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(horizontal = SIDE, vertical = 12.dp))
+
+    // 1. what to do on the TV: plain text, not buttons
+    Column(card, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Text("On the TV", color = C.ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        for ((n, s) in listOf(
+            "Open Settings, Device preferences, About. Press Build 7 times.",
+            "Go back and open Developer options. Turn on Wireless debugging (older TVs: Network debugging).",
+            "If the TV offers Pair device with pairing code, choose it and leave that screen open.",
+        ).withIndex()) {
+            Row(verticalAlignment = Alignment.Top) {
+                Box(Modifier.size(24.dp).clip(SquircleShape(12.dp)).background(C.ink), contentAlignment = Alignment.Center) { Text("${n + 1}", color = C.onInk, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                Text(s, color = C.ink, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(start = 12.dp).weight(1f))
+            }
+        }
+    }
+
+    // 2. the TVs that answered, each with its own button
+    Row(Modifier.fillMaxWidth().padding(horizontal = SIDE).padding(top = 26.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text("TVs on your Wi-Fi", color = C.ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+        Pill(if (ti.scanning) "Looking\u2026" else "Look again", false) { ti.startScan(ctx) }
+    }
+    if (ti.found.isEmpty()) Text(if (ti.scanning) "Looking for TVs\u2026" else "No TV found yet. Finish the steps above, or type the address below.", color = C.dim, fontSize = 13.sp, modifier = Modifier.padding(horizontal = SIDE, vertical = 6.dp))
+    for (f in ti.found) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = SIDE, vertical = 6.dp).clip(SquircleShape(22.dp)).background(C.surface).padding(start = 18.dp, end = 10.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Ico("monitor", 24.dp, C.ink)
+            Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                Text(f.name, color = C.ink, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(if (f.pairing) "${f.host} \u00B7 waiting for its pairing code" else "${f.host} \u00B7 ready", color = C.dim, fontSize = 12.sp)
+            }
+            if (f.pairing) Pill("Enter code", false) { pairing = f; code = "" } else Pill(if (ti.busy) "Working\u2026" else "Install", true) { install(f.host, f.port) }
+        }
+    }
+
+    // pairing code, only while a TV is waiting for it
+    pairing?.let { p ->
+        Column(card, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("Pairing code for ${p.name}", color = C.ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Text("Type the 6 digits the TV shows.", color = C.dim, fontSize = 13.sp)
+            InstallField(code, "123456", true) { code = it.filter { c -> c.isDigit() }.take(6) }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Pill(if (ti.busy) "Pairing\u2026" else "Pair", true) { if (!ti.busy && code.length == 6) scope.launch { ti.pair(ctx, p.host, p.port, code).onSuccess { pairing = null; code = ""; ti.startScan(ctx) } } }
+                Pill("Cancel", false) { pairing = null; code = "" }
+            }
+        }
+    }
+
+    // 3. or type it
+    Text("Or type the TV address", color = C.ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = SIDE).padding(top = 26.dp, bottom = 4.dp))
+    Text("Like 192.168.1.20. Add the port if the TV shows one, like 192.168.1.20:41263.", color = C.dim, fontSize = 13.sp, modifier = Modifier.padding(horizontal = SIDE, vertical = 4.dp))
+    Box(Modifier.padding(horizontal = SIDE, vertical = 8.dp)) { InstallField(addr, "192.168.1.20", false) { addr = it } }
+    Row(Modifier.padding(horizontal = SIDE)) {
+        Pill(if (ti.busy) "Working\u2026" else "Install on this TV", true) { val hp = ti.parse(addr); if (hp == null) m.message = "Type the TV address first" else install(hp.first, hp.second) }
+    }
+
+    // what is happening
+    if (ti.status.isNotBlank()) Column(Modifier.padding(top = 22.dp).then(card)) {
+        Text(if (ti.done) "Done" else if (ti.busy) "Working" else "Message", color = C.ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        Text(ti.status, color = C.dim, fontSize = 13.sp, lineHeight = 19.sp, modifier = Modifier.padding(top = 4.dp))
+    }
+    Text("The first time, the TV asks Allow USB debugging. Choose Always allow and press Allow with its remote.", color = C.dim, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(horizontal = SIDE, vertical = 16.dp))
+}
+@Composable
+private fun InstallField(value: String, hint: String, number: Boolean, onChange: (String) -> Unit) {
+    Box(Modifier.fillMaxWidth().height(48.dp).clip(SquircleShape(24.dp)).border(1.dp, C.surface2, SquircleShape(24.dp)).padding(horizontal = 18.dp), contentAlignment = Alignment.CenterStart) {
+        if (value.isEmpty()) Text(hint, color = C.dim, fontSize = 15.sp)
+        BasicTextField(value, onChange, singleLine = true, textStyle = TextStyle(color = C.ink, fontSize = 16.sp), cursorBrush = SolidColor(C.ink), modifier = Modifier.fillMaxWidth(),
+            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = if (number) androidx.compose.ui.text.input.KeyboardType.NumberPassword else androidx.compose.ui.text.input.KeyboardType.Uri))
+    }
 }

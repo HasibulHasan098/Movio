@@ -11,8 +11,8 @@ android {
         applicationId = "app.movio.android"
         minSdk = 26
         targetSdk = 35
-        versionCode = 30102
-        versionName = "3.1.2"
+        versionCode = 30200
+        versionName = "3.2.0"
         ndk { abiFilters += listOf("arm64-v8a") } // the Go ranking library is built for 64-bit ARM
     }
     buildTypes {
@@ -41,6 +41,7 @@ dependencies {
     implementation("io.github.kyant0:backdrop:1.0.6") // liquid glass (Settings > Appearance)
     implementation("com.github.HasibulHasan098:IconTreeKotlin:1.1.0")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("com.flyfishxu:kadb:2.1.1") // talks ADB to a TV over Wi-Fi: Settings > Install on TV
     implementation("io.github.dokar3:quickjs-kt:1.0.0-alpha13")
     implementation("androidx.media3:media3-exoplayer:1.8.0")
     implementation("androidx.media3:media3-exoplayer-hls:1.8.0")
