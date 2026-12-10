@@ -4,6 +4,18 @@ All notable changes to Movio. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [3.1.2] - 2026-12-10
+
+A more comfortable details page on Android TV. The Windows app is unchanged.
+
+### Fixed
+- **Play was missing on some TV and landscape screens.** The details page was a fixed height, so on a short screen the buttons fell off the bottom. It now grows to fit.
+
+### Changed
+- **The side rail stays visible on the details page** on TV and in landscape.
+- **Smaller text and buttons** on the TV details page, and no Trailer button there.
+- **A Back button** at the top left of the TV details page, which the remote can focus.
+
 ## [3.1.1] - 2026-12-10
 
 A small fix for Android downloads. The Windows app is unchanged.
