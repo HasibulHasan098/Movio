@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -107,7 +109,7 @@ private fun About(d: Meta) {
         if (d.isSeries) d.videos.map { it.season }.filter { it > 0 }.distinct().size.takeIf { it > 0 }?.let { add("Seasons" to it.toString()) }
     }
     if (d.description.isBlank() && d.rating.isBlank() && d.genres.isEmpty() && facts.isEmpty()) return
-    Column(Modifier.padding(horizontal = SIDE).padding(top = 22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.then(if (isTv()) Modifier.widthIn(max = 980.dp).padding(horizontal = 40.dp) else Modifier.padding(horizontal = SIDE)).padding(top = 22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Tile(Modifier.fillMaxWidth()) {
             Caption("Story")
             Text(d.description.ifBlank { "No description yet." }, color = Color(0xFFE4E0D8), fontSize = 15.sp, lineHeight = 22.sp, modifier = Modifier.padding(top = 10.dp))
@@ -176,9 +178,60 @@ private fun EpisodeRow(m: AppModel, d: Meta, v: Video, onDownload: () -> Unit) {
     }
 }
 
+/** The television title page: backdrop across the screen, the title, facts and story on the left, big buttons in a row the remote can walk. */
 @Composable
-fun TitleScreen(m: AppModel, base: Meta) {
-    val d = m.detail?.takeIf { it.id == base.id } ?: base
+private fun TvHero(m: AppModel, d: Meta, art: String, resume: Boolean, saved: Boolean, onPlaylist: () -> Unit, onTrailer: () -> Unit, onDownload: () -> Unit) {
+    val h = LocalConfiguration.current.screenHeightDp.dp * 0.8f
+    val fr = remember { androidx.compose.ui.focus.FocusRequester() }
+    androidx.compose.runtime.LaunchedEffect(d.id) { runCatching { fr.requestFocus() } }
+    val bg = d.background.ifBlank { art }
+    Box(Modifier.fillMaxWidth().height(h)) {
+        AsyncImage(bg, d.name, contentScale = ContentScale.Crop, alignment = Alignment.TopEnd, modifier = Modifier.fillMaxSize())
+        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to C.bg, 0.5f to C.bg.copy(alpha = .82f), 0.85f to Color.Transparent)))
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.6f to Color.Transparent, 1f to C.bg)))
+        Column(Modifier.align(Alignment.BottomStart).fillMaxWidth(0.52f).padding(start = 56.dp, bottom = 28.dp)) {
+            TitleLogo(d, 420.dp, 120.dp, 44.sp)
+            val parts = buildList {
+                if (d.rating.isNotBlank()) add("IMDb ${d.rating}")
+                if (d.year.isNotBlank()) add(d.year.take(9))
+                if (d.runtime.isNotBlank()) add(d.runtime)
+                addAll(d.genres.take(3))
+            }
+            Text(parts.joinToString("  ·  "), color = Color(0xFFE5E5E5), fontSize = 18.sp, modifier = Modifier.padding(top = 14.dp))
+            if (d.description.isNotBlank()) Text(d.description, color = Color(0xFFE4E0D8), fontSize = 18.sp, lineHeight = 26.sp, maxLines = 4, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 12.dp))
+            Row(Modifier.padding(top = 24.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    Modifier.height(56.dp).focusRequester(fr).focusRing(28.dp).clip(SquircleShape(28.dp)).background(Color.White).clickable {
+                        if (!d.isSeries) m.play(d) else nextEpisode(m, d)?.let { (s, e) -> m.play(d, s, e) } ?: run { m.message = "No episodes found" }
+                    }.padding(horizontal = 30.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Ico("play", 26.dp, Color.Black)
+                    Text(if (resume) "Resume" else "Play", color = Color.Black, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 10.dp))
+                }
+                @Composable fun Pill(icon: String, label: String, onClick: () -> Unit) = Row(
+                    Modifier.height(56.dp).focusRing(28.dp).clip(SquircleShape(28.dp)).background(C.surface2).clickable(onClick = onClick).padding(horizontal = 22.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Ico(icon, 24.dp, C.ink)
+                    Text(label, color = C.ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 9.dp))
+                }
+                Pill(if (saved) "tick-circle" else "add", if (saved) "In list" else "My list") { m.toggleList(d.mini()) }
+                if (d.trailer.isNotBlank()) Pill("youtube", "Trailer", onTrailer)
+                Pill("music-playlist", "Playlist", onPlaylist)
+                if (!d.isSeries) {
+                    val dl = Downloads.version.let { Downloads.find(d.id, 0, 0) }
+                    Pill(if (dl != null && dl.done) "tick-circle" else "arrow-down", if (dl == null) "Download" else if (dl.done) "Saved" else "Saving") {
+                        if (dl != null && dl.done) m.playSaved(dl) else if (dl == null) onDownload() else m.message = "Already saving"
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun TitleScreen(m: AppModel, base: Meta) {    val d = m.detail?.takeIf { it.id == base.id } ?: base
     val ctx = LocalContext.current
     val seasons = remember(d) { d.videos.map { it.season }.filter { it >= 0 }.distinct().sortedBy { if (it == 0) 999 else it } }
     var season by remember(d.id, seasons.size) { mutableIntStateOf(m.store.latest(d.id)?.season?.takeIf { it in seasons && it > 0 } ?: seasons.firstOrNull { it > 0 } ?: seasons.firstOrNull() ?: 1) }
@@ -198,6 +251,7 @@ fun TitleScreen(m: AppModel, base: Meta) {
     Box(Modifier.fillMaxSize()) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 40.dp)) {
             item(key = "hero") {
+                if (isTv()) { TvHero(m, d, art, resume, saved, { playlistFor = true }, { trailerOpen = true }) { dlFor = 0 to 0 }; return@item }
                 // the poster is recorded as its own layer; the buttons over it are its siblings, so their lens really bends the poster
                 val heroLayer = com.kyant.backdrop.backdrops.rememberLayerBackdrop()
                 Box(Modifier.fillMaxWidth().height(h)) {
@@ -273,6 +327,6 @@ fun TitleScreen(m: AppModel, base: Meta) {
         if (trailerOpen) TrailerDialog(d.trailer, d.name, { open("https://www.youtube.com/watch?v=${d.trailer}") }) { trailerOpen = false }
         dlFor?.let { (s, e) -> DownloadSheet(m, d, s, e) { dlFor = null } }
         dlAll?.let { (s, list) -> DownloadSheet(m, d, s, list.first(), allEps = list) { dlAll = null } }
-        GlassOverlay("back") { Box(Modifier.align(Alignment.TopStart).statusBarsPadding().padding(start = 10.dp, top = 6.dp).size(44.dp).glass(22.dp, Color.Black.copy(alpha = .45f), strength = 0.5f).clickable { m.back() }, contentAlignment = Alignment.Center) { Ico("arrow-left", 26.dp, C.ink) } }
+        if (!isTv()) GlassOverlay("back") { Box(Modifier.align(Alignment.TopStart).statusBarsPadding().padding(start = 10.dp, top = 6.dp).size(44.dp).glass(22.dp, Color.Black.copy(alpha = .45f), strength = 0.5f).clickable { m.back() }, contentAlignment = Alignment.Center) { Ico("arrow-left", 26.dp, C.ink) } }
     }
 }

@@ -57,11 +57,19 @@ import com.kyant.backdrop.effects.vibrancy
  */
 object Glass {
     /** Lens refraction uses a RuntimeShader: Android 13 and newer. */
-    val supported = Build.VERSION.SDK_INT >= 33
+    val supported get() = !tv && Build.VERSION.SDK_INT >= 33
+    /** A real television: glass is off for good there (costly to redraw, and not worth it on a big screen). Set once at start. */
+    var tv = false
+    private var onRaw by mutableStateOf(false)
+    private var playerRaw by mutableStateOf(false)
     /** Glass in the app screens. */
-    var on by mutableStateOf(false)
+    var on: Boolean
+        get() = onRaw && !tv
+        set(v) { onRaw = v }
     /** Glass in the player (its controls and panels). Chosen separately. */
-    var player by mutableStateOf(false)
+    var player: Boolean
+        get() = playerRaw && !tv
+        set(v) { playerRaw = v }
 }
 
 /** True inside the player screen, so glass there follows its own setting. */

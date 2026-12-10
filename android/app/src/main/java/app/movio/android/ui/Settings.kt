@@ -266,11 +266,11 @@ private fun Sub(m: AppModel, p: Page, bottomPad: Dp, onBack: () -> Unit) {
                 Page.Appearance -> {
                     var glass by remember { mutableStateOf(Glass.on) }
                     Section("Style")
-                    ToggleRow("Glass in the app", if (Glass.supported) "Glass bars, buttons and sheets across Home, Movies, Series, My List and the title page." else "Needs Android 13 or newer. This phone runs Android ${android.os.Build.VERSION.RELEASE}.", glass && Glass.supported) {
+                    ToggleRow("Glass in the app", if (Glass.supported) "Glass bars, buttons and sheets across Home, Movies, Series, My List and the title page." else if (Glass.tv) "Not available on Android TV." else "Needs Android 13 or newer. This phone runs Android ${android.os.Build.VERSION.RELEASE}.", glass && Glass.supported) {
                         if (Glass.supported) { glass = it; Glass.on = it; Prefs.setGlass(ctx, it) } else m.message = "Liquid glass needs Android 13 or newer"
                     }
                     var gp by remember { mutableStateOf(Glass.player) }
-                    ToggleRow("Glass in the player", if (Glass.supported) "The controls and panels over the film. Plays the film on a texture view, which uses a little more power." else "Needs Android 13 or newer.", gp && Glass.supported) {
+                    ToggleRow("Glass in the player", if (Glass.supported) "The controls and panels over the film. Plays the film on a texture view, which uses a little more power." else if (Glass.tv) "Not available on Android TV." else "Needs Android 13 or newer.", gp && Glass.supported) {
                         if (Glass.supported) { gp = it; Glass.player = it; Prefs.setGlassPlayer(ctx, it) } else m.message = "Liquid glass needs Android 13 or newer"
                     }
                     SRow("Needs a good phone", "Glass redraws blurred pictures every frame. Budget phones can stutter; switch it off if scrolling feels slow.")
