@@ -1,0 +1,15 @@
+# Baseline profile: the app's own code and the UI libraries it draws with are compiled ahead of time at install,
+# so the first launch and the first scrolls do not run interpreted code.
+HSPLapp/movio/android/**;->**(**)**
+Lapp/movio/android/**;
+HSPLandroidx/compose/**;->**(**)**
+Landroidx/compose/**;
+HSPLandroidx/lifecycle/**;->**(**)**
+HSPLandroidx/activity/**;->**(**)**
+HSPLcoil/**;->**(**)**
+Lcoil/**;
+HSPLokhttp3/**;->**(**)**
+HSPLokio/**;->**(**)**
+HSPLkotlinx/coroutines/**;->**(**)**
+HSPLandroidx/media3/**;->**(**)**
+HSPLorg/json/**;->**(**)**

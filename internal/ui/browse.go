@@ -18,7 +18,7 @@ type cardOpt struct {
 
 func (a *App) grid(gtx C, id string, items []catalog.Meta, opts func(i int) cardOpt, extra ...layout.Widget) D {
 	cwDp := catalog.DB.CardWidth()
-	w := gtx.Constraints.Max.X - dp(gtx, 96)
+	w := gtx.Constraints.Max.X - 2*dp(gtx, a.gut(gtx))
 	gap := dp(gtx, 12)
 	cols := (w + gap) / (dp(gtx, cwDp) + gap)
 	if cols < 2 {
@@ -54,7 +54,7 @@ func (a *App) grid(gtx C, id string, items []catalog.Meta, opts func(i int) card
 				return inset(gtx, 0, 0, r, 14, func(gtx C) D { return a.cardX(gtx, m, key, cardDp, o) })
 			}))
 		}
-		return inset(gtx, 48, 0, 0, 0, func(gtx C) D { return layout.Flex{}.Layout(gtx, kids...) })
+		return inset(gtx, a.gut(gtx), 0, 0, 0, func(gtx C) D { return layout.Flex{}.Layout(gtx, kids...) })
 	})
 }
 
@@ -108,7 +108,7 @@ func (a *App) pageBrowse(gtx C) D {
 					rr.year = strings.TrimSpace(a.browse.year.Text())
 					apply(rr)
 				}
-				return inset(gtx, 24, 0, 24, 12, func(gtx C) D {
+				return inset(gtx, a.pad(gtx), 0, a.pad(gtx), 12, func(gtx C) D {
 					return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 						layout.Rigid(func(gtx C) D {
 							gtx.Constraints.Max.X = dp(gtx, 120)
@@ -130,7 +130,7 @@ func (a *App) pageBrowse(gtx C) D {
 			})
 		}
 		if len(items) == 0 {
-			return inset(gtx, 24, 0, 0, 0, func(gtx C) D { return a.label(gtx, 16, cMut, "Nothing found. Try different filters.", false, 1) })
+			return inset(gtx, a.pad(gtx), 0, 0, 0, func(gtx C) D { return a.label(gtx, 16, cMut, "Nothing found. Try different filters.", false, 1) })
 		}
 		return D{}
 	}
@@ -144,7 +144,7 @@ func (a *App) pageBrowse(gtx C) D {
 				return typeChips(gtx)
 			case i == 2:
 				if !loading && len(items) > 0 {
-					return inset(gtx, 24, 0, 24, 12, func(gtx C) D {
+					return inset(gtx, a.pad(gtx), 0, a.pad(gtx), 12, func(gtx C) D {
 						return a.label(gtx, 14, cMut, fmt.Sprintf("%d results", len(items)), false, 1)
 					})
 				}

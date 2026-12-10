@@ -19,6 +19,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
 	"sync"
@@ -289,6 +290,17 @@ func IsBigImage(u string) bool {
 }
 
 func maxWFor(u string) int {
+	if runtime.GOOS == "android" { // a phone screen shows a poster at about 410 px: smaller textures mean less memory, upload and GPU bandwidth per frame
+		switch {
+		case IsBigImage(u):
+			return 1080
+		case strings.Contains(u, "/logo/"):
+			return 400
+		case strings.Contains(u, "/background/"):
+			return 640
+		}
+		return 480
+	}
 	switch {
 	case IsBigImage(u):
 		return 1920
@@ -415,6 +427,7 @@ func loadImage(u string, e *imgEntry, maxW int, redraw func()) {
 	if strings.Contains(u, "/logo/") {
 		img = whiten(img)
 	}
+	img = toRGBA(img) // converted here, off the UI thread: Gio would do it on the first frame that shows it
 	imu.Lock()
 	e.img, e.loading = img, false
 	imu.Unlock()
@@ -426,8 +439,16 @@ func loadImage(u string, e *imgEntry, maxW int, redraw func()) {
 
 const imgCacheMax = 500 << 20
 
+// cacheSalt keeps the phone's smaller pictures apart from any larger ones saved earlier.
+var cacheSalt = func() string {
+	if runtime.GOOS == "android" {
+		return "|a1"
+	}
+	return ""
+}()
+
 func imgPath(u string) string {
-	h := sha1.Sum([]byte(u))
+	h := sha1.Sum([]byte(u + cacheSalt))
 	return filepath.Join(util.DataDir(), "imgcache", hex.EncodeToString(h[:10])+".img")
 }
 
@@ -441,7 +462,7 @@ func imgDiskGet(u string) image.Image {
 	if err != nil {
 		return nil
 	}
-	return img
+	return toRGBA(img)
 }
 
 var pruneOnce sync.Once
@@ -497,6 +518,17 @@ func pruneImgCache() {
 			total -= f.sz
 		}
 	}
+}
+
+// toRGBA turns any decoded picture (JPEGs come out as YCbCr) into the pixel layout the GPU upload wants.
+func toRGBA(img image.Image) image.Image {
+	if _, ok := img.(*image.RGBA); ok {
+		return img
+	}
+	b := img.Bounds()
+	dst := image.NewRGBA(image.Rect(0, 0, b.Dx(), b.Dy()))
+	xdraw.Draw(dst, dst.Bounds(), img, b.Min, xdraw.Src)
+	return dst
 }
 
 // shrink downsamples big images so decoded bitmaps stay small in RAM.

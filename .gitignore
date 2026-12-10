@@ -10,3 +10,14 @@ installer/rsrc_windows_amd64.syso
 tmp-*
 .claude/
 .DS_Store
+
+# Kotlin Android app build output
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+*.apk
+android/.kotlin/
+# built by android/gocore/build.ps1 and the NDK (see docs/BUILDING.md)
+android/app/libs/
+android/app/src/main/jniLibs/

@@ -1,3 +1,5 @@
+//go:build windows
+
 // Package uninstall removes Movio (shortcuts, registry entry, cache, files) when run with --uninstall.
 package uninstall
 

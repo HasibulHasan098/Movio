@@ -21,6 +21,9 @@ func (a *App) perform(act system.Action) {
 
 // moveArea is an empty stretch of the top bar that drags the window.
 func (a *App) moveArea(gtx C) D {
+	if isAndroid {
+		return D{Size: gtx.Constraints.Max}
+	}
 	sz := image.Pt(gtx.Constraints.Max.X, gtx.Constraints.Max.Y)
 	defer clip.Rect{Max: sz}.Push(gtx.Ops).Pop()
 	system.ActionInputOp(system.ActionMove).Add(gtx.Ops)
@@ -29,6 +32,9 @@ func (a *App) moveArea(gtx C) D {
 
 // winControls draws minimize / maximize / close buttons for the borderless window.
 func (a *App) winControls(gtx C, h int) D {
+	if isAndroid {
+		return D{}
+	}
 	btn := func(key, glyph string, hover color.NRGBA, act func()) layout.FlexChild {
 		return layout.Rigid(func(gtx C) D {
 			c := a.clk(key)

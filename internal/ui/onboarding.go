@@ -1,4 +1,4 @@
-﻿package ui
+package ui
 
 import (
 	"gioui.org/font"
@@ -33,24 +33,25 @@ const (
 )
 
 type obState struct {
-	step    int
-	at      int64 // when the current step began (ms)
-	name    widget.Editor
-	csearch widget.Editor // the country search bar
-	kinds   map[string]bool
-	genres  map[string]bool
-	langs   map[string]bool
-	focused bool
-	started bool // the answers were saved and the Home rows are loading
-	ready   bool // those rows are in (set under a.mu)
-	loadedFY bool // Home's picked-for-you rows were requested this run
+	step           int
+	at             int64 // when the current step began (ms)
+	name           widget.Editor
+	csearch        widget.Editor // the country search bar
+	kinds          map[string]bool
+	genres         map[string]bool
+	langs          map[string]bool
+	focused        bool
+	started        bool    // the answers were saved and the Home rows are loading
+	ready          bool    // those rows are in (set under a.mu)
+	loadedFY       bool    // Home's picked-for-you rows were requested this run
 	cx, cy, lx, ly float32 // the smooth caret: where it is drawn, and where the editor last put it
-	cInit    bool
-	blinkAt  time.Time
-	fw, nx   float32    // name box width (dp) and Next's red amount, both eased while typing
-	tint     color.NRGBA // Next button colour on the name step
-	art      map[string]string // a backdrop for each genre tile (under a.mu)
-	artStarted bool
+	cInit          bool
+	blinkAt        time.Time
+	fw, nx         float32           // name box width (dp) and Next's red amount, both eased while typing
+	tint           color.NRGBA       // Next button colour on the name step
+	art            map[string]string // a backdrop for each genre tile (under a.mu)
+	artStarted     bool
+	list, clist    layout.List // scrolling on a phone
 }
 
 func (a *App) obActive() bool {
@@ -373,6 +374,13 @@ func (a *App) layoutOnboarding(gtx C) D {
 	layout.Center.Layout(g, func(gtx C) D {
 		gtx.Constraints.Min = image.Point{}
 		gtx.Constraints.Max.X = util.MinInt(W-dp(gtx, 96), dp(gtx, 860))
+		if a.compact(gtx) { // a phone: use the width, keep clear of the dots, scroll when it is taller than the screen
+			gtx.Constraints.Max.X = W - dp(gtx, 32)
+			gtx.Constraints.Max.Y = H - dp(gtx, 96)
+			if a.ob.step == obCountry {
+				gtx.Constraints.Min.Y = gtx.Constraints.Max.Y
+			}
+		}
 		switch a.ob.step {
 		case obName:
 			return a.obNameStep(gtx)
@@ -506,6 +514,7 @@ func (a *App) obNameStep(gtx C) D {
 	if !a.ob.focused {
 		a.ob.focused = true
 		gtx.Execute(key.FocusCmd{Tag: e})
+		gtx.Execute(key.SoftKeyboardCmd{Show: true})
 	}
 	next := func() {
 		if strings.TrimSpace(e.Text()) == "" {
@@ -576,26 +585,41 @@ func (a *App) obTasteStep(gtx C) D {
 		}
 		a.obGo(obCountry)
 	}
-	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-		cen(func(gtx C) D { return a.label(gtx, 18, cMut, "Nice to meet you, "+a.obWho()+".", false, 1) }),
-		cen(func(gtx C) D {
-			return inset(gtx, 0, 8, 0, 22, func(gtx C) D { return a.label(gtx, 40, cInk, "What do you like to watch?", true, 1) })
-		}),
-		layout.Rigid(func(gtx C) D {
-			return inset(gtx, 0, 0, 0, 22, func(gtx C) D { return a.obChips(gtx, "ob-kind-", kinds, a.ob.kinds, 46) })
-		}),
-		cen(func(gtx C) D {
-			t := "Choose your genres"
-			if n := len(a.ob.genres); n > 0 {
-				t += " (" + itoa(n) + " picked)"
-			}
-			return inset(gtx, 0, 4, 0, 12, func(gtx C) D { return a.label(gtx, 20, cMut, t, true, 1) })
-		}),
-		layout.Rigid(func(gtx C) D {
-			return inset(gtx, 0, 0, 0, 30, func(gtx C) D { return a.obGenreTiles(gtx, gl, a.ob.genres) })
-		}),
-		cen(func(gtx C) D { return a.obButtons(gtx, obName, "Next", next, "", nil) }),
-	)
+	body := func(gtx C) D {
+		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+			cen(func(gtx C) D { return a.label(gtx, 18, cMut, "Nice to meet you, "+a.obWho()+".", false, 1) }),
+			cen(func(gtx C) D {
+				return inset(gtx, 0, 8, 0, 22, func(gtx C) D { return a.label(gtx, a.obTitleSize(gtx), cInk, "What do you like to watch?", true, 2) })
+			}),
+			layout.Rigid(func(gtx C) D {
+				return inset(gtx, 0, 0, 0, 22, func(gtx C) D { return a.obChips(gtx, "ob-kind-", kinds, a.ob.kinds, 46) })
+			}),
+			cen(func(gtx C) D {
+				t := "Choose your genres"
+				if n := len(a.ob.genres); n > 0 {
+					t += " (" + itoa(n) + " picked)"
+				}
+				return inset(gtx, 0, 4, 0, 12, func(gtx C) D { return a.label(gtx, 20, cMut, t, true, 1) })
+			}),
+			layout.Rigid(func(gtx C) D {
+				return inset(gtx, 0, 0, 0, 30, func(gtx C) D { return a.obGenreTiles(gtx, gl, a.ob.genres) })
+			}),
+			cen(func(gtx C) D { return a.obButtons(gtx, obName, "Next", next, "", nil) }),
+		)
+	}
+	if a.compact(gtx) {
+		a.ob.list.Axis = layout.Vertical
+		return a.ob.list.Layout(gtx, 1, func(gtx C, _ int) D { return inset(gtx, 0, 0, 0, 8, body) })
+	}
+	return body(gtx)
+}
+
+// obTitleSize: the big question is smaller on a phone so it fits in two lines.
+func (a *App) obTitleSize(gtx C) float32 {
+	if a.compact(gtx) {
+		return 28
+	}
+	return 40
 }
 
 func (a *App) obCountryStep(gtx C) D {
@@ -612,25 +636,25 @@ func (a *App) obCountryStep(gtx C) D {
 	if n := len(a.ob.langs); n > 0 {
 		hint = itoa(n) + " picked. You can search for more."
 	}
-	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+	head := []layout.FlexChild{
 		cen(func(gtx C) D { return a.label(gtx, 18, cMut, "Almost there, "+a.obWho()+".", false, 1) }),
 		cen(func(gtx C) D {
 			return inset(gtx, 0, 8, 0, 8, func(gtx C) D {
-				return a.label(gtx, 38, cInk, "Which countries' movies do you like?", true, 1)
+				return a.label(gtx, a.obTitleSize(gtx), cInk, "Which countries' movies do you like?", true, 2)
 			})
 		}),
 		cen(func(gtx C) D {
-			return inset(gtx, 0, 0, 0, 18, func(gtx C) D { return a.label(gtx, 17, cMut, hint, false, 1) })
+			return inset(gtx, 0, 0, 0, 14, func(gtx C) D { return a.label(gtx, 16, cMut, hint, false, 2) })
 		}),
 		cen(func(gtx C) D { // the search bar
-			return inset(gtx, 0, 0, 0, 20, func(gtx C) D {
+			return inset(gtx, 0, 0, 0, 16, func(gtx C) D {
 				gtx.Constraints.Max.X = util.MinInt(gtx.Constraints.Max.X, dp(gtx, 420))
 				gtx.Constraints.Min.X = gtx.Constraints.Max.X
 				return wrap(gtx, cS2, -1, func(gtx C) D {
 					return inset(gtx, 18, 0, 18, 0, func(gtx C) D {
 						return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 							layout.Rigid(func(gtx C) D {
-								return inset(gtx, 0, 0, 10, 0, func(gtx C) D { return a.icon(gtx, "", 17, cMut) }) // the search glyph
+								return inset(gtx, 0, 0, 10, 0, func(gtx C) D { return a.ico(gtx, "search", dp(gtx, 18), cMut) })
 							}),
 							layout.Flexed(1, func(gtx C) D {
 								gtx.Constraints.Min = image.Pt(gtx.Constraints.Max.X, dp(gtx, 46))
@@ -647,22 +671,39 @@ func (a *App) obCountryStep(gtx C) D {
 				})
 			})
 		}),
-		layout.Rigid(func(gtx C) D {
-			if len(labels) == 0 {
-				return inset(gtx, 0, 10, 0, 40, func(gtx C) D {
-					gtx.Constraints.Min.X = gtx.Constraints.Max.X
-					return layout.Center.Layout(gtx, func(gtx C) D { return a.label(gtx, 17, cMut, "No country found", false, 1) })
-				})
-			}
-			return inset(gtx, 0, 0, 0, 32, func(gtx C) D { return a.obChips(gtx, "ob-cty-", labels, a.ob.langs, 44) })
-		}),
-		cen(func(gtx C) D {
-			return a.obButtons(gtx, obTaste, "Continue", next, "Skip", func() {
-				a.ob.langs = map[string]bool{}
-				a.obStartWork()
+	}
+	chips := func(gtx C) D {
+		if len(labels) == 0 {
+			return inset(gtx, 0, 10, 0, 40, func(gtx C) D {
+				gtx.Constraints.Min.X = gtx.Constraints.Max.X
+				return layout.Center.Layout(gtx, func(gtx C) D { return a.label(gtx, 17, cMut, "No country found", false, 1) })
 			})
-		}),
-	)
+		}
+		return a.obChips(gtx, "ob-cty-", labels, a.ob.langs, 44)
+	}
+	buttons := cen(func(gtx C) D {
+		return a.obButtons(gtx, obTaste, "Continue", next, "Skip", func() {
+			a.ob.langs = map[string]bool{}
+			a.obStartWork()
+		})
+	})
+	if a.compact(gtx) { // the countries scroll between the search bar and the buttons, which stay in reach
+		head = append(head,
+			layout.Flexed(1, func(gtx C) D {
+				a.ob.clist.Axis = layout.Vertical
+				return a.ob.clist.Layout(gtx, 1, func(gtx C, _ int) D { return chips(gtx) })
+			}),
+			layout.Rigid(func(gtx C) D {
+				return inset(gtx, 0, 10, 0, 6, func(gtx C) D {
+					return layout.Center.Layout(gtx, func(gtx C) D {
+						return a.obButtons(gtx, obTaste, "Continue", next, "Skip", func() { a.ob.langs = map[string]bool{}; a.obStartWork() })
+					})
+				})
+			}))
+		return layout.Flex{Axis: layout.Vertical}.Layout(gtx, head...)
+	}
+	head = append(head, layout.Rigid(func(gtx C) D { return inset(gtx, 0, 0, 0, 32, chips) }), buttons)
+	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, head...)
 }
 
 // obStartWork saves the answers and starts loading the Home rows while the "personalizing" screen plays.

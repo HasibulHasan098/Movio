@@ -13,6 +13,10 @@ type Clk struct {
 	n  int
 	h  float32 // eased hover amount (see Glow)
 	at time.Time
+
+	pressAt time.Time // long-press tracking (phone)
+	fired   bool
+	lp      bool // a long press just opened a menu: swallow the click that follows
 }
 
 func (c *Clk) drain(gtx C) {

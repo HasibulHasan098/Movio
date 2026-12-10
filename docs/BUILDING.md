@@ -5,7 +5,7 @@ You only need the [Go toolchain](https://go.dev/dl/) (the version in `go.mod`) o
 ```powershell
 git clone https://github.com/HasibulHasan098/Movio.git
 cd Movio
-.\build.ps1            # writes dist\Movio.exe and dist\Movio-Setup-2.4.0.exe
+.\build.ps1            # writes dist\Movio.exe and dist\Movio-Setup-3.0.0.exe
 .\build.ps1 -Version 1.2.0
 ```
 
@@ -39,11 +39,26 @@ $env:MOVIO_SHOT = "home.png"; $env:MOVIO_SHOTW = 1600; $env:MOVIO_SHOTH = 1000
 
 Frame a screenshot for the README: `go run ./tools/frame in.png out.png`. Regenerate the banner: `go run ./tools/banner`.
 
+## Android app
+
+The Android app lives in `android/` (Kotlin, Jetpack Compose, Media3). The ranking, matching and torrent code is the desktop's own Go code, built into a library with gomobile (`mobilecore/` is the bridge).
+
+Needs: JDK 17, the Android SDK and NDK (`ANDROID_HOME`), Go, and gomobile (`go install golang.org/x/mobile/cmd/gomobile@latest`).
+
+```powershell
+.\android\gocore\build.ps1             # builds android\app\libs\rankcore.aar from internal/sources and mobilecore
+# copy libc++_shared.so for arm64-v8a from the NDK into android\app\src\main\jniLibs\arm64-v8a\
+cd android
+.\gradlew :app:assembleRelease         # writes app\build\outputs\apk\release\app-release.apk
+```
+
+`rankcore.aar` and `libc++_shared.so` are build outputs and are not kept in git. `build.ps1` swaps `go.mod` for `android/gocore/gomobile.mod` while it runs and puts the desktop one back, so the desktop module files never change. The release APK is signed with the debug key; use your own key for a store build.
+
 ## Releasing
 
-1. Bump the default `Version` in `internal/util/util.go` and the installer's `version`, and add an entry to [`CHANGELOG.md`](../CHANGELOG.md).
-2. Run `.\build.ps1 -Version x.y.z`.
-3. Create a GitHub release tagged `vx.y.z` and attach only `Movio-Setup-x.y.z.exe`. The in-app updater looks for an asset named `Movio-Setup-*.exe` on the latest release.
+1. Bump the default `Version` in `internal/util/util.go`, the installer's `version`, `build.ps1`, and `versionName` / `versionCode` in `android/app/build.gradle.kts`, and add an entry to [`CHANGELOG.md`](../CHANGELOG.md).
+2. Run `.\build.ps1 -Version x.y.z`, then build the APK as above and copy it to `Movio-x.y.z.apk`.
+3. Create a GitHub release tagged `vx.y.z` and attach `Movio-Setup-x.y.z.exe` and `Movio-x.y.z.apk`. The Windows updater looks for an asset named `Movio-Setup-*.exe` and the Android updater for `*.apk` on the latest release.
 
 ## Layout
 

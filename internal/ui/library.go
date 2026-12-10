@@ -18,10 +18,10 @@ func (a *App) pageLibrary(gtx C) D {
 	return a.page.Layout(gtx, n, func(gtx C, i int) D {
 		strip := func(id string, ms []catalog.Meta, optf func(k int) cardOpt, empty string) D {
 			if len(ms) == 0 {
-				return inset(gtx, 48, 0, 0, 12, func(gtx C) D { return a.label(gtx, 15, cMut, empty, false, 1) })
+				return inset(gtx, a.gut(gtx), 0, 0, 12, func(gtx C) D { return a.label(gtx, 15, cMut, empty, false, 1) })
 			}
 			cw := catalog.DB.CardWidth()
-			return inset(gtx, 48, 0, 48, 10, func(gtx C) D {
+			return inset(gtx, a.gut(gtx), 0, a.gut(gtx), 10, func(gtx C) D {
 				return fillGrid(gtx, dp(gtx, cw+10), len(ms), func(gtx C, k, w int) D {
 					return a.cardX(gtx, ms[k], fmt.Sprintf("lib-%s-%d", id, k), cw, optf(k))
 				})
@@ -29,7 +29,7 @@ func (a *App) pageLibrary(gtx C) D {
 		}
 		switch i {
 		case 0:
-			return inset(gtx, 48, 80, 48, 0, func(gtx C) D {
+			return inset(gtx, a.gut(gtx), map[bool]int{true: 72, false: 80}[a.compact(gtx)], a.gut(gtx), 0, func(gtx C) D {
 				return layout.Flex{Alignment: layout.End}.Layout(gtx,
 					layout.Rigid(func(gtx C) D { return a.label(gtx, 32, cInk, "My List", true, 1) }),
 					layout.Rigid(func(gtx C) D {
@@ -55,7 +55,7 @@ func (a *App) pageLibrary(gtx C) D {
 				ms = append(ms, p.Mini.Meta())
 			}
 			if len(ms) > 0 { // wide thumbnails with a progress bar, wrapped into a grid whose cards fill each line
-				return inset(gtx, 48, 0, 48, 10, func(gtx C) D {
+				return inset(gtx, a.gut(gtx), 0, a.gut(gtx), 10, func(gtx C) D {
 					return fillGrid(gtx, dp(gtx, catalog.DB.CardWidth()*3/2+40+10), len(ms), func(gtx C, k, w int) D {
 						p := hist[k]
 						o := cardOpt{}
@@ -85,7 +85,7 @@ func (a *App) pageLibrary(gtx C) D {
 		j := i - 5
 		name := names[j/2]
 		if j%2 == 0 {
-			return inset(gtx, 48, 20, 48, 8, func(gtx C) D {
+			return inset(gtx, a.gut(gtx), 20, a.gut(gtx), 8, func(gtx C) D {
 				c := a.clk("delpl" + name)
 				if c.Clicked(gtx) {
 					a.confirm(fmt.Sprintf("Delete playlist “%s”?", name), func() { catalog.DB.DeletePlaylist(name) })

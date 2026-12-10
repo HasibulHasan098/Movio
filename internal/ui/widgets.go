@@ -197,8 +197,15 @@ func (a *App) tipAbove(gtx C, c *Clk, text string, w int) { a.tip(gtx, c, text, 
 func (a *App) cover(gtx C, url string, w, h, r int) D {
 	sz := image.Pt(w, h)
 	defer gfx.SqClip(gtx.Ops, image.Rectangle{Max: sz}, r).Push(gtx.Ops).Pop()
-	paint.Fill(gtx.Ops, a.pulse())
-	if o, ok := a.imgOp(url); ok {
+	o, ok := a.imgOp(url)
+	fade := float32(1)
+	if ok {
+		fade = imgFade(gtx, url)
+	}
+	if !ok || fade < 1 { // the placeholder only shows (and only animates) until the picture is there
+		paint.Fill(gtx.Ops, a.pulse())
+	}
+	if ok {
 		is := o.Size()
 		if is.X > 0 && is.Y > 0 {
 			sx, sy := float32(w)/float32(is.X), float32(h)/float32(is.Y)
@@ -210,10 +217,15 @@ func (a *App) cover(gtx C, url string, w, h, r int) D {
 			oy := (float32(is.Y)*s - float32(h)) * 0.35
 			tr := f32.Affine2D{}.Scale(f32.Point{}, f32.Pt(s, s)).Offset(f32.Pt(-ox, -oy))
 			st := op.Affine(tr).Push(gtx.Ops)
-			fd := paint.PushOpacity(gtx.Ops, imgFade(gtx, url)) // the picture fades in over the placeholder
-			o.Add(gtx.Ops)
-			paint.PaintOp{}.Add(gtx.Ops)
-			fd.Pop()
+			if fade < 1 {
+				fd := paint.PushOpacity(gtx.Ops, fade) // the picture fades in over the placeholder
+				o.Add(gtx.Ops)
+				paint.PaintOp{}.Add(gtx.Ops)
+				fd.Pop()
+			} else {
+				o.Add(gtx.Ops)
+				paint.PaintOp{}.Add(gtx.Ops)
+			}
 			st.Pop()
 		}
 	}

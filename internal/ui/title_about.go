@@ -132,7 +132,7 @@ func (a *App) aboutPanel(gtx C, m catalog.Meta) D {
 				layout.Rigid(func(gtx C) D { return a.sectionTitle(gtx, "Main Characters") }),
 				layout.Rigid(func(gtx C) D {
 					l := a.list("cast-row", layout.Horizontal)
-					return inset(gtx, 48, 0, 0, 12, func(gtx C) D {
+					return inset(gtx, a.gut(gtx), 0, 0, 12, func(gtx C) D {
 						return l.Layout(gtx, len(people), func(gtx C, i int) D {
 							return inset(gtx, 0, 0, 22, 0, func(gtx C) D { return a.personCard(gtx, people[i].name, people[i].role) })
 						})
@@ -164,7 +164,7 @@ func (a *App) bento(gtx C, m catalog.Meta) D {
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 			layout.Rigid(func(gtx C) D { return cap(gtx, "Story") }),
 			layout.Rigid(func(gtx C) D {
-				return inset(gtx, 0, 10, 0, 0, func(gtx C) D { return a.label(gtx, 16, rgb(0xe4, 0xe0, 0xd8), d, false, 5) })
+				return inset(gtx, 0, 10, 0, 0, func(gtx C) D { return a.label(gtx, 15, rgb(0xe4, 0xe0, 0xd8), d, false, 6) })
 			}))
 	}
 	score := func(gtx C) D {
@@ -225,7 +225,59 @@ func (a *App) bento(gtx C, m catalog.Meta) D {
 		}
 	}
 	gap := func(gtx C) D { return D{Size: image.Pt(dp(gtx, 14), dp(gtx, 14))} }
-	return inset(gtx, 48, 8, 48, 6, func(gtx C) D {
+	if a.compact(gtx) { // one column: the story, then the numbers two to a row, then the genres
+		type cell struct {
+			h    int
+			body func(C) D
+		}
+		var cells []cell
+		if m.Rating != "" {
+			cells = append(cells, cell{104, func(gtx C) D {
+				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+					layout.Rigid(func(gtx C) D { return cap(gtx, "Rating") }),
+					layout.Rigid(func(gtx C) D {
+						return inset(gtx, 0, 8, 0, 0, func(gtx C) D {
+							return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+								layout.Rigid(func(gtx C) D { return a.ico(gtx, "star", dp(gtx, 24), cGold) }),
+								layout.Rigid(func(gtx C) D {
+									return inset(gtx, 8, 0, 0, 0, func(gtx C) D { return a.label(gtx, 30, cInk, m.Rating, true, 1) })
+								}))
+						})
+					}))
+			}})
+		}
+		for _, sm := range smalls {
+			sm := sm
+			cells = append(cells, cell{104, func(gtx C) D {
+				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+					layout.Rigid(func(gtx C) D { return cap(gtx, sm.k) }),
+					layout.Rigid(func(gtx C) D {
+						return inset(gtx, 0, 8, 0, 0, func(gtx C) D { return a.label(gtx, 18, cInk, sm.v, true, 2) })
+					}))
+			}})
+		}
+		return inset(gtx, a.gut(gtx), 8, a.gut(gtx), 6, func(gtx C) D {
+			rows := []layout.FlexChild{layout.Rigid(func(gtx C) D { return tile(gtx, 176, 0, story) })}
+			for i := 0; i < len(cells); i += 2 {
+				i := i
+				rows = append(rows, layout.Rigid(gap), layout.Rigid(func(gtx C) D {
+					kids := []layout.FlexChild{layout.Flexed(1, func(gtx C) D { return tile(gtx, cells[i].h, 1+i, cells[i].body) })}
+					kids = append(kids, layout.Rigid(gap))
+					if i+1 < len(cells) {
+						kids = append(kids, layout.Flexed(1, func(gtx C) D { return tile(gtx, cells[i+1].h, 2+i, cells[i+1].body) }))
+					} else {
+						kids = append(kids, layout.Flexed(1, func(gtx C) D { return D{} }))
+					}
+					return layout.Flex{}.Layout(gtx, kids...)
+				}))
+			}
+			if len(m.Genres) > 0 {
+				rows = append(rows, layout.Rigid(gap), layout.Rigid(func(gtx C) D { return tile(gtx, 112, 6, genres) }))
+			}
+			return layout.Flex{Axis: layout.Vertical}.Layout(gtx, rows...)
+		})
+	}
+	return inset(gtx, a.gut(gtx), 8, a.gut(gtx), 6, func(gtx C) D {
 		var rows []layout.FlexChild
 		rows = append(rows, layout.Rigid(func(gtx C) D {
 			if m.Rating == "" { // no score yet: the story takes the whole row

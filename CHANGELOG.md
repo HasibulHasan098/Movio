@@ -4,6 +4,21 @@ All notable changes to Movio. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [3.0.0] - 2026-12-10
+
+Movio is now on Android. The Windows app looks and works the same.
+
+### Added
+- **Movio for Android**, for phones, tablets and Android TV (Android 8.0 or newer, 64-bit ARM). It copies the desktop layout: Home with the hero banner, Continue Watching, Top 10 and genre rows; Movies, Series and Anime pages; search with filters; title pages with cast, trailer popup, seasons and episodes; My List with named playlists; profiles and the first-run welcome with "Picked for you".
+- The Android player (Media3 ExoPlayer) has audio and subtitle tracks, OpenSubtitles, speed, aspect ratio, skip intro, picture-in-picture, screenshots and resume. Android TV works with a remote (D-pad) and a keyboard.
+- Sources on Android use the same ranking code as the desktop (shared through gomobile): Nuvio providers, Stremio addons and torrents, scored, probed and failed over the same way.
+- Trakt and Simkl sync, recommendations, a "Coming up" row and watch-time stats, downloads for offline viewing, and an in-app updater that installs the latest APK from GitHub.
+- An optional liquid-glass look for the Android interface (Settings).
+
+### Changed
+- The desktop code is split by platform (Windows-only parts are in `_windows.go` files), so ranking, catalog and source logic can be shared with the Android app. There are no visible changes in the Windows app.
+- Release assets are now `Movio-Setup-x.y.z.exe` (Windows) and `Movio-x.y.z.apk` (Android).
+
 ## [2.4.0] - 2026-12-08
 
 ### Added

@@ -13,10 +13,17 @@ const sqSteps = 22
 
 var sqExp = 2 / math.Pow(2, 1.5)
 
+// Fast swaps the superellipse corners for plain round ones: the shape is built on every frame for every card,
+// which a phone's GPU feels while scrolling. (Set on Android.)
+var Fast bool
+
 // sqClip returns a clip shape for a rectangle with superellipse-rounded corners.
 func SqClip(ops *op.Ops, r image.Rectangle, rad int) clip.Op {
 	if rad <= 0 {
 		return clip.Rect(r).Op()
+	}
+	if Fast {
+		return clip.UniformRRect(r, util.MinInt(rad, util.MinInt(r.Dx(), r.Dy())/2)).Op(ops)
 	}
 	maxR := util.MinInt(r.Dx(), r.Dy()) / 2
 	if rad > maxR {

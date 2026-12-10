@@ -57,3 +57,7 @@ libmpv renders into a native child window created on a dedicated message-pump th
 ## Data
 
 `catalog.DB` is the process-wide store, persisted to `%AppData%\Movio\data.json`. Images are cached in memory (small LRU) and decoded off the UI thread.
+
+## Android app (`android/`, `mobilecore/`)
+
+A separate Kotlin app (Jetpack Compose UI, Media3 ExoPlayer) that follows the desktop layout screen by screen. It reuses the desktop's Go code: `mobilecore/` exposes ranking, title matching and the torrent engine to Kotlin through gomobile (`rankcore.aar`). Provider scripts run in QuickJS (`sources/JsEngine.kt`), one engine per provider, kept ready in a small pool so a search does not pay start-up cost. `PlayModel.kt` is the Android counterpart of `ui/player_core.go`: it feeds ranked sources into the player, probes the best ones, starts one and fails over. `ResponseFixDataSource.kt` corrects wrong Content-Type headers before ExoPlayer parses a stream. Android TV is the same app with remote (D-pad) focus handling (`ui/Tv.kt`).

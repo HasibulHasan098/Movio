@@ -72,7 +72,7 @@ func (a *App) searchRow(gtx C, m catalog.Meta, key string) D {
 	if c.Clicked(gtx) {
 		a.go_(route{kind: "title", typ: m.Type, id: m.ID})
 	}
-	return inset(gtx, 24, 0, 24, 12, func(gtx C) D {
+	return inset(gtx, a.pad(gtx), 0, a.pad(gtx), 12, func(gtx C) D {
 		return c.Layout(gtx, func(gtx C) D {
 			return wrap(gtx, cS1, dp(gtx, 20), func(gtx C) D {
 				gtx.Constraints.Min.X = gtx.Constraints.Max.X

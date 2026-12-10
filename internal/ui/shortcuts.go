@@ -3,6 +3,7 @@ package ui
 import (
 	"gioui.org/io/event"
 	"gioui.org/io/key"
+	"gioui.org/io/system"
 	"movio/internal/catalog"
 	"movio/internal/track"
 	"time"
@@ -17,7 +18,7 @@ func (a *App) handleKeys(gtx C, r route) {
 	modal := a.modal.kind
 	a.mu.Unlock()
 	fs := []event.Filter{
-		key.Filter{Name: key.NameEscape}, key.Filter{Name: key.NameDeleteBackward},
+		key.Filter{Name: key.NameEscape}, key.Filter{Name: key.NameDeleteBackward}, key.Filter{Name: key.NameBack},
 		key.Filter{Name: key.NameLeftArrow, Required: key.ModAlt}, key.Filter{Name: key.NameLeftArrow}, key.Filter{Name: key.NameRightArrow},
 		key.Filter{Name: "/", Optional: key.ModShift}, key.Filter{Name: ","},
 		key.Filter{Name: "1"}, key.Filter{Name: "2"}, key.Filter{Name: "3"}, key.Filter{Name: "4"}, key.Filter{Name: "5"},
@@ -46,6 +47,15 @@ func (a *App) keyAction(r route, ke key.Event) {
 	switch ke.Name {
 	case key.NameEscape, key.NameDeleteBackward:
 		a.goBack()
+	case key.NameBack: // the phone's back gesture: one page back, and leave the app from the first page
+		a.mu.Lock()
+		n := len(a.stack)
+		a.mu.Unlock()
+		if n > 0 {
+			a.goBack()
+		} else {
+			a.perform(system.ActionClose)
+		}
 	case key.NameLeftArrow:
 		if ke.Modifiers.Contain(key.ModAlt) {
 			a.goBack()

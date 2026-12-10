@@ -26,6 +26,10 @@ func spaced(s string) string {
 func (a *App) siteHeader(gtx C, title string, pic *catalog.Meta) D {
 	w := gtx.Constraints.Max.X
 	h := dp(gtx, 250)
+	big := float32(64)
+	if a.compact(gtx) {
+		h, big = dp(gtx, 190), 30
+	}
 	if pic != nil {
 		typ := pic.Type
 		if typ == "" {
@@ -41,14 +45,19 @@ func (a *App) siteHeader(gtx C, title string, pic *catalog.Meta) D {
 	g := gtx
 	g.Constraints = layout.Exact(image.Pt(w, h))
 	layout.Center.Layout(g, func(gtx C) D {
-		return inset(gtx, 0, 40, 0, 0, func(gtx C) D { return a.label(gtx, 64, cInk, spaced(title), true, 1) })
+		return inset(gtx, 0, 40, 0, 0, func(gtx C) D {
+			if a.compact(gtx) {
+				return a.labelMid(gtx, big, cInk, strings.ToUpper(title), true, 2)
+			}
+			return a.label(gtx, big, cInk, spaced(title), true, 1)
+		})
 	})
 	return D{Size: image.Pt(w, h)}
 }
 
 // siteGrid lays a browse page out like the streaming site: the title, the genre pills and a grid of wide cards.
 func (a *App) siteGrid(gtx C, title string, items []catalog.Meta, filters, note layout.Widget) D {
-	w := gtx.Constraints.Max.X - dp(gtx, 96)
+	w := gtx.Constraints.Max.X - 2*dp(gtx, a.gut(gtx))
 	gap := dp(gtx, 16)
 	cols := w / dp(gtx, 290)
 	if cols < 2 {
@@ -66,7 +75,7 @@ func (a *App) siteGrid(gtx C, title string, items []catalog.Meta, filters, note 
 		case 0:
 			return a.siteHeader(gtx, title, pic)
 		case 1:
-			return inset(gtx, 24, 4, 0, 6, filters)
+			return inset(gtx, 0, 4, 0, 6, filters)
 		case 2:
 			return note(gtx)
 		}
@@ -83,7 +92,7 @@ func (a *App) siteGrid(gtx C, title string, items []catalog.Meta, filters, note 
 			}))
 		}
 		st := op.Offset(image.Pt(0, 0)).Push(gtx.Ops)
-		d := inset(gtx, 48, 0, 0, 0, func(gtx C) D { return layout.Flex{}.Layout(gtx, kids...) })
+		d := inset(gtx, a.gut(gtx), 0, 0, 0, func(gtx C) D { return layout.Flex{}.Layout(gtx, kids...) })
 		st.Pop()
 		return d
 	})

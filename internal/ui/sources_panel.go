@@ -105,7 +105,7 @@ func (a *App) sourceRow(gtx C, pl *PlayerState, i int, s *sources.Src, idx int, 
 									if !active {
 										return D{}
 									}
-									return a.icon(gtx, "", 16, cOk)
+									return a.ico(gtx, "check", dp(gtx, 18), cOk)
 								}))
 						}),
 						layout.Rigid(func(gtx C) D {

@@ -41,10 +41,10 @@ func (a *App) pageLegal(gtx C) D {
 		case i == 0:
 			return a.pageHeader(gtx, p.title)
 		case i == 1:
-			return inset(gtx, 24, 0, 24, 10, func(gtx C) D { return a.label(gtx, 16, cMut, p.lede, false, 4) })
+			return inset(gtx, a.pad(gtx), 0, a.pad(gtx), 10, func(gtx C) D { return a.label(gtx, 16, cMut, p.lede, false, 4) })
 		}
 		s := p.sections[i-2]
-		return inset(gtx, 24, 8, 24, 8, func(gtx C) D {
+		return inset(gtx, a.pad(gtx), 8, a.pad(gtx), 8, func(gtx C) D {
 			gtx.Constraints.Max.X = dp(gtx, 820)
 			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 				layout.Rigid(func(gtx C) D { return a.label(gtx, 18, cInk, s[0], true, 1) }),

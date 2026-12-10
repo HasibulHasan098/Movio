@@ -50,7 +50,7 @@ func (a *App) cardX(gtx C, m catalog.Meta, key string, w int, o cardOpt) D {
 			gtx.Constraints = layout.Exact(image.Pt(dp(gtx, 24), dp(gtx, 24)))
 			return wrap(gtx, alpha(rgb(0, 0, 0), 190), -1, func(gtx C) D {
 				gtx.Constraints = layout.Exact(image.Pt(dp(gtx, 24), dp(gtx, 24)))
-				return layout.Center.Layout(gtx, func(gtx C) D { return a.icon(gtx, "", 12, cInk) })
+				return layout.Center.Layout(gtx, func(gtx C) D { return a.ico(gtx, "close", dp(gtx, 14), cInk) })
 			})
 		})
 		st.Pop()
@@ -168,7 +168,7 @@ func (a *App) wideCardW(gtx C, m catalog.Meta, key string, o cardOpt, pw int) D 
 			gtx.Constraints = layout.Exact(image.Pt(bs, bs))
 			return wrap(gtx, alpha(rgb(0, 0, 0), 150), -1, func(gtx C) D {
 				gtx.Constraints = layout.Exact(image.Pt(bs, bs))
-				return layout.Center.Layout(gtx, func(gtx C) D { return a.icon(gtx, "", 14, cInk) })
+				return layout.Center.Layout(gtx, func(gtx C) D { return a.ico(gtx, "close", dp(gtx, 16), cInk) })
 			})
 		})
 		st.Pop()
@@ -192,9 +192,9 @@ func (a *App) rowGen(gtx C, id, title string, top bool, n int, item func(gtx C, 
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 		layout.Rigid(func(gtx C) D {
 			if top {
-				return inset(gtx, 48, 24, 48, 10, func(gtx C) D { return a.topHeading(gtx) })
+				return inset(gtx, a.gut(gtx), 24, a.gut(gtx), 10, func(gtx C) D { return a.topHeading(gtx) })
 			}
-			return inset(gtx, 48, 22, 48, 10, func(gtx C) D { return a.rowTitle(gtx, title) })
+			return inset(gtx, a.gut(gtx), 22, a.gut(gtx), 10, func(gtx C) D { return a.rowTitle(gtx, title) })
 		}),
 		layout.Rigid(func(gtx C) D {
 			l := a.list("row-"+id, layout.Horizontal)
@@ -205,7 +205,7 @@ func (a *App) rowGen(gtx C, id, title string, top bool, n int, item func(gtx C, 
 			if next.Clicked(gtx) {
 				l.ScrollBy(4)
 			}
-			d := layout.Inset{Left: 48}.Layout(gtx, func(gtx C) D {
+			d := layout.Inset{Left: a.gutDp(gtx)}.Layout(gtx, func(gtx C) D {
 				return l.Layout(gtx, n, func(gtx C, i int) D {
 					return inset(gtx, 0, 0, 6, 0, func(gtx C) D { return item(gtx, i) })
 				})
@@ -222,6 +222,9 @@ func (a *App) rowGen(gtx C, id, title string, top bool, n int, item func(gtx C, 
 					return layout.Center.Layout(gtx, func(gtx C) D { return a.ico(gtx, ic, dp(gtx, 20), cInk) })
 				})
 				st.Pop()
+			}
+			if isAndroid { // a finger scrolls the row; no arrow buttons
+				return d
 			}
 			if l.Position.First > 0 || l.Position.Offset > 0 {
 				arrow(prev, "arrowLeft", dp(gtx, 8))
@@ -246,14 +249,14 @@ func (a *App) skeletonRow(gtx C, i int) D {
 	cw := catalog.DB.CardWidth()
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 		layout.Rigid(func(gtx C) D {
-			return inset(gtx, 24, 18, 0, 8, func(gtx C) D {
+			return inset(gtx, a.pad(gtx), 18, 0, 8, func(gtx C) D {
 				sz := image.Pt(dp(gtx, 170+30*(i%2)), dp(gtx, 20))
 				fillRR(gtx, a.pulse(), sz, dp(gtx, 10))
 				return D{Size: sz}
 			})
 		}),
 		layout.Rigid(func(gtx C) D {
-			return inset(gtx, 24, 0, 0, 0, func(gtx C) D {
+			return inset(gtx, a.pad(gtx), 0, 0, 0, func(gtx C) D {
 				var kids []layout.FlexChild
 				for k := 0; k < 9; k++ {
 					kids = append(kids, layout.Rigid(func(gtx C) D {

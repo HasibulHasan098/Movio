@@ -9,12 +9,11 @@ import (
 	"movio/internal/util"
 	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
-	"syscall"
 	"time"
 )
 
@@ -58,6 +57,9 @@ func newerVersion(remote, local string) bool {
 
 // checkUpdate runs once at launch, in the background.
 func (a *App) checkUpdate() {
+	if runtime.GOOS != "windows" { // the APK is updated by installing the new one
+		return
+	}
 	time.Sleep(3 * time.Second) // let the first screen load first
 	a.checkUpdateNow(false)
 }
@@ -65,6 +67,12 @@ func (a *App) checkUpdate() {
 // checkUpdateNow asks GitHub for the latest release. When the person asked for it (the Settings button) the answer
 // is also shown as a message.
 func (a *App) checkUpdateNow(manual bool) {
+	if runtime.GOOS != "windows" {
+		if manual {
+			a.toast("Download the latest APK from GitHub Releases")
+		}
+		return
+	}
 	say := func(s string) {
 		if manual {
 			a.toast(s)
@@ -183,14 +191,7 @@ func (a *App) startUpdate() {
 		u.stage = 3
 		u.mu.Unlock()
 		a.inv()
-		installed := filepath.Join(os.Getenv("LOCALAPPDATA"), "Programs", "Movio", "Movio.exe")
-		cmd := exec.Command("cmd")
-		cmd.SysProcAttr = &syscall.SysProcAttr{
-			HideWindow:    true,
-			CreationFlags: 0x00000008 | 0x00000200, // DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
-			CmdLine:       fmt.Sprintf(`cmd /C ""%s" /S & start "" "%s""`, setup, installed),
-		}
-		if err := cmd.Start(); err != nil {
+		if err := launchInstaller(setup); err != nil {
 			fail(err)
 			return
 		}

@@ -35,11 +35,15 @@ func (a *App) field(gtx C, e *widget.Editor, hint string, h int) D {
 }
 
 func (a *App) pageHeader(gtx C, title string) D {
+	if a.compact(gtx) {
+		return inset(gtx, a.gut(gtx), 72, a.gut(gtx), 10, func(gtx C) D { return a.label(gtx, 26, cInk, title, true, 2) })
+	}
 	return inset(gtx, 48, 80, 48, 12, func(gtx C) D { return a.label(gtx, 34, cInk, title, true, 1) })
 }
 
 func (a *App) sectionTitle(gtx C, t string) D {
-	return inset(gtx, 48, 20, 48, 8, func(gtx C) D { return a.rowTitle(gtx, t) })
+	g := a.gut(gtx)
+	return inset(gtx, g, 20, g, 8, func(gtx C) D { return a.rowTitle(gtx, t) })
 }
 
 func (a *App) chips(gtx C, prefix string, labels []string, cur string, onPick func(string)) D {
@@ -58,7 +62,7 @@ func (a *App) chips(gtx C, prefix string, labels []string, cur string, onPick fu
 			return inset(gtx, 0, 0, 6, 0, func(gtx C) D { return a.capsule(gtx, c, l, bg, fg, 36) })
 		})
 	}
-	return inset(gtx, 24, 0, 24, 10, func(gtx C) D {
+	return inset(gtx, a.pad(gtx), 0, a.pad(gtx), 10, func(gtx C) D {
 		return a.list("chips-"+prefix, layout.Horizontal).Layout(gtx, len(kids), func(gtx C, i int) D { return kids[i](gtx) })
 	})
 }

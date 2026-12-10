@@ -15,7 +15,6 @@ import (
 )
 
 func (a *App) layoutApp(gtx C) D {
-	paint.FillShape(gtx.Ops, cBg, clip.Rect{Max: gtx.Constraints.Max}.Op())
 	a.size = gtx.Constraints.Max
 	if util.DbgOn {
 		rc := clip.Rect{Max: gtx.Constraints.Max}.Push(gtx.Ops)
@@ -35,11 +34,26 @@ func (a *App) layoutApp(gtx C) D {
 	r := a.cur
 	a.mu.Unlock()
 
+	if isAndroid {
+		}
+	if !(isAndroid && r.kind == "watch") {
+		paint.FillShape(gtx.Ops, cBg, clip.Rect{Max: gtx.Constraints.Max}.Op())
+	}
 	if r.kind == "watch" {
 		return a.layoutPlayer(gtx)
 	}
+	a.searchOpen = r.kind == "search" // the phone's search page owns the keyboard
+	if wasSearch && !a.searchOpen {
+		gtx.Execute(key.SoftKeyboardCmd{Show: false})
+	}
+	wasSearch = a.searchOpen
 	if a.obActive() { // first run: the full-screen welcome questions replace the whole app until they are answered
-		a.layoutOnboarding(gtx)
+		og := gtx
+		og.Constraints.Max.Y -= a.insetTop
+		og.Constraints.Min.Y = 0
+		oo := op.Offset(image.Pt(0, a.insetTop)).Push(gtx.Ops)
+		a.layoutOnboarding(og)
+		oo.Pop()
 		a.toastLayout(gtx)
 		return D{Size: gtx.Constraints.Max}
 	}
@@ -60,6 +74,8 @@ func (a *App) layoutApp(gtx C) D {
 		body = func(gtx C) D { return a.pageLibrary(gtx) }
 	case "settings":
 		body = func(gtx C) D { return a.pageSettings(gtx) }
+	case "search":
+		body = func(gtx C) D { return a.pageSearch(gtx) }
 	case "legal":
 		body = func(gtx C) D { return a.pageLegal(gtx) }
 	default:
@@ -136,3 +152,5 @@ func (a *App) toastLayout(gtx C) {
 		})
 	})
 }
+
+var wasSearch bool

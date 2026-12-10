@@ -1,0 +1,467 @@
+package app.movio.android.ui
+
+import android.content.Context
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.movio.android.AppModel
+import app.movio.android.data.Prefs
+import app.movio.android.data.Sync
+import app.movio.android.sources.Scraper
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+private val QUALITIES = listOf("Auto", "4K", "2K", "1080p", "720p", "480p")
+private val LINE = Color(0xFF262626)
+
+/** The pages of Settings: a hub of grouped rows, each opening one focused page (the layout of Euthopiar's settings). */
+private enum class Page(val title: String, val sub: String, val icon: String, val group: String, val words: String) {
+    Playback("Playback", "Quality, poster size and subtitles", "play-circle", "General", "quality resolution 4k 1080p 720p subtitles captions language audio best source poster size compact flagship"),
+    Appearance("Appearance", "Liquid glass look", "magic-star", "General", "appearance look style theme liquid glass blur frosted transparent ui design"),
+    Sources("Sources", "Provider repositories", "box", "General", "providers repositories manifest scrapers plugins add link reset"),
+    Sync("Sync", "Trakt and Simkl", "refresh-2", "General", "sync trakt simkl account sign in connect watched history list scrobble"),
+    Profiles("Profiles", "Who is watching and what they like", "profile-2user", "Library", "profiles profile user who watching taste update recommendations picked for you welcome name add switch delete"),
+    Data("Backup & data", "Save, restore or clear your lists", "folder-cloud", "Library", "backup restore export import clear delete history watchlist my list progress resume"),
+    Storage("Storage & cache", "Clear downloaded images and streams", "folder-2", "Advanced", "cache storage clear images scripts disk space downloads torrent p2p"),
+    About("About Movio", "Version and credits", "info-circle", "About", "version about credits build native android update"),
+    Privacy("Privacy Policy", "What is stored and what is not", "lock", "About", "privacy policy data tracking ads analytics"),
+    Terms("Terms of Service", "How Movio may be used", "document-text", "About", "terms service legal"),
+    Dmca("DMCA & Copyright", "Copyright notice", "shield-tick", "About", "dmca copyright notice takedown"),
+}
+
+private val LEGAL: Map<Page, Pair<String, List<Pair<String, String>>>> = mapOf(
+    Page.Privacy to ("Movio is a local-first media discovery app. Your library data stays on this device." to listOf(
+        "What is stored" to "Your watchlist, playback progress and settings are saved on this phone. Movio does not upload that data to a server.",
+        "Network requests" to "When you open a title or start playback, Movio requests catalog metadata and stream information from the sources configured in Settings. Those providers may see your IP address and ordinary request metadata, and their own privacy policies apply.",
+        "No ads or analytics" to "Movio does not include ad SDKs, trackers, or analytics. Metadata providers such as Stremio Cinemeta may log requests made on their behalf.",
+        "Your controls" to "You can remove sources in Settings and clear all local data at any time.")),
+    Page.Terms to ("By using Movio you agree to use it only as a media discovery and playback interface." to listOf(
+        "No hosted media" to "Movio does not host, upload, or store movies, series, anime, or torrent files. Playback links are supplied by third-party sources you add.",
+        "Availability" to "Sources can appear, change, expire, or disappear without notice. Movio cannot guarantee that a listed stream will work, that metadata is accurate, or that any provider will remain available.",
+        "Your responsibility" to "You are responsible for complying with copyright law, local regulations, and the terms of any third-party source you use. Do not use Movio to access content you do not have the right to view.",
+        "Third-party services" to "External providers and metadata services are independent of Movio. Their terms, privacy policies, and availability govern their services.")),
+    Page.Dmca to ("Movio respects intellectual property rights and does not host or store media files." to listOf(
+        "Open internet sources" to "Catalog metadata and stream links come from publicly available sources and from providers configured by the user. Movio only displays and organizes links; it does not copy or serve the media itself.",
+        "Submitting a notice" to "If you believe a listed link points to content that infringes your rights, send a notice through the contact channel published by the operator of this Movio instance, including your contact details and identification of the copyrighted work.",
+        "Review and action" to "We may remove or disable access to a link we control after reviewing a valid notice. Content hosted by a third party should also be reported directly to that host or provider.",
+        "Not legal advice" to "This page is an informational notice, not legal advice.")),
+)
+
+@Composable
+fun SettingsScreen(m: AppModel, bottomPad: Dp) {
+    var page by rememberSaveable { mutableStateOf("") }
+    val cur = Page.entries.firstOrNull { it.name == page }
+    BackHandler(cur != null) { page = "" }
+    if (cur == null) Hub(m, bottomPad) { page = it.name }
+    else Sub(m, cur, bottomPad, onBack = { page = "" })
+}
+
+// ------------------------------------------------------------------ building blocks
+
+@Composable
+private fun Tap(modifier: Modifier = Modifier, onClick: () -> Unit, content: @Composable () -> Unit) {
+    val src = remember { MutableInteractionSource() }
+    Box(modifier.focusRing(14.dp).clickable(interactionSource = src, indication = null, onClick = onClick)) { content() }
+}
+
+@Composable
+private fun Section(title: String) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = SIDE).padding(top = 24.dp)) {
+        Text(title, color = C.dim, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(bottom = 8.dp))
+        HorizontalDivider(thickness = 0.5.dp, color = LINE)
+    }
+}
+
+@Composable
+private fun Hairline() = Box(Modifier.padding(horizontal = SIDE)) { HorizontalDivider(thickness = 0.5.dp, color = LINE) }
+
+/** A hub row: an icon tile, the title and what is inside, and an arrow. */
+@Composable
+private fun HubRow(icon: String, title: String, sub: String, onClick: () -> Unit) {
+    Tap(Modifier.fillMaxWidth(), onClick) {
+        Row(Modifier.fillMaxWidth().defaultMinSize(minHeight = 64.dp).padding(horizontal = SIDE, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(40.dp).clip(SquircleShape(12.dp)).background(C.surface), contentAlignment = Alignment.Center) { Ico(icon, 22.dp, C.ink) }
+            Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                Text(title, color = C.ink, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(sub, color = C.dim, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+            Ico("arrow-right", 18.dp, C.dim)
+        }
+    }
+    Hairline()
+}
+
+/** A row inside a page: title, optional help text, anything on the right. */
+@Composable
+private fun SRow(title: String, sub: String? = null, onClick: (() -> Unit)? = null, leading: (@Composable () -> Unit)? = null, trailing: (@Composable () -> Unit)? = null) {
+    Column(Modifier.fillMaxWidth()) {
+        val body = @Composable {
+            Row(Modifier.fillMaxWidth().defaultMinSize(minHeight = 56.dp).padding(horizontal = SIDE, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (leading != null) Box(Modifier.padding(end = 14.dp)) { leading() }
+                Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                    Text(title, color = C.ink, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    if (!sub.isNullOrBlank()) Text(sub, color = C.dim, fontSize = 12.sp, modifier = Modifier.padding(top = 3.dp), maxLines = 3, overflow = TextOverflow.Ellipsis)
+                }
+                trailing?.invoke()
+            }
+        }
+        if (onClick != null) Tap(Modifier.fillMaxWidth(), onClick) { body() } else body()
+        Hairline()
+    }
+}
+
+/** The switch: 48 x 28, white when on, the knob slides on the GPU. */
+@Composable
+private fun Toggle(on: Boolean, onChange: (Boolean) -> Unit) {
+    if (Glass.on) { GlassToggle(on, onChange); return }
+    val haptic = LocalHapticFeedback.current
+    val x by androidx.compose.animation.core.animateFloatAsState(if (on) 1f else 0f, androidx.compose.animation.core.tween(160), label = "knob")
+    Tap(Modifier.size(width = 54.dp, height = 48.dp), { runCatching { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }; onChange(!on) }) {
+        Box(Modifier.size(width = 54.dp, height = 48.dp), contentAlignment = Alignment.Center) { Box(Modifier.size(width = 48.dp, height = 28.dp).clip(SquircleShape(14.dp)).background(if (on) Color.White.copy(alpha = .86f) else C.surface2).padding(4.dp), contentAlignment = Alignment.CenterStart) {
+            Box(Modifier.graphicsLayer { translationX = x * 20.dp.toPx() }.size(20.dp).clip(SquircleShape(10.dp)).background(if (on) C.onInk else Color.White.copy(alpha = .5f)))
+        } }
+    }
+}
+
+@Composable
+private fun ToggleRow(title: String, sub: String?, on: Boolean, onChange: (Boolean) -> Unit) =
+    SRow(title, sub, onClick = { onChange(!on) }) { Toggle(on, onChange) }
+
+@Composable
+private fun Pill(text: String, on: Boolean, onClick: () -> Unit) {
+    Tap(Modifier, onClick) {
+        Box(Modifier.height(36.dp).clip(SquircleShape(18.dp)).background(if (on) C.ink else C.surface).padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
+            Text(text, color = if (on) C.onInk else C.ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        }
+    }
+}
+
+@Composable
+private fun PageHeader(title: String, onBack: () -> Unit) {
+    Row(Modifier.fillMaxWidth().statusBarsPadding().padding(start = SIDE - 8.dp, end = SIDE, top = 14.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Tap(Modifier.size(44.dp).clip(SquircleShape(22.dp)), onBack) { Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) { Ico("arrow-left", 26.dp, C.ink) } }
+        Text(title, color = C.ink, fontSize = 26.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 6.dp))
+    }
+}
+
+// ------------------------------------------------------------------ the hub
+
+@Composable
+private fun Hub(m: AppModel, bottomPad: Dp, open: (Page) -> Unit) {
+    var q by rememberSaveable { mutableStateOf("") }
+    val hits = remember(q) { val s = q.trim().lowercase(); if (s.isEmpty()) emptyList() else Page.entries.filter { (it.title + " " + it.sub + " " + it.words).lowercase().contains(s) } }
+    val ctx = LocalContext.current
+    val version = remember { runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull().orEmpty() }
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = bottomPad + 24.dp)) {
+        item(key = "title") {
+            Text("Settings", color = C.ink, fontSize = 36.sp, fontWeight = FontWeight.Medium, letterSpacing = (-0.8).sp,
+                modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = SIDE).padding(top = 24.dp, bottom = 16.dp))
+        }
+        item(key = "search") {
+            Row(Modifier.fillMaxWidth().padding(horizontal = SIDE).padding(bottom = 12.dp).height(44.dp).clip(SquircleShape(22.dp)).border(1.dp, C.surface2, SquircleShape(22.dp)).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Ico("search-normal", 20.dp, C.dim)
+                Box(Modifier.weight(1f).padding(start = 10.dp), contentAlignment = Alignment.CenterStart) {
+                    if (q.isEmpty()) Text("Search settings", color = C.dim, fontSize = 15.sp)
+                    BasicTextField(q, { q = it }, singleLine = true, textStyle = TextStyle(color = C.ink, fontSize = 15.sp), cursorBrush = SolidColor(C.ink), modifier = Modifier.fillMaxWidth())
+                }
+                if (q.isNotEmpty()) Tap(Modifier.size(28.dp), { q = "" }) { Box(Modifier.size(28.dp), contentAlignment = Alignment.Center) { Ico("close-circle", 20.dp, C.dim) } }
+            }
+        }
+        if (q.isNotBlank()) {
+            if (hits.isEmpty()) item(key = "none") {
+                Column(Modifier.fillMaxWidth().padding(horizontal = SIDE, vertical = 48.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("No matching settings", color = C.ink, fontSize = 16.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
+                    Text("Try quality, subtitles or cache", color = C.dim, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp), textAlign = TextAlign.Center)
+                }
+            } else items(hits, key = { "hit" + it.name }) { p -> HubRow(p.icon, p.title, p.sub) { q = ""; open(p) } }
+        } else {
+            var last = ""
+            for (p in Page.entries) {
+                if (p.group != last) { last = p.group; val g = p.group; item(key = "g$g") { Section(g) } }
+                item(key = p.name) { HubRow(p.icon, p.title, p.sub) { open(p) } }
+            }
+            item(key = "ver") { Text("Movio v$version", color = C.dim.copy(alpha = .6f), fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 28.dp)) }
+        }
+    }
+}
+
+// ------------------------------------------------------------------ the pages
+
+@Composable
+private fun Sub(m: AppModel, p: Page, bottomPad: Dp, onBack: () -> Unit) {
+    val ctx: Context = LocalContext.current
+    Column(Modifier.fillMaxSize()) {
+        PageHeader(p.title, onBack)
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = bottomPad + 24.dp)) {
+            when (p) {
+                Page.Playback -> {
+                    var quality by remember { mutableStateOf(Prefs.quality(ctx)) }
+                    var subs by remember { mutableStateOf(Prefs.subsOn(ctx)) }
+                    Section("Video")
+                    SRow("Preferred quality", "The best source at or below this is tried first.")
+                    androidx.compose.foundation.lazy.LazyRow(Modifier.padding(vertical = 12.dp), contentPadding = PaddingValues(horizontal = SIDE), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(QUALITIES) { qq -> Pill(qq, quality == qq) { quality = qq; Prefs.setQuality(ctx, qq) } }
+                    }
+                    Hairline()
+                    Section("Posters")
+                    var poster by remember { mutableStateOf(Prefs.posterSize(ctx)) }
+                    SRow("Poster size", "How big the posters are on Home, Movies and Series.")
+                    androidx.compose.foundation.lazy.LazyRow(Modifier.padding(vertical = 12.dp), contentPadding = PaddingValues(horizontal = SIDE), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(listOf("Compact", "Balanced", "Flagship")) { s -> Pill(s, poster == s) { poster = s; Prefs.setPosterSize(ctx, s); UiPrefs.poster = UiPrefs.widthFor(s) } }
+                    }
+                    Hairline()
+                    Section("Captions")
+                    ToggleRow("Show subtitles by default", "Turn on the first subtitle track when a film starts.", subs) { subs = it; Prefs.setSubsOn(ctx, it) }
+                }
+                Page.Appearance -> {
+                    var glass by remember { mutableStateOf(Glass.on) }
+                    Section("Style")
+                    ToggleRow("Glass in the app", if (Glass.supported) "Glass bars, buttons and sheets across Home, Movies, Series, My List and the title page." else "Needs Android 13 or newer. This phone runs Android ${android.os.Build.VERSION.RELEASE}.", glass && Glass.supported) {
+                        if (Glass.supported) { glass = it; Glass.on = it; Prefs.setGlass(ctx, it) } else m.message = "Liquid glass needs Android 13 or newer"
+                    }
+                    var gp by remember { mutableStateOf(Glass.player) }
+                    ToggleRow("Glass in the player", if (Glass.supported) "The controls and panels over the film. Plays the film on a texture view, which uses a little more power." else "Needs Android 13 or newer.", gp && Glass.supported) {
+                        if (Glass.supported) { gp = it; Glass.player = it; Prefs.setGlassPlayer(ctx, it) } else m.message = "Liquid glass needs Android 13 or newer"
+                    }
+                    SRow("Needs a good phone", "Glass redraws blurred pictures every frame. Budget phones can stutter; switch it off if scrolling feels slow.")
+                }
+                Page.Sources -> {
+                    val repos = remember { mutableStateListOf<String>().also { it.addAll(Prefs.repos(ctx)) } }
+                    var draft by remember { mutableStateOf("") }
+                    fun save() = Prefs.setRepos(ctx, repos.toList())
+                    Section("Repositories")
+                    for (i in repos.indices) {
+                        val url = repos[i]
+                        SRow(url.removePrefix("https://").removePrefix("raw.githubusercontent.com/"), "Provider manifest", trailing = {
+                            Tap(Modifier.size(40.dp), { if (repos.size > 1) { repos.removeAt(i); save() } }) { Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) { Ico("trash-bin", 22.dp, C.dim) } }
+                        })
+                    }
+                    Section("Add a repository")
+                    Row(Modifier.fillMaxWidth().padding(horizontal = SIDE, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Box(Modifier.weight(1f).height(44.dp).clip(SquircleShape(22.dp)).border(1.dp, C.surface2, SquircleShape(22.dp)).padding(horizontal = 16.dp), contentAlignment = Alignment.CenterStart) {
+                            if (draft.isEmpty()) Text("Manifest link", color = C.dim, fontSize = 15.sp)
+                            BasicTextField(draft, { draft = it }, singleLine = true, textStyle = TextStyle(color = C.ink, fontSize = 15.sp), cursorBrush = SolidColor(C.ink), modifier = Modifier.fillMaxWidth())
+                        }
+                        Pill("Add", true) { val d = draft.trim(); if (d.startsWith("http") && d !in repos) { repos.add(d); save(); draft = "" } }
+                    }
+                    SRow("Reset to defaults", "Go back to the built-in repositories.", onClick = { repos.clear(); repos.addAll(Scraper.defaultRepos); save() })
+                    val addons = remember { mutableStateListOf<Pair<String, String>>().also { it.addAll(Prefs.addons(ctx)) } }
+                    var adDraft by remember { mutableStateOf("") }
+                    val adScope = androidx.compose.runtime.rememberCoroutineScope()
+                    Section("Stremio addons")
+                    Text("Add Stremio-compatible addons you are allowed to use. Their streams join the provider results.", color = C.dim, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(horizontal = SIDE, vertical = 10.dp))
+                    for (i in addons.indices) {
+                        val (n, u) = addons[i]
+                        SRow(n, u.removePrefix("https://"), trailing = {
+                            Tap(Modifier.size(40.dp), { addons.removeAt(i); Prefs.setAddons(ctx, addons.toList()) }) { Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) { Ico("trash-bin", 22.dp, C.dim) } }
+                        })
+                    }
+                    Row(Modifier.fillMaxWidth().padding(horizontal = SIDE, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Box(Modifier.weight(1f).height(44.dp).clip(SquircleShape(22.dp)).border(1.dp, C.surface2, SquircleShape(22.dp)).padding(horizontal = 16.dp), contentAlignment = Alignment.CenterStart) {
+                            if (adDraft.isEmpty()) Text("Addon link", color = C.dim, fontSize = 15.sp)
+                            BasicTextField(adDraft, { adDraft = it }, singleLine = true, textStyle = TextStyle(color = C.ink, fontSize = 15.sp), cursorBrush = SolidColor(C.ink), modifier = Modifier.fillMaxWidth())
+                        }
+                        Pill("Add", true) {
+                            val d = adDraft.trim().replace("stremio://", "https://")
+                            if (d.startsWith("http") && addons.none { it.second == d }) adScope.launch(Dispatchers.Main) { val n = Scraper.addonName(d); addons.add(n to d); Prefs.setAddons(ctx, addons.toList()); adDraft = "" }
+                        }
+                    }
+                }
+                Page.Sync -> {
+                    @Suppress("UNUSED_VARIABLE") val ver = Sync.version
+                    var noMark by remember { mutableStateOf(Sync.noMark) }
+                    var noList by remember { mutableStateOf(Sync.noList) }
+                    val clip = androidx.compose.ui.platform.LocalClipboardManager.current
+                    fun open(url: String) { runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+                    Section("Accounts")
+                    Text("Connect once with a code. Movio then keeps your list and watch history in step by itself, including what you watched before.", color = C.dim, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(horizontal = SIDE, vertical = 10.dp))
+                    for (s in Sync.Svc.entries) {
+                        val on = Sync.connected(s); val dev = Sync.pending[s]; val bad = Sync.failure[s]
+                        val status = when { on -> Sync.user(s).let { if (it.isBlank()) "Connected" else "Connected \u00B7 $it" }; dev != null -> "Waiting for you to approve\u2026"; bad != null -> bad; else -> "Not connected" }
+                        SRow(s.label, status, leading = { BrandLogo(s.label, 40.dp, brandColor(s.label)) }, trailing = {
+                            Pill(if (on) "Disconnect" else if (dev != null) "Cancel" else "Connect", !on && dev == null) {
+                                when { on -> Sync.disconnect(s); dev != null -> Sync.cancel(s); else -> Sync.connect(s) { open(it) } }
+                            }
+                        })
+                        if (dev != null) Column(Modifier.fillMaxWidth().padding(horizontal = SIDE, vertical = 12.dp).clip(SquircleShape(18.dp)).background(C.surface).padding(18.dp)) {
+                            Text("Open " + dev.url.removePrefix("https://") + " and enter", color = C.dim, fontSize = 13.sp)
+                            Text(dev.code, color = C.ink, fontSize = 34.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 6.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Pill("Copy", false) { clip.setText(androidx.compose.ui.text.AnnotatedString(dev.code)) }
+                                Pill("Open page", true) { open(dev.link()) }
+                            }
+                        }
+                    }
+                    app.movio.android.data.Personal.stats?.let { st -> if (Sync.connected(Sync.Svc.Trakt)) {
+                        Section("Your Trakt totals")
+                        SRow("Watch time: " + app.movio.android.data.Personal.watchTime(st.minutes), "${st.movies} films and ${st.episodes} episodes watched \u00B7 ${st.rated} ratings")
+                    } }
+                    LaunchedEffect(ver) { app.movio.android.data.Personal.refresh() }
+                    Section("Options")
+                    ToggleRow("Mark as watched", "Send finished films and episodes, and what is playing now.", !noMark) { noMark = !it; Sync.noMark = !it }
+                    val last = Sync.lastSync
+                    val ago = if (last == 0L) "never" else (System.currentTimeMillis() - last).let { d -> when { d < 60_000 -> "just now"; d < 3_600_000 -> "${d / 60_000} min ago"; d < 172_800_000 -> "${d / 3_600_000} h ago"; else -> "${d / 86_400_000} days ago" } }
+                    ToggleRow("Sync My List", "Same list everywhere. Last sync: $ago.", !noList) { noList = !it; Sync.noList = !it }
+                    SRow("Sync now", Sync.lastMessage.ifEmpty { "Checks for changes every few minutes." }, trailing = {
+                        Pill(if (Sync.syncing) "Syncing\u2026" else "Sync now", false) { if (Sync.anyConnected()) Sync.syncNow() else Sync.lastMessage = "Connect Trakt or Simkl first" }
+                    })
+                }
+                Page.Profiles -> {
+                    @Suppress("UNUSED_VARIABLE") val lv = m.listVersion
+                    var newName by remember { mutableStateOf("") }
+                    var delName by remember { mutableStateOf<String?>(null) }
+                    delName?.let { n ->
+                        androidx.compose.material3.AlertDialog(
+                            onDismissRequest = { delName = null }, containerColor = C.surface,
+                            title = { Text("Delete profile \u201C$n\u201D?", color = C.ink) },
+                            text = { Text("Its list, progress and playlists are erased. This cannot be undone.", color = C.dim) },
+                            confirmButton = { androidx.compose.material3.TextButton({ m.deleteProfile(n); delName = null }) { Text("Delete", color = C.accent) } },
+                            dismissButton = { androidx.compose.material3.TextButton({ delName = null }) { Text("Cancel", color = C.dim) } },
+                        )
+                    }
+                    Section("Who is watching")
+                    Text("Each profile keeps its own list, progress and recommendations.", color = C.dim, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(horizontal = SIDE, vertical = 10.dp))
+                    for (n in app.movio.android.data.Profiles.names.toList()) {
+                        val on = n == app.movio.android.data.Profiles.active
+                        val who = app.movio.android.data.Profiles.taste(n).name.ifBlank { n }
+                        SRow(who, if (on) "Watching now" else "Tap to switch", onClick = { if (!on) m.switchProfile(n) },
+                            leading = { Ico(if (on) "tick-circle" else "user", 24.dp, if (on) C.accent else C.dim) },
+                            trailing = if (app.movio.android.data.Profiles.names.size > 1) ({ Box(Modifier.size(40.dp).focusRing(20.dp).clip(SquircleShape(20.dp)).clickable { delName = n }, contentAlignment = Alignment.Center) { Ico("trash-bin", 22.dp, C.dim) } }) else null)
+                    }
+                    Section("Add a profile")
+                    Row(Modifier.fillMaxWidth().padding(horizontal = SIDE, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.weight(1f).height(44.dp).clip(SquircleShape(22.dp)).background(C.surface).padding(horizontal = 16.dp), contentAlignment = Alignment.CenterStart) {
+                            if (newName.isEmpty()) Text("Name", color = C.dim, fontSize = 15.sp)
+                            androidx.compose.foundation.text.BasicTextField(newName, { newName = it.take(24) }, Modifier.fillMaxWidth(), singleLine = true, textStyle = androidx.compose.ui.text.TextStyle(color = C.ink, fontSize = 15.sp), cursorBrush = androidx.compose.ui.graphics.SolidColor(C.accent))
+                        }
+                        Box(Modifier.padding(start = 8.dp)) { Pill("Add", true) { if (!m.addProfile(newName)) m.message = "Pick a name that is not used yet" else newName = "" } }
+                    }
+                    Text("A new profile opens a short welcome so it gets its own recommendations.", color = C.dim, fontSize = 13.sp, modifier = Modifier.padding(horizontal = SIDE))
+                    Section("Taste")
+                    SRow("Update my taste", "Change the genres, kinds and countries behind Picked for you.", onClick = { m.welcomeEdit = true; m.welcome = true }) { Ico("magic-star", 22.dp, C.dim) }
+                }
+                Page.Data -> {
+                    val store = m.store
+                    var msg by remember { mutableStateOf("") }
+                    var ask by remember { mutableStateOf("") }
+                    val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+                        if (uri != null) msg = runCatching { ctx.contentResolver.openOutputStream(uri)!!.use { it.write(store.export().toByteArray()) }; "Backup saved" }.getOrElse { "Could not save the file" }
+                    }
+                    val import = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+                        if (uri != null) {
+                            val t = runCatching { ctx.contentResolver.openInputStream(uri)!!.use { it.readBytes().decodeToString() } }.getOrNull()
+                            msg = if (t != null && store.import(t)) { m.refreshLists(); "Backup restored" } else "That file is not a Movio backup"
+                        }
+                    }
+                    Section("Backup")
+                    SRow("Export a backup", "Save your list and watch progress as one file.", onClick = { export.launch("movio-backup.json") }) { Ico("document-download", 22.dp, C.dim) }
+                    SRow("Restore from a backup", "Replaces your list and progress with those in a backup file.", onClick = { import.launch(arrayOf("application/json", "*/*")) }) { Ico("document-upload", 22.dp, C.dim) }
+                    if (msg.isNotEmpty()) SRow(msg)
+                    Section("Clear")
+                    SRow("Clear watch history", "Removes resume points and Continue Watching.", onClick = { ask = "history" }) { Ico("trash-bin", 22.dp, C.dim) }
+                    SRow("Clear My List", "Empties your watchlist.", onClick = { ask = "list" }) { Ico("trash-bin", 22.dp, C.dim) }
+                    if (ask.isNotEmpty()) {
+                        SRow(if (ask == "history") "Delete all watch history?" else "Delete everything in My List?", "This cannot be undone.")
+                        Row(Modifier.padding(horizontal = SIDE, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Pill("Delete", true) { if (ask == "history") store.clearHistory() else store.clearList(); m.refreshLists(); msg = "Done"; ask = "" }
+                            Pill("Cancel", false) { ask = "" }
+                        }
+                    }
+                }
+                Page.Privacy, Page.Terms, Page.Dmca -> {
+                    val (lede, secs) = LEGAL.getValue(p)
+                    Text(lede, color = C.dim, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(horizontal = SIDE, vertical = 8.dp))
+                    for ((t, b) in secs) {
+                        Column(Modifier.padding(horizontal = SIDE).padding(top = 18.dp)) {
+                            Text(t, color = C.ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                            Text(b, color = C.dim, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(top = 4.dp))
+                        }
+                    }
+                }
+                Page.Storage -> {
+                    var size by remember { mutableStateOf("…") }
+                    var tick by remember { mutableStateOf(0) }
+                    LaunchedEffect(tick) { size = withContext(Dispatchers.IO) { fmt(ctx.cacheDir.walkTopDown().filter { it.isFile }.sumOf { it.length() }) } }
+                    Section("Cache")
+                    SRow("Downloaded data", "Images, lists and source scripts kept for speed: $size")
+                    var streamSize by remember { mutableStateOf("…") }
+                    LaunchedEffect(tick) { streamSize = withContext(Dispatchers.IO) { fmt(ctx.cacheDir.resolve("movio-torrent").walkTopDown().filter { it.isFile }.sumOf { it.length() }) } }
+                    SRow("Streamed torrents", "Pieces kept while a P2P stream plays: $streamSize")
+                    SRow("Clear streamed torrents", "Deletes the pieces kept for P2P playback. Do not do this while a torrent is playing.", onClick = {
+                        ctx.cacheDir.resolve("movio-torrent").listFiles()?.forEach { it.deleteRecursively() }
+                        tick++
+                    }) { Ico("trash-bin", 22.dp, C.dim) }
+                    SRow("Clear cache", "Frees the space; everything is downloaded again when needed.", onClick = {
+                        listOf("img", "http", "json", "providers", "image_cache").forEach { d -> ctx.cacheDir.resolve(d).deleteRecursively() }
+                        ctx.cacheDir.resolve("json").mkdirs(); ctx.cacheDir.resolve("providers").mkdirs()
+                        tick++
+                    }) { Ico("trash-bin", 22.dp, C.dim) }
+                }
+                Page.About -> {
+                    val v = remember { runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull().orEmpty() }
+                    Section("Movio")
+                    SRow("Version", v)
+                    SRow("Check for updates", "Looks for a newer Movio on GitHub Releases.", onClick = { app.movio.android.data.Updater.check(ctx) { msg -> m.message = msg } }) { Ico("refresh", 22.dp, C.dim) }
+                    SRow("Built with", "Kotlin, Jetpack Compose, ExoPlayer, and the same Go ranking code as the desktop app")
+                }
+            }
+        }
+    }
+}
+
+private fun fmt(b: Long): String = when {
+    b >= 1L shl 30 -> "%.1f GB".format(b / 1073741824.0)
+    b >= 1L shl 20 -> "%.1f MB".format(b / 1048576.0)
+    b >= 1L shl 10 -> "%d KB".format(b shr 10)
+    else -> "$b B"
+}

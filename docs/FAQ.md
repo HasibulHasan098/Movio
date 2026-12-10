@@ -39,8 +39,8 @@ Open the **Sources** panel in the player and pick another source, or change the 
 ## Is Movio safe to install?
 Movio is open source, so anyone can read its code on GitHub, and it sends no analytics. The installer is not code-signed yet, so Windows SmartScreen may ask you to confirm before it runs (choose *More info*, then *Run anyway*).
 
-## Does Movio work on Mac, Linux, Android or iPhone?
-Not at the moment. Movio is a native app for Windows 10 and 11, 64-bit.
+## Does Movio work on Android, Mac, Linux or iPhone?
+Android, yes: Movio 3.0 has an Android app for phones, tablets and Android TV (Android 8.0 or newer, 64-bit ARM). Download Movio-x.y.z.apk from the latest release and allow installs from your browser or file manager. Mac, Linux and iPhone: not at the moment. The Windows app is for Windows 10 and 11, 64-bit.
 
 ## Is Movio an alternative to Stremio or Netflix?
 Movio is its own app with a built-in player. It reads Stremio addon manifests and Nuvio provider repositories as sources, but it is not made by or affiliated with Stremio, Nuvio or Netflix.

@@ -2,8 +2,6 @@ package ui
 
 import (
 	"gioui.org/f32"
-	"strings"
-	"time"
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/op/clip"
@@ -12,6 +10,8 @@ import (
 	"movio/internal/catalog"
 	"movio/internal/track"
 	"movio/internal/util"
+	"strings"
+	"time"
 )
 
 func (a *App) fit(gtx C, url string, maxW, maxH int) D {
@@ -37,6 +37,9 @@ func (a *App) fit(gtx C, url string, maxW, maxH int) D {
 }
 
 func (a *App) titleHero(gtx C, m catalog.Meta, r route) D {
+	if a.compact(gtx) {
+		return a.titleHeroPhone(gtx, m, r)
+	}
 	// Netflix billboard: the artwork runs edge to edge and melts into the page
 	mx, top := 0, 0
 	w := gtx.Constraints.Max.X
@@ -68,7 +71,7 @@ func (a *App) titleHero(gtx C, m catalog.Meta, r route) D {
 	}
 	g := gtx
 	g.Constraints = layout.Exact(image.Pt(w, h))
-	layout.Inset{Left: 48, Bottom: 44}.Layout(g, func(gtx C) D {
+	layout.Inset{Left: a.gutDp(gtx), Bottom: 44}.Layout(g, func(gtx C) D {
 		return layout.SW.Layout(gtx, func(gtx C) D {
 			gtx.Constraints.Max.X = dp(gtx, 980)
 			last, has := catalog.DB.Latest(m.ID)

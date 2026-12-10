@@ -1,12 +1,12 @@
 <p align="center">
-  <img src="docs/banner.png" alt="Movio - ad-free movies, series and anime app for Windows" width="100%">
+  <img src="docs/banner.png" alt="Movio - ad-free movies, series and anime app for Windows and Android" width="100%">
 </p>
 
 <h1 align="center">Movio</h1>
 
 <p align="center">
-  <b>A fast, ad-free movie, series and anime app for Windows.</b><br>
-  Native Go interface, embedded mpv player, ranked sources, 1 GB rolling torrent cache. No browser engine, no ads, no trackers.
+  <b>A fast, ad-free movie, series and anime app for Windows and Android.</b><br>
+  Native interface, hardware-decoded player, ranked sources, 1 GB rolling torrent cache. No browser engine, no ads, no trackers.
 </p>
 
 <p align="center">
@@ -14,6 +14,7 @@
   <a href="../../releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/HasibulHasan098/Movio/total?style=flat-square"></a>
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue?style=flat-square"></a>
   <img alt="Platform: Windows 10/11" src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078d4?style=flat-square">
+  <img alt="Platform: Android 8+ and Android TV" src="https://img.shields.io/badge/platform-Android%208%2B%20%7C%20Android%20TV-3ddc84?style=flat-square">
   <img alt="Built with Go" src="https://img.shields.io/badge/built%20with-Go-00add8?style=flat-square">
 </p>
 
@@ -32,7 +33,7 @@
 
 ## What is Movio?
 
-Movio is a desktop app for browsing and watching movies, TV series and anime on Windows. It looks like the streaming apps you know (hero banner, Top 10, genre rows, continue watching) but it is a small native program, not a website in a wrapper: the interface and backend are written in Go, video plays in an embedded [mpv](https://mpv.io) player with hardware decoding, and the whole app is one file of about 80 MB that uses roughly 35 MB of memory on the home page.
+Movio is an app for browsing and watching movies, TV series and anime on Windows and, since 3.0, on Android phones, tablets and Android TV. It looks like the streaming apps you know (hero banner, Top 10, genre rows, continue watching) but it is a small native program, not a website in a wrapper: the interface and backend are written in Go, video plays in an embedded [mpv](https://mpv.io) player with hardware decoding, and the whole app is one file of about 80 MB that uses roughly 35 MB of memory on the home page. The Android app is written in Kotlin with Jetpack Compose and plays with Media3 ExoPlayer; it uses the same ranking and torrent code as the Windows app.
 
 It is built for people who want a clean, ad-free player with sensible defaults: Movio scores every available source against the title, checks which ones are healthy, and starts the best one automatically
 
@@ -59,6 +60,11 @@ It is built for people who want a clean, ad-free player with sensible defaults: 
 - Every result is scored against the title (season, episode, year, sequels), de-duplicated, health-probed and ranked. If the best one fails Movio switches to the next. See [docs/SOURCES.md](docs/SOURCES.md).
 - Torrent sources stream through a built-in pure-Go engine. The cache stays under 1 GB (oldest watched pieces are deleted as you watch) and is removed when you stop or close the app.
 
+**On Android and Android TV**
+- The same Home, Movies, Series, Anime, search, title pages, My List and profiles as the desktop app, laid out for a touch screen, and for a remote on Android TV.
+- Media3 ExoPlayer with audio and subtitle tracks, speed, aspect ratio, skip intro, picture-in-picture and screenshots; downloads for offline viewing; Trakt and Simkl sync; an in-app updater.
+- Source ranking, health checks and torrents use the same Go code as the desktop app.
+
 **Light and private**
 - About 35 MB of memory on the home page, low CPU, GPU video decoding, Windows efficiency mode.
 - No ads, no analytics, no accounts. Your data stays on your PC.
@@ -84,6 +90,8 @@ It is built for people who want a clean, ad-free player with sensible defaults: 
 
 ## Install
 
+**Windows**
+
 1. Download **Movio-Setup-x.y.z.exe** from the [latest release](../../releases/latest).
 2. Run it. The wizard lets you pick the folder and shortcuts. Movio installs per user (no administrator rights) to `%LOCALAPPDATA%\Programs\Movio`, adds a Start menu entry (so Windows Search and launchers like Raycast find it), and appears in *Settings → Apps*.
 3. Uninstall from *Settings → Apps* or run `Movio.exe --uninstall`.
@@ -91,6 +99,14 @@ It is built for people who want a clean, ad-free player with sensible defaults: 
 Silent install: `Movio-Setup-x.y.z.exe /S`.
 
 Requires Windows 10 or 11 (64-bit). Movio unpacks libmpv to `%AppData%\Movio\bin` on first run and keeps your data in `%AppData%\Movio\data.json`.
+
+**Android and Android TV**
+
+1. Download **Movio-x.y.z.apk** from the [latest release](../../releases/latest) on your phone or TV.
+2. Open it and allow installs from that app (browser or file manager) when Android asks.
+3. Open Movio. Later versions are offered inside the app (*Settings → About → Check for updates*).
+
+Requires Android 8.0 or newer on a 64-bit ARM device. The APK is not from Google Play and is not signed with a store key, so Android may show a warning.
 
 ## Keyboard and mouse
 
@@ -120,6 +136,7 @@ Click the video to play or pause, double-click for fullscreen.
 ## Credits
 
 - [mpv / libmpv](https://mpv.io) for playback (build from [shinchiro/mpv-winbuild-cmake](https://github.com/shinchiro/mpv-winbuild-cmake)).
+- [Media3 ExoPlayer](https://developer.android.com/media/media3), [Jetpack Compose](https://developer.android.com/compose), [OkHttp](https://square.github.io/okhttp/) and [Coil](https://coil-kt.github.io/coil/) for the Android app.
 - [Gio](https://gioui.org) for the UI, [goja](https://github.com/dop251/goja) for the script runtime, [anacrolix/torrent](https://github.com/anacrolix/torrent) for torrents, [kkdai/youtube](https://github.com/kkdai/youtube) for trailers.
 - Metadata from Stremio Cinemeta, subtitles from the OpenSubtitles Stremio addon, posters from Metahub.
 - Full list in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
@@ -140,4 +157,4 @@ Movio uses Trakt but is not endorsed or certified by Trakt.
 
 Movio is a media discovery and playback interface. It does not host, upload or store any content, and it ships with no media. Availability, accuracy and legality of third-party sources are outside the project's control. Add only sources you have the right to use, and follow the laws and terms that apply to you.
 
-<sub>Keywords: ad-free movie app for Windows, free streaming app, anime player, TV series app, Stremio alternative, Nuvio, libmpv player, Go desktop app, torrent streaming, Netflix-style interface.</sub>
+<sub>Keywords: ad-free movie app for Windows and Android, Android TV streaming app, free streaming app, anime player, TV series app, Stremio alternative, Nuvio, libmpv player, Go desktop app, torrent streaming, Netflix-style interface.</sub>

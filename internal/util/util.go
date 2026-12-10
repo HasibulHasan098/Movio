@@ -13,8 +13,14 @@ import (
 
 func BytesReader(b []byte) io.Reader { return bytes.NewReader(b) }
 
+// DataDirBase lets a platform (Android) choose the folder for saved data.
+var DataDirBase func() string
+
 func DataDir() string {
 	base, err := os.UserConfigDir()
+	if DataDirBase != nil {
+		base, err = DataDirBase(), nil
+	}
 	if err != nil {
 		base = os.TempDir()
 	}
@@ -53,7 +59,7 @@ func OpenURL(u string) {
 var DbgOn = os.Getenv("MOVIO_LOG") != ""
 
 // version is stamped at build time (-ldflags "-X main.version=...").
-var Version = "2.4.0"
+var Version = "3.0.0"
 
 func FilterEmpty(s ...string) []string {
 	var o []string

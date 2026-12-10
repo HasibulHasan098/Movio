@@ -72,6 +72,7 @@ func Run() {
 	go p2p.PurgeCache()    // remove torrent cache left behind by a crash or kill
 	debug.SetGCPercent(60) // no soft memory limit: a limit below the live heap makes the GC spin at 100% CPU
 	winapi.EnableEfficiencyMode()
+	platformInit()
 	catalog.DB.Load()
 	a := &App{
 		clicks: map[string]*Clk{},
@@ -136,27 +137,16 @@ func (a *App) loop() error {
 		case app.ConfigEvent:
 			a.maximized = e.Config.Mode == app.Maximized // follows snap, Win+Up and double click too
 			a.inv()
-		case app.Win32ViewEvent:
-			a.hwnd = e.HWND
-			util.Dbg(fmt.Sprintf("HWND %d", e.HWND))
-			go winapi.SetWindowIcon(e.HWND)
-			if !a.booted {
-				a.booted = true
-				a.maximized = true
-				a.w.Option(app.Maximized.Option()) // open truly maximized: the work area, taskbar stays visible
-				if id := os.Getenv("MOVIO_TRAILERTEST"); id != "" {
-					go func() { time.Sleep(2 * time.Second); a.openTrailer(id, "Test") }()
-				}
-			}
-			a.inv()
 		case app.DestroyEvent:
 			a.closeTrailer()
 			a.closePlayer()
 			return e.Err
 		case app.FrameEvent:
-			gtx := app.NewContext(&ops, e)
+		gtx := app.NewContext(&ops, e)
 			a.layoutApp(gtx)
 			e.Frame(gtx.Ops)
+		default:
+			a.viewEvent(ev)
 		}
 	}
 }

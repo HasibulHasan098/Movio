@@ -15,28 +15,13 @@ import (
 )
 
 func (a *App) nav(gtx C, r route) {
+	if a.compact(gtx) {
+		a.navCompact(gtx, r)
+		return
+	}
 	h := dp(gtx, 60)
 	w := gtx.Constraints.Max.X
-	// transparent while the page is at the top (the banner light shows through), solid once it scrolls
-	na := uint8(255)
-	if r.kind == "home" || r.kind == "title" || r.kind == "browse" && r.query == "" {
-		sy := 100000
-		if a.page.Position.First == 0 {
-			sy = a.page.Position.Offset
-		}
-		if sy < dp(gtx, 80) {
-			na = uint8(255 * sy / dp(gtx, 80))
-		}
-	}
-	if na > 0 {
-		paint.FillShape(gtx.Ops, alpha(cBg, na), clip.Rect{Max: image.Pt(w, h)}.Op())
-	}
-	if na < 255 { // Netflix's top bar: a black fade from the top edge while the page is at the top
-		stk := clip.Rect(image.Rect(0, 0, w, h+dp(gtx, 30))).Push(gtx.Ops)
-		paint.LinearGradientOp{Stop1: f32.Pt(0, 0), Stop2: f32.Pt(0, float32(h+dp(gtx, 30))), Color1: alpha(rgb(0, 0, 0), uint8(190*(255-int(na))/255)), Color2: alpha(rgb(0, 0, 0), 0)}.Add(gtx.Ops)
-		paint.PaintOp{}.Add(gtx.Ops)
-		stk.Pop()
-	}
+	a.navBg(gtx, r, h)
 	g := gtx
 	g.Constraints = layout.Exact(image.Pt(w, h))
 	wide := w >= dp(gtx, 1000)
@@ -213,6 +198,11 @@ func (a *App) openSearch(q string) {
 	a.mu.Lock()
 	cur := a.cur
 	a.mu.Unlock()
+	if cur.kind == "search" { // the phone's search page shows its own results
+		go a.loadBrowse(route{kind: "browse", typ: "all", query: q})
+		a.inv()
+		return
+	}
 	r := route{kind: "browse", typ: "all", query: q}
 	if cur.kind == "browse" && cur.query != "" {
 		a.mu.Lock()
@@ -222,4 +212,29 @@ func (a *App) openSearch(q string) {
 		return
 	}
 	a.go_(r)
+}
+
+// navBg paints the top bar's backdrop: clear at the top of a page (the banner shows through), solid once it scrolls.
+func (a *App) navBg(gtx C, r route, h int) {
+	w := gtx.Constraints.Max.X
+	// transparent while the page is at the top (the banner light shows through), solid once it scrolls
+	na := uint8(255)
+	if r.kind == "home" || r.kind == "title" || r.kind == "browse" && r.query == "" {
+		sy := 100000
+		if a.page.Position.First == 0 {
+			sy = a.page.Position.Offset
+		}
+		if sy < dp(gtx, 80) {
+			na = uint8(255 * sy / dp(gtx, 80))
+		}
+	}
+	if na > 0 {
+		paint.FillShape(gtx.Ops, alpha(cBg, na), clip.Rect{Max: image.Pt(w, h)}.Op())
+	}
+	if na < 255 { // Netflix's top bar: a black fade from the top edge while the page is at the top
+		stk := clip.Rect(image.Rect(0, 0, w, h+dp(gtx, 30))).Push(gtx.Ops)
+		paint.LinearGradientOp{Stop1: f32.Pt(0, 0), Stop2: f32.Pt(0, float32(h+dp(gtx, 30))), Color1: alpha(rgb(0, 0, 0), uint8(190*(255-int(na))/255)), Color2: alpha(rgb(0, 0, 0), 0)}.Add(gtx.Ops)
+		paint.PaintOp{}.Add(gtx.Ops)
+		stk.Pop()
+	}
 }

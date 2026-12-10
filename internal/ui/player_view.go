@@ -24,7 +24,9 @@ import (
 
 func (a *App) layoutPlayer(gtx C) D {
 	pl := a.pl
-	paint.FillShape(gtx.Ops, rgb(0, 0, 0), clip.Rect{Max: gtx.Constraints.Max}.Op())
+	if !isAndroid { // on a phone the film plays behind the window: nothing opaque goes under the controls
+		paint.FillShape(gtx.Ops, rgb(0, 0, 0), clip.Rect{Max: gtx.Constraints.Max}.Op())
+	}
 	if pl == nil {
 		return D{Size: gtx.Constraints.Max}
 	}
@@ -41,6 +43,10 @@ func (a *App) layoutPlayer(gtx C) D {
 	pp := pl.p
 	pl.mu.Unlock()
 	if pp != nil && pp.H != 0 {
+		if pl.p.Closed() { // phone: the person backed out of the video screen
+			a.goBack()
+			return D{Size: gtx.Constraints.Max}
+		}
 		pl.dur = pl.p.Float("duration")
 		pl.pos = pl.p.Float("time-pos")
 		pl.paused = pl.p.Bool("pause")
@@ -316,9 +322,9 @@ func (a *App) layoutPlayer(gtx C) D {
 					}
 					gtx.Constraints.Max.X = util.MinInt(gtx.Constraints.Max.X, dp(gtx, 560))
 					if pl.pip { // the small window shows no text or source choice
-							return D{}
-						}
-						return inset(gtx, 0, 16, 0, 0, func(gtx C) D { return a.label(gtx, 15, cMut, msg, false, 3) })
+						return D{}
+					}
+					return inset(gtx, 0, 16, 0, 0, func(gtx C) D { return a.label(gtx, 15, cMut, msg, false, 3) })
 				}))
 		})
 		// While a source is still opening or buffering (a torrent can take a while) the film is hidden and so are the

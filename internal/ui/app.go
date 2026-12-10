@@ -15,17 +15,17 @@ import (
 )
 
 type App struct {
-	playingAt atomic.Int64 // unix time of the last playing tick: sync keeps running while a video plays, even in the small window
-	lastSource string // provider of the source that played last: the next episode starts on the same one
+	playingAt  atomic.Int64 // unix time of the last playing tick: sync keeps running while a video plays, even in the small window
+	lastSource string       // provider of the source that played last: the next episode starts on the same one
 	lastLang   string
 	nextWant   string
 	nextLang   string // handed to the next player (set only when going to another episode)
-	photoMu sync.Mutex
-	photos  map[string]string // cast and crew photo URLs found so far
-	w       *app.Window
-	th      *material.Theme
-	hwnd    uintptr
-	size    image.Point
+	photoMu    sync.Mutex
+	photos     map[string]string // cast and crew photo URLs found so far
+	w          *app.Window
+	th         *material.Theme
+	hwnd       uintptr
+	size       image.Point
 
 	mu    sync.Mutex
 	stack []route
@@ -35,28 +35,30 @@ type App struct {
 	lists    map[string]*layout.List
 	page     layout.List
 	search   widget.Editor
+	insetTop int // height of the status bar when the app draws under it (px)
 	imgOps   map[string]paint.ImageOp
 	imgOrder []string
 	bigKeys  []string
 	toastMsg string
 	toastAt  int64
 
-	home      homeState
-	browse    browseState
-	title     titleState
-	lib       libState
-	setting   settingsState
-	pl        *PlayerState
-	modal     modalState
-	ob        obState
-	maximized bool
-	trailer   trailerState
-	upd       updateState
-	booted    bool
-	needAnim  bool
+	home        homeState
+	browse      browseState
+	title       titleState
+	lib         libState
+	setting     settingsState
+	pl          *PlayerState
+	modal       modalState
+	ob          obState
+	maximized   bool
+	trailer     trailerState
+	upd         updateState
+	booted      bool
+	needAnim    bool
+	searchOpen  bool // phone layout: the search field is open in the top bar
 	focusSearch bool // a shortcut asked for the search box
-	searchAt  time.Time
-	searchQ   string
+	searchAt    time.Time
+	searchQ     string
 }
 
 func (a *App) list(k string, axis layout.Axis) *layout.List {

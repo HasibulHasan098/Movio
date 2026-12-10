@@ -86,17 +86,17 @@ func (a *App) pageTitle(gtx C) D {
 			return inset(gtx, 0, 18, 0, 0, func(gtx C) D {
 				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 					layout.Rigid(func(gtx C) D {
-						return inset(gtx, 48, 0, 0, 8, func(gtx C) D { return a.label(gtx, 21, cInk, "Episodes", true, 1) })
+						return inset(gtx, a.gut(gtx), 0, 0, 8, func(gtx C) D { return a.label(gtx, 21, cInk, "Episodes", true, 1) })
 					}),
 					layout.Rigid(func(gtx C) D {
-						return inset(gtx, 24, 0, 0, 0, func(gtx C) D {
+						return inset(gtx, 0, 0, 0, 0, func(gtx C) D {
 							return a.chips(gtx, "season", labs, cur, func(l string) {
-							n := 0
-							fmt.Sscanf(l, "Season %d", &n)
-							a.mu.Lock()
-							a.title.season = n
-							a.mu.Unlock()
-						})
+								n := 0
+								fmt.Sscanf(l, "Season %d", &n)
+								a.mu.Lock()
+								a.title.season = n
+								a.mu.Unlock()
+							})
 						})
 					}))
 			})
@@ -114,7 +114,10 @@ func (a *App) pageTitle(gtx C) D {
 				title = fmt.Sprintf("Episode %d", v.Episode)
 			}
 			pr, hasPr := catalog.DB.Get(fmt.Sprintf("%s:%d:%d", m.ID, v.Season, v.Episode))
-			return inset(gtx, 48, 0, 48, 8, func(gtx C) D {
+			if a.compact(gtx) {
+				return a.episodeRowPhone(gtx, m, v, title, pr, hasPr)
+			}
+			return inset(gtx, a.gut(gtx), 0, a.gut(gtx), 8, func(gtx C) D {
 				return c.Layout(gtx, func(gtx C) D {
 					return wrap(gtx, mixc(cS1, cS2, c.Glow(gtx)), dp(gtx, 14), func(gtx C) D {
 						gtx.Constraints.Min.X = gtx.Constraints.Max.X

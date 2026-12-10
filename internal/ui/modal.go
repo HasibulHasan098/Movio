@@ -81,13 +81,23 @@ func (a *App) layoutModal(gtx C) {
 		return
 	}
 	box := func(gtx C, body layout.Widget) D {
-		return layout.Center.Layout(gtx, func(gtx C) D {
+		pos := layout.Center // on a phone the card is a sheet at the foot of the screen
+		if a.compact(gtx) {
+			pos = layout.S
+		}
+		return pos.Layout(gtx, func(gtx C) D {
 			g := gtx
 			g.Constraints.Max.X = util.MinInt(dp(gtx, 520), W-dp(gtx, 40))
+			if a.compact(gtx) {
+				g.Constraints.Max.X = W - dp(gtx, 16)
+			}
 			g.Constraints.Min.X = g.Constraints.Max.X
 			return a.clk("modalbox").Layout(g, func(gtx C) D {
 				return wrap(gtx, cS1, dp(gtx, 24), func(gtx C) D {
 					gtx.Constraints.Min.X = gtx.Constraints.Max.X
+					if a.compact(gtx) {
+						return inset(gtx, 20, 22, 20, 22+8, body)
+					}
 					return inset(gtx, 22, 20, 22, 20, body)
 				})
 			})

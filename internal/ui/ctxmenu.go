@@ -5,6 +5,8 @@ import (
 	"gioui.org/io/event"
 	"gioui.org/io/pointer"
 	"gioui.org/layout"
+	"gioui.org/op"
+	"time"
 	"gioui.org/op/clip"
 	"image"
 	"movio/internal/catalog"
@@ -22,12 +24,33 @@ func (a *App) rightClick(gtx C, key string, sz image.Point, f func()) {
 	area.Pop()
 	pass.Pop()
 	for {
-		ev, ok := gtx.Event(pointer.Filter{Target: tag, Kinds: pointer.Press})
+		ev, ok := gtx.Event(pointer.Filter{Target: tag, Kinds: pointer.Press | pointer.Release | pointer.Cancel})
 		if !ok {
 			break
 		}
-		if pe, is := ev.(pointer.Event); is && pe.Kind == pointer.Press && pe.Buttons.Contain(pointer.ButtonSecondary) {
+		pe, is := ev.(pointer.Event)
+		if !is {
+			continue
+		}
+		switch {
+		case pe.Kind == pointer.Press && pe.Buttons.Contain(pointer.ButtonSecondary):
 			f()
+		case pe.Kind == pointer.Press && isAndroid:
+			tag.pressAt, tag.fired = time.Now(), false
+		case pe.Kind == pointer.Release:
+			tag.pressAt = time.Time{}
+		case pe.Kind == pointer.Cancel:
+			tag.pressAt = time.Time{}
+			a.clk(key).lp = false
+		}
+	}
+	if isAndroid && !tag.pressAt.IsZero() && !tag.fired { // a long press opens the quick menu
+		if due := tag.pressAt.Add(500 * time.Millisecond); time.Now().After(due) {
+			tag.fired = true
+			a.clk(key).lp = true
+			f()
+		} else {
+			gtx.Execute(op.InvalidateCmd{At: due})
 		}
 	}
 }
@@ -126,7 +149,7 @@ func (a *App) ctxBody(gtx C, ms *modalState) D {
 									return inset(gtx, 14, 0, 0, 0, func(gtx C) D { return a.label(gtx, 15, fg, it.label, false, 1) })
 								}),
 								layout.Rigid(func(gtx C) D {
-									if it.hint == "" {
+									if it.hint == "" || isAndroid {
 										return D{}
 									}
 									return a.label(gtx, 12, cMut, it.hint, false, 1)

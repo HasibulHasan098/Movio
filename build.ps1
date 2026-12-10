@@ -1,6 +1,6 @@
 # Builds Movio.exe (portable) and Movio-Setup-<version>.exe (installer) into dist/.
-# Needs only the Go toolchain. Run from the repo root:  .\build.ps1 [-Version 2.4.0]
-param([string]$Version = "2.4.0")
+# Needs only the Go toolchain. Run from the repo root:  .\build.ps1 [-Version 3.0.0]
+param([string]$Version = "3.0.0")
 $ErrorActionPreference = "Stop"
 $env:CGO_ENABLED = "0"
 $flags = "-s -w -H windowsgui -X main.version=$Version -X movio/internal/util.Version=$Version"

@@ -45,6 +45,7 @@ func (a *App) loadSrc(pl *PlayerState, x *sources.Src, at float64) {
 	}
 	pl.streamURL = u
 	pl.mu.Unlock()
+	p.SetTitle(pl.title)
 	p.Load(u, at)
 	for _, sb := range x.Subs {
 		p.Cmd("sub-add", sb.URL, "auto", sb.Lang, sb.Lang)
@@ -255,7 +256,8 @@ func (a *App) switchStream(pl *PlayerState, i int) {
 	}
 	pl.mu.Unlock()
 	src, lang := x.Source, x.Language()
-	catalog.DB.Set(func() { catalog.DB.LastSource, catalog.DB.LastLang = src, lang
+	catalog.DB.Set(func() {
+		catalog.DB.LastSource, catalog.DB.LastLang = src, lang
 		if catalog.DB.SourceHits == nil {
 			catalog.DB.SourceHits = map[string]int{}
 		}
