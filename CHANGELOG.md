@@ -4,6 +4,13 @@ All notable changes to Movio. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [3.1.1] - 2026-12-10
+
+A small fix for Android downloads. The Windows app is unchanged.
+
+### Changed
+- **Deleting a download now asks first.** The trash button on a download, and on a whole saved series, shows a warning that the video will be removed from the phone's storage, with Cancel and Delete.
+
 ## [3.1.0] - 2026-12-10
 
 Android TV gets proper remote control. The Windows app is unchanged.
