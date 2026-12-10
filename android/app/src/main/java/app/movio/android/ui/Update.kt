@@ -2,6 +2,7 @@ package app.movio.android.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -15,16 +16,19 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.movio.android.data.Updater
 
-/** The update card at the lower right, as on the desktop: "Update available", then the download, then the installer. */
+/** The update pop-up, centred on a dimmed screen: "Update available", then the download, then the installer. */
 @Composable
 fun UpdateCard() {
     val st = Updater.stage
@@ -36,18 +40,23 @@ fun UpdateCard() {
         3 -> "Installing update\u2026" to "Android will ask you to confirm."
         else -> "Update failed" to Updater.err
     }
-    Box(Modifier.fillMaxSize()) { Column(
-        Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(16.dp).widthIn(max = 380.dp).clip(SquircleShape(26.dp)).background(C.surface).padding(horizontal = 22.dp, vertical = 18.dp),
+    // a dimmed screen with the card in the middle; touches on the screen are swallowed so nothing behind it is pressed
+    Box(
+        Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f)).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {},
+        contentAlignment = Alignment.Center,
+    ) { Column(
+        Modifier.padding(24.dp).widthIn(max = 340.dp).clip(SquircleShape(30.dp)).background(C.surface).padding(horizontal = 26.dp, vertical = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(title, color = C.ink, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-        Text(sub, color = C.dim, fontSize = 14.sp, maxLines = 3, modifier = Modifier.padding(top = 4.dp))
-        if (st == 2) Box(Modifier.padding(top = 12.dp).fillMaxWidth().height(4.dp).background(C.surface2)) { Box(Modifier.fillMaxWidth(Updater.pct / 100f).height(4.dp).background(C.accent)) }
-        if (st == 1 || st == 4) Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(Modifier.height(40.dp).focusRing(20.dp).clip(SquircleShape(20.dp)).background(C.ink).clickable { Updater.start(ctx) }.padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(if (st == 4) "Retry" else "Update now", color = C.onInk, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        Text(title, color = C.ink, fontSize = 20.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+        Text(sub, color = C.dim, fontSize = 15.sp, maxLines = 3, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp))
+        if (st == 2) Box(Modifier.padding(top = 16.dp).fillMaxWidth().height(4.dp).background(C.surface2)) { Box(Modifier.fillMaxWidth(Updater.pct / 100f).height(4.dp).background(C.accent)) }
+        if (st == 1 || st == 4) Row(Modifier.padding(top = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.height(44.dp).focusRing(22.dp).clip(SquircleShape(22.dp)).background(C.ink).clickable { Updater.start(ctx) }.padding(horizontal = 22.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(if (st == 4) "Retry" else "Update now", color = C.onInk, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
             }
-            Row(Modifier.height(40.dp).focusRing(20.dp).clip(SquircleShape(20.dp)).background(C.surface2).clickable { Updater.later() }.padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Later", color = C.ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            Row(Modifier.height(44.dp).focusRing(22.dp).clip(SquircleShape(22.dp)).background(C.surface2).clickable { Updater.later() }.padding(horizontal = 22.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Later", color = C.ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
             }
         }
     } }
