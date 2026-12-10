@@ -11,6 +11,7 @@ Android TV gets proper remote control. The Windows app is unchanged.
 ### Added
 - **Android TV home buttons.** Home now has Search and Settings buttons at the top right that the remote can focus, so Settings is no longer hard to reach.
 - **Menu key opens Settings** on a remote. Back on a main page moves focus to the side rail; Back again leaves.
+- **The Android update prompt is now a pop-up** in the middle of the screen, on a dimmed background, instead of a card in the corner.
 - **A TV title page.** The title page is laid out for the couch: big logo, a short story, and large Play, My list, Trailer, Playlist and Download buttons, with Play focused first.
 
 ### Changed
