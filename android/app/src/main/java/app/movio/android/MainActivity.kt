@@ -93,7 +93,7 @@ private fun Root(m: AppModel) {
     var quick by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<app.movio.android.data.Meta?>(null) }
     val tv = app.movio.android.ui.isTv()
     val navPad = if (tv) 24.dp else 110.dp
-    val rail = tv && route !is Route.Title && route !is Route.Play
+    val rail = tv && route !is Route.Play
     val backdrop = com.kyant.backdrop.backdrops.rememberLayerBackdrop { drawRect(C.bg); drawContent() }
     // a remote: Back from a page walks to the side rail (where Settings is); Back again leaves. The Menu key opens Settings from anywhere.
     val railFocus = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
