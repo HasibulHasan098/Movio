@@ -42,7 +42,7 @@ Movio is an app for browsing and watching movies, TV series and anime on **Windo
 It is built for people who want a clean, ad-free player with sensible defaults: Movio scores every available source against the title, checks which ones are healthy, and starts the best one automatically.
 
 <p align="center">
-  <img src="docs/home.webp" alt="Movio home page with hero banner, Top 10 and rows" width="100%">
+  <img src="docs/home.jpg" alt="Movio home page with hero banner, Top 10 and rows" width="100%">
 </p>
 
 ## Features
@@ -81,15 +81,15 @@ It is built for people who want a clean, ad-free player with sensible defaults: 
 
 | Title page | Series and episodes |
 | --- | --- |
-| ![Title page](docs/title.webp) | ![Series page](docs/series.webp) |
+| ![Title page](docs/title.jpg) | ![Series page](docs/series.jpg) |
 
 | Browse | Settings |
 | --- | --- |
-| ![Browse](docs/browse.webp) | ![Settings](docs/settings.webp) |
+| ![Browse](docs/browse.jpg) | ![Settings](docs/settings.jpg) |
 
 | My List | Player |
 | --- | --- |
-| ![My List](docs/library.webp) | ![Player](docs/player.webp) |
+| ![My List](docs/library.jpg) | ![Player](docs/player.webp) |
 
 | Picture-in-picture | Installer |
 | --- | --- |
