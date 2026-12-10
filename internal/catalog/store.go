@@ -48,7 +48,7 @@ type Addon struct {
 	Kind string `json:"kind,omitempty"` // "nuvio" or "" (Stremio)
 }
 
-// Same default sources as the web app (sources.js).
+// Default sources: the Nuvio provider repositories.
 var defaultSources = []Addon{
 	{"Yoru's Repo", "https://raw.githubusercontent.com/yoruix/nuvio-providers/refs/heads/main/manifest.json", "nuvio"},
 	{"All-in-One-Nuvio", "https://raw.githubusercontent.com/D3adlyRocket/All-in-One-Nuvio/refs/heads/main/manifest.json", "nuvio"},

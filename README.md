@@ -56,7 +56,7 @@ It is built for people who want a clean, ad-free player with sensible defaults: 
 - True fullscreen, auto-hiding controls, resume where you left off, auto-next episode.
 
 **Sources, ranked for you**
-- The same sources as the Movio web version: [Nuvio](https://github.com/yoruix/nuvio-providers) provider repos plus any Stremio addon you add.
+- [Nuvio](https://github.com/yoruix/nuvio-providers) provider repos plus any Stremio addon you add.
 - Every result is scored against the title (season, episode, year, sequels), de-duplicated, health-probed and ranked. If the best one fails Movio switches to the next. See [docs/SOURCES.md](docs/SOURCES.md).
 - Torrent sources stream through a built-in pure-Go engine. The cache stays under 1 GB (oldest watched pieces are deleted as you watch) and is removed when you stop or close the app.
 
