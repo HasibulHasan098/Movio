@@ -137,13 +137,13 @@ func main() {
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions { return label(gtx, 84, acc, "Movio", true) }),
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 			return layout.Inset{Top: unit.Dp(2), Bottom: unit.Dp(22)}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-				return label(gtx, 24, ink, "Ad-free movies, series and anime. A light, native Windows app.", false)
+				return label(gtx, 24, ink, "Ad-free movies, series and anime. A light, native app for Windows and Android.", false)
 			})
 		}),
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 			return layout.Flex{}.Layout(gtx,
-				layout.Rigid(func(gtx layout.Context) layout.Dimensions { return chip(gtx, "Native Go app") }),
-				layout.Rigid(func(gtx layout.Context) layout.Dimensions { return chip(gtx, "libmpv player") }),
+				layout.Rigid(func(gtx layout.Context) layout.Dimensions { return chip(gtx, "Windows + Android TV") }),
+				layout.Rigid(func(gtx layout.Context) layout.Dimensions { return chip(gtx, "mpv + ExoPlayer") }),
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions { return chip(gtx, "Nuvio + Stremio sources") }),
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions { return chip(gtx, "Low memory") }))
 		}),
