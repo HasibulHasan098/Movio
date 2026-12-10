@@ -17,6 +17,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.focusGroup
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.offset
@@ -166,10 +169,11 @@ private fun GlassNav(current: Route, onGo: (Route) -> Unit, modifier: Modifier) 
 
 /** The side rail for a television or a phone on its side: the logo, then every section as an icon and a name that a remote can walk down. */
 @Composable
-fun SideNav(current: Route, onGo: (Route) -> Unit, modifier: Modifier = Modifier) {
+fun SideNav(current: Route, onGo: (Route) -> Unit, modifier: Modifier = Modifier, focus: androidx.compose.ui.focus.FocusRequester? = null, onFocus: (Boolean) -> Unit = {}) {
     val items = listOf(Tab("Search", "search-normal", Route.Search)) + tabs + Tab("Settings", "setting-2", Route.Settings)
     Column(
-        modifier.fillMaxHeight().width(RAIL).background(C.surface).statusBarsPadding().navigationBarsPadding().padding(horizontal = 12.dp, vertical = 16.dp),
+        modifier.fillMaxHeight().width(RAIL).background(C.surface).statusBarsPadding().navigationBarsPadding().padding(horizontal = 12.dp, vertical = 16.dp)
+            .onFocusChanged { onFocus(it.hasFocus) }.focusGroup(),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Row(Modifier.padding(start = 6.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -179,7 +183,7 @@ fun SideNav(current: Route, onGo: (Route) -> Unit, modifier: Modifier = Modifier
         for (t in items) {
             val on = t.route == current
             Row(
-                Modifier.fillMaxWidth().height(48.dp).focusRing(24.dp).clip(SquircleShape(24.dp)).background(if (on) C.surface2 else Color.Transparent).clickable { onGo(t.route) }.padding(horizontal = 14.dp),
+                Modifier.fillMaxWidth().height(48.dp).then(if (on && focus != null) Modifier.focusRequester(focus) else Modifier).focusRing(24.dp).clip(SquircleShape(24.dp)).background(if (on) C.surface2 else Color.Transparent).clickable { onGo(t.route) }.padding(horizontal = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Ico(t.icon, 24.dp, if (on) C.accent else C.dim, duo = true)

@@ -95,9 +95,14 @@ private fun Root(m: AppModel) {
     val navPad = if (tv) 24.dp else 110.dp
     val rail = tv && route !is Route.Title && route !is Route.Play
     val backdrop = com.kyant.backdrop.backdrops.rememberLayerBackdrop { drawRect(C.bg); drawContent() }
+    // a remote: Back from a page walks to the side rail (where Settings is); Back again leaves. The Menu key opens Settings from anywhere.
+    val railFocus = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
+    var railHas by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    BackHandler(enabled = rail && !railHas && m.stack.size <= 1 && !m.welcome) { runCatching { railFocus.requestFocus() } }
     // a keyboard (or a TV remote with digits): / opens search, 1 to 5 jump between the main pages, comma opens Settings; only on the main pages, so typing is never taken
     val mainPage = route is Route.Home || route is Route.Movies || route is Route.Series || route is Route.Anime || route is Route.MyList
     androidx.compose.foundation.layout.Row(Modifier.fillMaxSize().background(C.bg).onPreviewKeyEvent { e ->
+        if (e.type == androidx.compose.ui.input.key.KeyEventType.KeyDown && e.key == androidx.compose.ui.input.key.Key.Menu && !m.welcome && route !is Route.Play && route != Route.Settings) { m.go(Route.Settings); return@onPreviewKeyEvent true }
         if (!mainPage || m.welcome || e.type != androidx.compose.ui.input.key.KeyEventType.KeyDown || e.isCtrlPressed || e.isAltPressed || e.isMetaPressed) return@onPreviewKeyEvent false
         val to: Route? = when (e.key) {
             androidx.compose.ui.input.key.Key.Slash -> Route.Search; androidx.compose.ui.input.key.Key.Comma -> Route.Settings
@@ -107,7 +112,7 @@ private fun Root(m: AppModel) {
         }
         if (to != null && to != route) { m.go(to); true } else false
     }) {
-    if (rail) app.movio.android.ui.SideNav(route, m::go)
+    if (rail) app.movio.android.ui.SideNav(route, m::go, focus = railFocus, onFocus = { railHas = it })
     Box(Modifier.weight(1f).fillMaxHeight()) {
         val flat = com.kyant.backdrop.backdrops.rememberLayerBackdrop { drawRect(C.bg); drawContent() }
         if (app.movio.android.ui.Glass.on) Box(Modifier.fillMaxSize().layerBackdrop(flat))

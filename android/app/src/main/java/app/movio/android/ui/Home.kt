@@ -188,6 +188,13 @@ fun HomeScreen(m: AppModel, bottomPad: androidx.compose.ui.unit.Dp) {
                 }
             }
         }
+        if (isTv()) Row(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 16.dp, end = 32.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            for ((label, icon, to) in listOf(Triple("Search", "search-normal", app.movio.android.Route.Search), Triple("Settings", "setting-2", app.movio.android.Route.Settings)))
+                Row(Modifier.height(44.dp).focusRing(22.dp).clip(SquircleShape(22.dp)).background(Color.Black.copy(alpha = .5f)).clickable { m.go(to) }.padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Ico(icon, 22.dp, C.ink)
+                    Text(label, color = C.ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 8.dp))
+                }
+        }
         if (!isTv()) GlassOverlay("top") { TopBar(onSearch = { m.go(app.movio.android.Route.Search) }, bgAlpha = { solid }, onSettings = { m.go(app.movio.android.Route.Settings) }, modifier = Modifier.align(Alignment.TopCenter)) }
     }
 }
