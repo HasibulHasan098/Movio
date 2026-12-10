@@ -4,6 +4,18 @@ All notable changes to Movio. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [3.1.0] - 2026-12-10
+
+Android TV gets proper remote control. The Windows app is unchanged.
+
+### Added
+- **Android TV home buttons.** Home now has Search and Settings buttons at the top right that the remote can focus, so Settings is no longer hard to reach.
+- **Menu key opens Settings** on a remote. Back on a main page moves focus to the side rail; Back again leaves.
+- **A TV title page.** The title page is laid out for the couch: big logo, a short story, and large Play, My list, Trailer, Playlist and Download buttons, with Play focused first.
+
+### Changed
+- **Liquid glass is off on Android TV.** The toggle stays on phones and tablets; on TV it says it is not available.
+- The Android download is `Movio-3.1.0.apk`. Release screenshots on the website and README were retaken from the current build.
 ## [3.0.0] - 2026-12-10
 
 Movio is now on Android. The Windows app looks and works the same.
