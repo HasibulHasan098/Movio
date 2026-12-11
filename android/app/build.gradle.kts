@@ -11,9 +11,9 @@ android {
         applicationId = "app.movio.android"
         minSdk = 26
         targetSdk = 35
-        versionCode = 30200
-        versionName = "3.2.0"
-        ndk { abiFilters += listOf("arm64-v8a") } // the Go ranking library is built for 64-bit ARM
+        versionCode = 30300
+        versionName = "3.3.0"
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") } // 64-bit phones and 32-bit TVs both install from the one APK
     }
     buildTypes {
         release {

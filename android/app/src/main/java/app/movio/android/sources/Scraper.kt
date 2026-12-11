@@ -22,11 +22,28 @@ import java.util.concurrent.ConcurrentHashMap
 
 /** Finds streams: loads the provider repositories (Nuvio format), runs every provider and normalises what they return. */
 object Scraper {
+    // The same repositories the desktop uses. The phone used to ship only the first three, so it searched a smaller set of
+    // providers than the PC for the same title (Michat88 alone is 30 providers and the biggest single source of direct links).
     val defaultRepos = listOf(
         "https://raw.githubusercontent.com/yoruix/nuvio-providers/refs/heads/main/manifest.json",
         "https://raw.githubusercontent.com/D3adlyRocket/All-in-One-Nuvio/refs/heads/main/manifest.json",
         "https://raw.githubusercontent.com/TheARCreactorGUY/Plugins/main/manifest.json",
+        "https://raw.githubusercontent.com/michat88/nuvio-providers/refs/heads/main/manifest.json",
+        "https://raw.githubusercontent.com/Abinanthankv/NuvioRepo/refs/heads/master/manifest.json",
+        "https://raw.githubusercontent.com/KennethJYS/Nuvio-Providers-Latino/refs/heads/main/manifest.json",
+        "https://raw.githubusercontent.com/saimuelbr/saimuel-nuvio-repo/refs/heads/main/manifest.json",
     )
+
+    /**
+     * On by default: the nuvio-providers repository (yoruix), DeadlyRocket's All-in-One and the AR creator's plugins. The other built-in repositories start switched off
+     * (Settings > Sources), so a search loads far fewer providers; the person turns back on the ones they want.
+     */
+    val defaultOn = listOf(
+        "https://raw.githubusercontent.com/yoruix/nuvio-providers/refs/heads/main/manifest.json",
+        "https://raw.githubusercontent.com/D3adlyRocket/All-in-One-Nuvio/refs/heads/main/manifest.json",
+        "https://raw.githubusercontent.com/TheARCreactorGUY/Plugins/main/manifest.json",
+    )
+    val defaultOff: Set<String> get() = defaultRepos.filter { it !in defaultOn }.toSet()
 
     private class Scr(val id: String, val name: String, val filename: String, val types: List<String>)
     private class Manifest(val name: String, val scrapers: List<Scr>)
@@ -79,6 +96,7 @@ object Scraper {
     /** At start-up (the desktop's RefreshManifests): fetches the provider lists and every provider script into the disk cache, so a search never waits for them. */
     fun warmUp(ctx: Context, repos: List<String>) {
         CoroutineScope(Dispatchers.IO).launch {
+            kotlinx.coroutines.delay(12_000) // let Home draw and its pictures load first: nothing here is needed before Play
             runCatching {
                 val mfs = repos.map { r -> async { r to manifest(r) } }.awaitAll()
                 val urls = ArrayList<String>()
@@ -89,7 +107,7 @@ object Scraper {
                 }
                 urls.map { u -> async { script(ctx, u) } }.awaitAll()
                 Log.i("Scraper", "warm-up: ${urls.size} provider scripts ready")
-                JsEngine.Pool.prewarm(ctx, 10)
+                JsEngine.Pool.prewarm(ctx, 3)
             }
         }
     }
@@ -130,14 +148,23 @@ object Scraper {
                 }
             }
             if (entries.isEmpty()) return
-            // providers that gave streams before go first (learned from past runs, kept on the phone): the slots are limited, and a
-            // provider that always comes back empty must not make the ones that work wait for it
+            // Providers that produced direct streams before go first (learned from past runs, kept on the phone): the engine
+            // slots are limited, so a provider that always comes back empty must not make the ones that work wait for it.
+            // Three buckets, not a single float: proven producers, then never-tried providers, then proven-empty ones. (A single
+            // "unknown = 1" score used to sort every untried provider above a proven slow one, which is why the providers that
+            // actually returned links — torrentio, 4khdhub, fmovies — were the last to run on the phone.)
             val stats = ctx.getSharedPreferences("scraper_yield3", Context.MODE_PRIVATE)
-            fun prior(id: String): Float = if (stats.contains(id)) stats.getFloat(id, 0f) else 1f
-            entries.sortByDescending { prior(it.sc.id) }
+            fun known(id: String) = stats.contains(id)
+            fun worth(id: String): Float = if (known(id)) stats.getFloat(id, 0f) else 0f
+            fun bucket(id: String) = when {
+                !known(id) -> 1
+                worth(id) > 0f -> 0
+                else -> 2
+            }
+            entries.sortWith(compareBy<Entry> { bucket(it.sc.id) }.thenByDescending { worth(it.sc.id) })
             // each provider gets an engine of its own: a script that leaves a promise rejected (which the desktop engine shrugs off)
             // aborts only its own engine, never the others
-            val gate = kotlinx.coroutines.sync.Semaphore(10) // every engine holds a whole script runtime plus its downloads: more at once exhausts the phone's memory
+            val gate = kotlinx.coroutines.sync.Semaphore(16) // one engine each, so more at once means more memory: 16 fits a 6-8 GB phone
             coroutineScope {
                 entries.map { e ->
                     async(Dispatchers.Default) {
@@ -149,7 +176,7 @@ object Scraper {
                         try {
                             engine.start()
                             engine.load(e.url, patch(ctx, code))
-                            engine.runAll(listOf(JsEngine.Job(e.url, tmdb, pt, season, episode, if (degraded(e.sc.id)) 12000 else 20000))) { _, ok, payload ->
+                            engine.runAll(listOf(JsEngine.Job(e.url, tmdb, pt, season, episode, if (degraded(e.sc.id)) 9000 else 15000))) { _, ok, payload ->
                                 if (!ok) { Log.i("Scraper", "${e.sc.id}: FAILED ${System.currentTimeMillis() - t0}ms $payload"); record(e.sc.id, false); return@runAll } // a timeout says nothing about how useful a provider is: it keeps its place
                                 val list = ArrayList<Src>()
                                 try {
@@ -163,9 +190,12 @@ object Scraper {
                                 } catch (_: Throwable) {}
                                 Log.i("Scraper", "${e.sc.id}: ${list.size} streams ${System.currentTimeMillis() - t0}ms")
                                 record(e.sc.id, true)
-                                // what counts is how many DIRECT streams came back and how fast: torrents cannot start a film quickly, and a provider that takes seconds holds a slot others wait for
+                                // What counts is how many usable streams came back and how fast: direct links first, and torrents
+                                // only with a swarm the phone can actually start (it plays them through the embedded engine).
+                                // A provider that takes seconds holds a slot others wait for, so time is subtracted.
                                 val direct = list.count { !it.torrent && it.infoHash.isEmpty() }
-                                val worth = minOf(direct, 30) * 0.5f - (System.currentTimeMillis() - t0) / 20000f
+                                val seeded = list.count { it.torrent && it.infoHash.isNotEmpty() && it.seeders >= 10 }
+                                val worth = minOf(direct, 30) * 0.5f + minOf(seeded, 15) * 0.2f - (System.currentTimeMillis() - t0) / 15000f
                                 stats.edit().putFloat(e.sc.id, worth + stats.getFloat(e.sc.id, 0f) * 0.5f).apply()
                                 if (list.isNotEmpty()) onBatch(list)
                             }

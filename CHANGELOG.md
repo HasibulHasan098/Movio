@@ -4,6 +4,21 @@ All notable changes to Movio. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [3.3.0] - 2026-12-11
+
+Android gets motion physics everywhere, a single splash screen, and live streaming search results. The Windows app is unchanged apart from the version number.
+
+### Added
+- **Motion physics.** Page changes slide, rise and settle on springs that know which way you came from; buttons and cards dip and spring back under your finger; search results cascade in as they arrive.
+- **Streaming search.** Results now appear while the search is still running — movies, series and JustWatch results stream in and re-rank as each batch lands, instead of waiting for everything.
+- **Animated icons where they matter.** The search and settings buttons, the title page action buttons and the player transport controls now play their icon animation and do their job on the same tap. The bottom bar's icons pop and light up as the glass lens (or the selection) moves between tabs.
+
+### Changed
+- **One splash screen.** The duplicate system splash is gone; only the in-app Movio splash shows at launch.
+
+### Fixed
+- **Install on TV works on 32-bit TVs.** The Android download now carries both 64-bit and 32-bit native code in one APK, so it installs on phones and on older TVs alike. If a TV still can't run the APK, the phone now says so clearly before sending it instead of failing mid-install.
+
 ## [3.2.0] - 2026-12-10
 
 Put Movio on your TV from your phone. The Windows app is unchanged.

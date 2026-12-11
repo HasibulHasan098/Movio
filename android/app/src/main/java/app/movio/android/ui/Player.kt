@@ -230,7 +230,7 @@ fun PlayerScreen(m: AppModel, pm: PlayModel) {
                 @Composable fun Big(id: String, s: Int, click: () -> Unit) = Box(
                     Modifier.size((s + 28).dp).glassOr(((s + 28) / 2).dp, Color.Black.copy(alpha = .45f)).clickable { click(); touch++ },
                     contentAlignment = Alignment.Center,
-                ) { Ico(id, s.dp, Color.White) }
+                ) { Ico(id, s.dp, Color.White, modifier = Modifier.size((s + 28).dp), mode = com.icontree.animate.IconMode.OnClick, onClick = { click(); touch++ }) }
                 Big("backward-10-seconds", 34) { player.seekTo((player.currentPosition - 10_000).coerceAtLeast(0)) }
                 Big(if (playingNow) "pause" else "play", 44) { if (playingNow) player.pause() else player.play() }
                 Big("forward-10-seconds", 34) { player.seekTo(player.currentPosition + 10_000) }
@@ -265,7 +265,7 @@ fun PlayerScreen(m: AppModel, pm: PlayModel) {
                     @Composable fun Btn(id: String, size: Int = 28, on: Boolean = false, click: () -> Unit) = Box(
                         Modifier.size(46.dp).glassOr(23.dp, if (on) Color.White.copy(alpha = .18f) else Color.Transparent).clickable { click(); touch++ },
                         contentAlignment = Alignment.Center,
-                    ) { Ico(id, size.dp, Color.White) }
+                    ) { Ico(id, size.dp, Color.White, modifier = Modifier.size(46.dp), mode = com.icontree.animate.IconMode.OnClick, onClick = { click(); touch++ }) }
                     @Composable fun Chip(text: String, on: Boolean = false, click: () -> Unit) = Box(
                         Modifier.height(36.dp).glassOr(18.dp, if (on) Color.White.copy(alpha = .22f) else Color.White.copy(alpha = .1f)).clickable { click(); touch++ }.padding(horizontal = 14.dp),
                         contentAlignment = Alignment.Center,
@@ -278,7 +278,6 @@ fun PlayerScreen(m: AppModel, pm: PlayModel) {
                         Chip(pm.current?.let { qLabel(it.qpx) }.orEmpty().ifEmpty { "Auto" }, panel == "quality") { toggle("quality") }
                         Btn("music", on = panel == "audio") { toggle("audio") }
                         Btn("subtitle", on = panel == "subs") { toggle("subs") }
-                        Btn("video-play", on = showSources) { showSources = true }
                         if (pm.meta.type != "movie") {
                             Btn("row-vertical", on = panel == "episodes") { toggle("episodes") }
                             if (pm.hasNext()) Btn("next") { pm.playNext() }

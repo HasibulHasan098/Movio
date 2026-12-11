@@ -53,15 +53,15 @@ func ScrapeNuvioOnly(source, typ, imdb, s, e, only string, onBatch func([]*Src))
 	base := strings.TrimRight(regexp.MustCompile(`/manifest\.json.*$`).ReplaceAllString(source, ""), "/")
 	sem := make(chan struct{}, 16)
 	var wg sync.WaitGroup
-	// Healthy providers start at once; ones that timed out or failed recently (or anime specialists asked about
-	// a film) wait a moment and get less time, so they never hold up the good ones.
+	// Healthy providers start at once; ones that timed out or failed recently wait a moment and get less time, so
+	// they never hold up the good ones. There is no anime-specific path: anime titles run through this same pipeline.
 	for _, sc := range scs {
 		sc := sc
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
 			degraded := providerDegraded(sc.ID)
-			if degraded || (pt == "movie" && animeSpecialist(sc.ID, sc.Name)) {
+			if degraded {
 				time.Sleep(400 * time.Millisecond)
 			}
 			sem <- struct{}{}
@@ -148,11 +148,6 @@ func providerDegraded(id string) bool {
 	defer provMu.Unlock()
 	st, ok := provHeal[id]
 	return ok && st.fails >= 2 && time.Since(st.at) < 10*time.Minute
-}
-
-func animeSpecialist(id, name string) bool {
-	t := strings.ToLower(id + " " + name)
-	return strings.Contains(t, "anime") || strings.Contains(t, "kai") || strings.Contains(t, "pahe") || strings.Contains(t, "zoro")
 }
 
 // isAdStream spots the "download the app" video that some MovieBox-based providers return in place of the film

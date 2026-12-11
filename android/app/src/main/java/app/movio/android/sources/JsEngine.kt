@@ -153,6 +153,16 @@ class JsEngine(private val app: Context) {
                 val h = JSONObject(headers)
                 for (k in h.keys()) hm[k] = h.optString(k)
                 if (hm.keys.none { it.equals("user-agent", true) }) hm["User-Agent"] = FETCH_UA
+                // Vidbolt's embed API (Bingr, 7Movies) rejects requests without browser fetch metadata: Origin + Sec-Fetch-*.
+                // The site's player sends them; without them /api/resolve answers 403 and both providers came back empty.
+                val host = runCatching { java.net.URI(url).host }.getOrNull()?.lowercase() ?: ""
+                if (host == "vidbolt.xyz" || host == "vidbolt.pro") {
+                    fun put(k: String, v: String) { if (hm.keys.none { it.equals(k, true) }) hm[k] = v }
+                    put("Origin", "https://$host")
+                    put("Sec-Fetch-Dest", "empty")
+                    put("Sec-Fetch-Mode", "cors")
+                    put("Sec-Fetch-Site", "same-origin")
+                }
                 val rb = if (body.isNotEmpty() && method != "GET" && method != "HEAD") {
                     val ct = hm.entries.firstOrNull { it.key.equals("content-type", true) }?.value
                     body.toRequestBody(ct?.toMediaTypeOrNull())

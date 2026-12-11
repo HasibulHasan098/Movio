@@ -132,29 +132,31 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         val topSeries = async { Catalog.catalog("series") }
         val top10 = async { Catalog.tmdbList("movie/popular", 10) }
         val trendTv = async { Catalog.tmdbList("trending/tv/day", 20) }
-        val tm = topMovies.await(); val ts = topSeries.await()
-        val t10 = top10.await(); val tt = trendTv.await()
+        // everything Home needs is started now, side by side: the hero, trending films and the "Because You Watched" row used to wait in line behind each other
         loadHeroes()
-        homeShelves.clear()
-        if (t10.isNotEmpty()) homeShelves.add(Shelf("Top 10 Today", t10))
-        val trendMovies = Catalog.tmdbList("trending/movie/day", 20)
-        if (trendMovies.isNotEmpty()) homeShelves.add(Shelf("Trending Movies", trendMovies))
-        if (tt.isNotEmpty()) homeShelves.add(Shelf("Trending Series", tt))
-        // a row of its own for what you watched last, like the desktop's personal rows
-        store.watched().firstOrNull()?.let { p ->
-            val r = Catalog.similar(p.mini.type, p.mini.id)
-            if (r.isNotEmpty()) homeShelves.add(minOf(1, homeShelves.size), Shelf("Because You Watched ${p.mini.name}", r))
-        }
+        val trendMoviesJob = async { Catalog.tmdbList("trending/movie/day", 20) }
+        val watchedFirst = store.watched().firstOrNull()
+        val becauseJob = async { watchedFirst?.let { p -> Catalog.similar(p.mini.type, p.mini.id) }.orEmpty() }
         // every genre row is asked at once instead of one after another, so Home fills in a fraction of the time
         val animationJob = async { Catalog.catalog("series", "top", mapOf("genre" to "Animation")) }
         val homeGenres = listOf("Action", "Comedy", "Horror", "Sci-Fi", "Thriller", "Romance", "Documentary", "Fantasy")
         val genreJobs = homeGenres.map { g -> async { Catalog.catalog("movie", "top", mapOf("genre" to g)) } }
         val animeMoviesJob = async { Catalog.catalog("movie", "top", mapOf("genre" to "Animation")) }
-        val moreGenres = listOf("Action", "Comedy", "Crime", "Drama", "Horror", "Sci-Fi", "Thriller", "Romance")
-        val moreJobs = moreGenres.map { g -> async { Catalog.catalog("movie", "top", mapOf("genre" to g)) } to async { Catalog.catalog("series", "top", mapOf("genre" to g)) } }
+        // the first screen shows as soon as its own lists are in, not after every genre row
+        val tm = topMovies.await(); val ts = topSeries.await()
+        val t10 = top10.await(); val tt = trendTv.await(); val trendMovies = trendMoviesJob.await()
+        homeShelves.clear()
+        if (t10.isNotEmpty()) homeShelves.add(Shelf("Top 10 Today", t10))
+        if (trendMovies.isNotEmpty()) homeShelves.add(Shelf("Trending Movies", trendMovies))
+        if (tt.isNotEmpty()) homeShelves.add(Shelf("Trending Series", tt))
+        // a row for what you watched last, like the desktop's personal rows; it slides in when it is ready
+        launch { val r = becauseJob.await(); val p = watchedFirst; if (p != null && r.isNotEmpty()) homeShelves.add(minOf(1, homeShelves.size), Shelf("Because You Watched ${p.mini.name}", r)) }
         val animation = animationJob.await()
         if (animation.isNotEmpty()) homeShelves.add(Shelf("Anime & Animation", animation))
         homeGenres.forEachIndexed { i, g -> val m = genreJobs[i].await(); if (m.isNotEmpty()) homeShelves.add(Shelf("$g Movies", m)) }
+        // the Movies, Series and Anime pages are filled after Home, so their requests never slow it down
+        val moreGenres = listOf("Action", "Comedy", "Crime", "Drama", "Horror", "Sci-Fi", "Thriller", "Romance")
+        val moreJobs = moreGenres.map { g -> async { Catalog.catalog("movie", "top", mapOf("genre" to g)) } to async { Catalog.catalog("series", "top", mapOf("genre" to g)) } }
         movieShelves.clear(); movieShelves.add(Shelf("Popular", tm))
         seriesShelves.clear(); seriesShelves.add(Shelf("Popular", ts))
         animeShelves.clear()
@@ -283,17 +285,27 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    private var searchGen = 0
+
     fun onQuery(q: String) {
         query = q
         searchJob?.cancel()
-        if (q.isBlank()) { results = emptyList(); searching = false; return }
+        val t = q.trim()
+        if (t.isBlank()) { results = emptyList(); searching = false; return }
         searching = true
+        // Results stream in source by source (see Catalog.searchBatch): the first batch paints
+        // as soon as it lands, later batches merge in and re-rank. The short delay only coalesces
+        // fast typing; a generation token keeps a stale keystroke's batches off the screen.
+        val gen = ++searchGen
         searchJob = viewModelScope.launch {
-            delay(350)
-            val r = Catalog.search(q.trim())
-            results = r
-            searching = false
-            enrich(r)
+            delay(150)
+            val seen = HashSet<String>(); val acc = ArrayList<Meta>()
+            Catalog.searchBatch(t) { batch ->
+                if (gen != searchGen) return@searchBatch
+                for (x in batch) if (seen.add(x.id)) acc.add(x)
+                results = Catalog.rankResults(acc.toList(), t)
+            }
+            if (gen == searchGen) { searching = false; enrich(results) }
         }
     }
 

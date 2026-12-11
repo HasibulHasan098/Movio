@@ -48,17 +48,20 @@ object Downloads {
 
     private lateinit var sp: android.content.SharedPreferences
     private lateinit var base: File
-    private val items = ArrayList<Item>()
+    private val items = java.util.concurrent.CopyOnWriteArrayList<Item>() // written by download threads, read by the screens
     private val jobs = ConcurrentHashMap<String, Job>()
     private val gate = Semaphore(2)
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     /** Bumps while anything changes, so the lists redraw. */
     var version by mutableIntStateOf(0); private set
+    /** Bumps only when the set of downloads or one of their states changes (not on every chunk), so lists and buttons do not redraw while bytes arrive. */
+    var layout by mutableIntStateOf(0); private set
     private var lastBump = 0L
     private fun bump(force: Boolean = false) {
         val now = System.currentTimeMillis()
-        if (force || now - lastBump > 250) { lastBump = now; version++ }
+        if (force) layout++
+        if (force || now - lastBump > 500) { lastBump = now; version++ }
     }
 
     fun init(ctx: Context) {

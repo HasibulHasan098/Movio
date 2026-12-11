@@ -58,6 +58,17 @@ import com.kyant.backdrop.backdrops.layerBackdrop
 
 private val GOLD = Color(0xFFF5C518)
 
+/**
+ * The wide picture for a title page. Cinemeta's "medium" backdrop is a small, soft webp (about 21 KB) that looks
+ * blurry when stretched across a phone, so prefer the full 16:9 "large" one; a portrait poster is the last resort.
+ */
+private fun wideArt(m: Meta): String {
+    val bg = m.background.replace("/background/medium/", "/background/large/").replace("/background/small/", "/background/large/")
+    if (bg.isNotBlank()) return bg
+    if (m.id.startsWith("tt")) return "https://images.metahub.space/background/large/${m.id}/img"
+    return m.poster
+}
+
 /** The next episode to watch: where it was left (unless nearly finished), else the one after it, else the first. */
 private fun nextEpisode(m: AppModel, d: Meta): Pair<Int, Int>? {
     val eps = d.videos.filter { it.season > 0 }.sortedWith(compareBy({ it.season }, { it.episode }))
@@ -80,8 +91,8 @@ private fun Tile(modifier: Modifier = Modifier, content: @Composable () -> Unit)
 
 @Composable
 private fun Action(icon: String, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Column(modifier.clickable(onClick = onClick), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.size(48.dp).glass(24.dp, Color.White.copy(alpha = .14f), strength = 0.4f), contentAlignment = Alignment.Center) { Ico(icon, 24.dp, C.ink) }
+    Column(modifier.clickable { onClick() }, horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.size(48.dp).glass(24.dp, Color.White.copy(alpha = .14f), strength = 0.4f), contentAlignment = Alignment.Center) { Ico(icon, 24.dp, C.ink, modifier = Modifier.size(48.dp), mode = com.icontree.animate.IconMode.OnClick, onClick = onClick) }
         Text(label, color = C.dim, fontSize = 11.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 6.dp))
     }
 }
@@ -158,7 +169,7 @@ private fun Cast(d: Meta) {
 
 @Composable
 private fun EpisodeRow(m: AppModel, d: Meta, v: Video, onDownload: () -> Unit) {
-    val dl = Downloads.version.let { Downloads.find(d.id, v.season, v.episode) }
+    val dl = Downloads.layout.let { Downloads.find(d.id, v.season, v.episode) }
     val pr = m.store.progressOf("${d.id}:${v.season}:${v.episode}")
     Row(Modifier.fillMaxWidth().padding(horizontal = SIDE).padding(bottom = 8.dp).focusRing(16.dp).clip(SquircleShape(16.dp)).background(C.surface).clickable { m.play(d, v.season, v.episode) }.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(width = 128.dp, height = 72.dp).clip(SquircleShape(10.dp)).background(C.surface2), contentAlignment = Alignment.Center) {
@@ -185,7 +196,7 @@ private fun TvHero(m: AppModel, d: Meta, art: String, resume: Boolean, saved: Bo
     val h = LocalConfiguration.current.screenHeightDp.dp * 0.7f
     val fr = remember { androidx.compose.ui.focus.FocusRequester() }
     androidx.compose.runtime.LaunchedEffect(d.id) { runCatching { fr.requestFocus() } }
-    val bg = d.background.ifBlank { art }
+    val bg = art.ifBlank { wideArt(d) }
     // the box is at least 80% of the screen but grows with its content, so Play is never pushed off a short screen
     Box(Modifier.fillMaxWidth().heightIn(min = h)) {
         AsyncImage(bg, d.name, contentScale = ContentScale.Crop, alignment = Alignment.TopEnd, modifier = Modifier.matchParentSize())
@@ -228,7 +239,7 @@ private fun TvHero(m: AppModel, d: Meta, art: String, resume: Boolean, saved: Bo
                 Pill(if (saved) "tick-circle" else "add", if (saved) "In list" else "My list") { m.toggleList(d.mini()) }
                 Pill("music-playlist", "Playlist", onPlaylist)
                 if (!d.isSeries) {
-                    val dl = Downloads.version.let { Downloads.find(d.id, 0, 0) }
+                    val dl = Downloads.layout.let { Downloads.find(d.id, 0, 0) }
                     Pill(if (dl != null && dl.done) "tick-circle" else "arrow-down", if (dl == null) "Download" else if (dl.done) "Saved" else "Saving") {
                         if (dl != null && dl.done) m.playSaved(dl) else if (dl == null) onDownload() else m.message = "Already saving"
                     }
@@ -245,7 +256,9 @@ fun TitleScreen(m: AppModel, base: Meta) {    val d = m.detail?.takeIf { it.id =
     var season by remember(d.id, seasons.size) { mutableIntStateOf(m.store.latest(d.id)?.season?.takeIf { it in seasons && it > 0 } ?: seasons.firstOrNull { it > 0 } ?: seasons.firstOrNull() ?: 1) }
     val h = LocalConfiguration.current.screenHeightDp.dp * (if (d.isSeries) 0.56f else 0.64f)
     val similar by produceState(emptyList<Meta>(), d.id) { value = Catalog.similar(d.type, d.id) }
-    val art = d.poster.ifBlank { d.background }
+    // TMDB's gallery has sharper, textless banners than the catalog's own art; fall back to the catalog meanwhile
+    val fetchedArt by produceState(initialValue = "", d.id) { value = Catalog.art(d.type, d.id).backdrop }
+    val art = fetchedArt.ifBlank { wideArt(d) }
     val last = m.store.latest(d.id)
     val resume = last != null && last.positionMs > 10_000 && last.durationMs > 0
     val saved = m.listVersion.let { m.store.inList(d.id) }
@@ -290,7 +303,7 @@ fun TitleScreen(m: AppModel, base: Meta) {    val d = m.detail?.takeIf { it.id =
                         Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
                             Action(if (saved) "tick-circle" else "add", if (saved) "In List" else "My List", { m.toggleList(d.mini()) }, Modifier.weight(1f))
                             if (!d.isSeries) {
-                val dl = Downloads.version.let { Downloads.find(d.id, 0, 0) }
+                val dl = Downloads.layout.let { Downloads.find(d.id, 0, 0) }
                 Action(if (dl != null && dl.done) "tick-circle" else "arrow-down", if (dl == null) "Download" else if (dl.done) "Saved" else "Saving", { if (dl != null && dl.done) m.playSaved(dl) else if (dl == null) dlFor = 0 to 0 else m.message = "Already saving" }, Modifier.weight(1f))
             }
             Action("music-playlist", "Playlist", { playlistFor = true }, Modifier.weight(1f))
@@ -305,7 +318,7 @@ fun TitleScreen(m: AppModel, base: Meta) {    val d = m.detail?.takeIf { it.id =
                 item(key = "eps-head") {
                     Row(Modifier.fillMaxWidth().padding(start = SIDE, end = SIDE, top = 22.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text("Episodes", color = C.ink, fontSize = 21.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                        val todo = Downloads.version.let { eps.filter { v -> Downloads.find(d.id, v.season, v.episode) == null } }
+                        val todo = Downloads.layout.let { eps.filter { v -> Downloads.find(d.id, v.season, v.episode) == null } }
                         if (eps.isNotEmpty()) Row(
                             Modifier.height(36.dp).focusRing(18.dp).clip(SquircleShape(18.dp)).background(C.surface).clickable { if (todo.isEmpty()) m.message = "Every episode of this season is already saved" else dlAll = season to todo.map { it.episode } }.padding(horizontal = 14.dp),
                             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),

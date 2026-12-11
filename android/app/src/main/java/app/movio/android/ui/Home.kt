@@ -67,9 +67,9 @@ fun TopBar(onSearch: () -> Unit, bgAlpha: () -> Float = { 0f }, modifier: Modifi
         androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(app.movio.android.R.drawable.logo), "Movio", Modifier.size(40.dp))
         Text("MOVIO", color = C.accent, fontSize = 24.sp, fontWeight = FontWeight.Black, modifier = Modifier.padding(start = 8.dp))
         Spacer(Modifier.weight(1f))
-        Box(Modifier.size(44.dp).glassIcon(22.dp).clickable(onClick = onSearch), contentAlignment = Alignment.Center) { Ico("search-normal", 26.dp, C.ink) }
+        TapIco("search-normal", 26.dp, C.ink, Modifier.size(44.dp).glassIcon(22.dp), onClick = onSearch)
         Spacer(Modifier.width(12.dp))
-        Box(Modifier.size(44.dp).glassIcon(22.dp).clickable(onClick = onSettings), contentAlignment = Alignment.Center) { Ico("setting-2", 26.dp, C.ink) }
+        TapIco("setting-2", 26.dp, C.ink, Modifier.size(44.dp).glassIcon(22.dp), onClick = onSettings)
     }
     }
 }
@@ -181,10 +181,14 @@ fun HomeScreen(m: AppModel, bottomPad: androidx.compose.ui.unit.Dp) {
             }
             item(key = "recs", contentType = "row") { PosterRow("Recommended for You", Personal.recs.map { it.toMeta() }, open) }
             itemsIndexed(m.homeShelves, key = { _, s -> s.title }, contentType = { _, _ -> "row" }) { i, s ->
-                when {
-                    s.title == "Top 10 Today" -> TopRow(s.items, open)
-                    i % 3 == 0 -> WideRow(s.title, s.items.take(14), open)
-                    else -> PosterRow(s.title, s.items.take(14), open)
+                // rows glide into place when one arrives late (like "Because You Watched") instead of jumping the page
+                Box(Modifier.animateItem(fadeInSpec = Motion.springStandard, fadeOutSpec = Motion.springStandard, placementSpec = Motion.springLayoutOffset)) {
+                    val shown = remember(s) { s.items.take(14) }
+                    when {
+                        s.title == "Top 10 Today" -> TopRow(s.items, open)
+                        i % 3 == 0 -> WideRow(s.title, shown, open)
+                        else -> PosterRow(s.title, shown, open)
+                    }
                 }
             }
         }

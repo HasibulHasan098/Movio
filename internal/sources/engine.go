@@ -91,8 +91,28 @@ var scrapeClient = &http.Client{Transport: &http.Transport{
 	IdleConnTimeout:       60 * time.Second,
 }}
 
-func jsFetchNet(u, method string, hdrs map[string]interface{}, body, redirect string) (map[string]interface{}, error) {
-	var rd io.Reader
+// Vidbolt's embed API (used by Bingr and 7Movies) now sits behind a Cloudflare rule that rejects requests without
+// browser fetch metadata: without Origin + Sec-Fetch-* it answers 403 and those providers came back empty. Add what
+// the site's own player sends. The phone does the same in JsEngine.doFetch.
+func addFetchMetadata(req *http.Request) {
+	switch strings.ToLower(req.URL.Hostname()) {
+	case "vidbolt.xyz", "vidbolt.pro":
+		if req.Header.Get("Origin") == "" {
+			req.Header.Set("Origin", "https://"+req.URL.Host)
+		}
+		if req.Header.Get("Sec-Fetch-Dest") == "" {
+			req.Header.Set("Sec-Fetch-Dest", "empty")
+		}
+		if req.Header.Get("Sec-Fetch-Mode") == "" {
+			req.Header.Set("Sec-Fetch-Mode", "cors")
+		}
+		if req.Header.Get("Sec-Fetch-Site") == "" {
+			req.Header.Set("Sec-Fetch-Site", "same-origin")
+		}
+	}
+}
+
+func jsFetchNet(u, method string, hdrs map[string]interface{}, body, redirect string) (map[string]interface{}, error) {	var rd io.Reader
 	if body != "" && method != "GET" && method != "HEAD" {
 		rd = strings.NewReader(body)
 	}
@@ -106,6 +126,7 @@ func jsFetchNet(u, method string, hdrs map[string]interface{}, body, redirect st
 			req.Header.Set(k, s)
 		}
 	}
+	addFetchMetadata(req)
 	c := *scrapeClient
 	c.Timeout = 25 * time.Second
 	if redirect == "manual" || redirect == "error" {

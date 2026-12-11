@@ -50,13 +50,28 @@ class Store(ctx: Context) {
         return MutableList(a.length()) { f(a.getJSONObject(it)) }
     }
 
+    private class Snap(val kl: String, val kh: String, val kg: String, val kp: String, val l: List<Mini>, val h: List<Progress>, val g: Map<String, Long>, val p: Map<String, List<Mini>>)
+    private val latest = java.util.concurrent.ConcurrentHashMap<String, Snap>() // newest unsaved copy per profile
+    private val io = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "store-save").also { it.isDaemon = true } }
+
+    /**
+     * Copies what changed (cheap) and writes it on a background thread: turning the whole history into JSON used to run on the main
+     * thread every few seconds while a film played, a regular stutter. Several quick saves collapse into the newest one.
+     */
     private fun save() {
-        prefs.edit()
-            .putString(k("list"), JSONArray(list.map { it.toJson() }).toString())
-            .putString(k("history"), JSONArray(history.map { it.toJson() }).toString())
-            .putString(k("gone"), JSONObject(gone as Map<*, *>).toString())
-            .putString(k("playlists"), JSONObject().also { o -> playlists.forEach { (k, v) -> o.put(k, JSONArray(v.map { it.toJson() })) } }.toString())
-            .apply()
+        val snap = Snap(k("list"), k("history"), k("gone"), k("playlists"), list.toList(), history.toList(), HashMap(gone), playlists.mapValues { it.value.toList() })
+        latest[snap.kl] = snap
+        io.execute {
+            for (key in latest.keys.toList()) { val s = latest.remove(key) ?: continue
+            runCatching {
+                prefs.edit()
+                    .putString(s.kl, JSONArray(s.l.map { it.toJson() }).toString())
+                    .putString(s.kh, JSONArray(s.h.map { it.toJson() }).toString())
+                    .putString(s.kg, JSONObject(s.g as Map<*, *>).toString())
+                    .putString(s.kp, JSONObject().also { o -> s.p.forEach { (k, v) -> o.put(k, JSONArray(v.map { it.toJson() })) } }.toString())
+                    .apply()
+            } }
+        }
     }
 
     fun watchlist(): List<Mini> = list.toList()

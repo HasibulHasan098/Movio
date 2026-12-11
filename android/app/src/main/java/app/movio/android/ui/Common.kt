@@ -29,6 +29,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
 import app.movio.android.data.logoUrl
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import coil.compose.AsyncImage
@@ -45,7 +48,10 @@ object UiPrefs {
 @Composable
 fun Poster(m: Meta, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val quick = LocalQuick.current
-    Column(modifier.focusRing(14.dp).combinedClickable(onLongClick = { quick(m) }, onClick = onClick)) {
+    val interaction = rememberInteraction()
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(if (pressed) 0.88f else 1f, Motion.springBouncy, label = "posterPress")
+    Column(modifier.focusRing(14.dp).graphicsLayer { scaleX = scale; scaleY = scale }.combinedClickable(interactionSource = interaction, indication = null, onLongClick = { quick(m) }, onClick = onClick)) {
         AsyncImage(
             model = m.poster, contentDescription = m.name, contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxWidthAspect().clip(SquircleShape(12.dp)).background(C.surface),
@@ -59,13 +65,14 @@ fun Poster(m: Meta, modifier: Modifier = Modifier, onClick: () -> Unit) {
 
 private fun Modifier.fillMaxWidthAspect() = this.then(Modifier.aspectRatio(2f / 3f))
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun PosterRow(title: String, items: List<Meta>, onOpen: (Meta) -> Unit) {
     if (items.isEmpty()) return
     Column {
         RowTitle(title, Modifier.padding(start = SIDE, end = SIDE, top = 22.dp, bottom = 10.dp))
         LazyRow(contentPadding = PaddingValues(horizontal = SIDE), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            items(items, key = { it.id }) { m -> Poster(m, Modifier.width((UiPrefs.poster * tvScale()).dp)) { onOpen(m) } }
+            items(items, key = { it.id }) { m -> Poster(m, Modifier.width((UiPrefs.poster * tvScale()).dp).animateItem(fadeInSpec = Motion.springStandard, fadeOutSpec = Motion.springStandard, placementSpec = Motion.springLayoutOffset)) { onOpen(m) } }
         }
     }
 }
@@ -85,8 +92,9 @@ fun RowTitle(title: String, modifier: Modifier = Modifier) {
 
 /** The title's logo picture; its name in text only when there is no logo. */
 @Composable
-fun TitleLogo(m: app.movio.android.data.Meta, width: androidx.compose.ui.unit.Dp, height: androidx.compose.ui.unit.Dp, textSize: androidx.compose.ui.unit.TextUnit = 22.sp, modifier: Modifier = Modifier, align: androidx.compose.ui.Alignment = androidx.compose.ui.Alignment.BottomStart) {
-    val fetched by androidx.compose.runtime.produceState(initialValue = "", m.id) { value = app.movio.android.data.Catalog.logo(m.type, m.id) }
+fun TitleLogo(m: app.movio.android.data.Meta, width: androidx.compose.ui.unit.Dp, height: androidx.compose.ui.unit.Dp, textSize: androidx.compose.ui.unit.TextUnit = 22.sp, modifier: Modifier = Modifier, align: androidx.compose.ui.Alignment = androidx.compose.ui.Alignment.BottomStart, lookup: Boolean = true) {
+    // lookup = false (the small cards in a shelf): no network round trips per card while scrolling, the known logo address or the name is enough
+    val fetched by androidx.compose.runtime.produceState(initialValue = "", m.id, lookup) { if (lookup) value = app.movio.android.data.Catalog.logo(m.type, m.id) }
     val url = fetched.ifBlank { m.logoUrl() }
     val fallback: @Composable () -> Unit = {
         Text(m.name, color = C.ink, fontSize = textSize, fontWeight = FontWeight.Black, textAlign = if (align == androidx.compose.ui.Alignment.BottomCenter) androidx.compose.ui.text.style.TextAlign.Center else null ?: androidx.compose.ui.text.style.TextAlign.Start, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -107,16 +115,19 @@ private fun Modifier.androidx_size(w: androidx.compose.ui.unit.Dp, h: androidx.c
 @Composable
 fun WideCard(m: app.movio.android.data.Meta, width: androidx.compose.ui.unit.Dp, tag: String? = null, progress: Float = -1f, onLong: (() -> Unit)? = null, onClick: () -> Unit) {
     val quick = LocalQuick.current
-    Column(Modifier.width(width).focusRing(16.dp).combinedClickable(onLongClick = onLong ?: { quick(m) }, onClick = onClick)) {
+    val interaction = rememberInteraction()
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(if (pressed) 0.92f else 1f, Motion.springBouncy, label = "widePress")
+    Column(Modifier.width(width).focusRing(16.dp).graphicsLayer { scaleX = scale; scaleY = scale }.combinedClickable(interactionSource = interaction, indication = null, onLongClick = onLong ?: { quick(m) }, onClick = onClick)) {
         Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(SquircleShape(16.dp)).background(C.surface)) {
             // a wide frame wants a wide picture: the backdrop, else the title's backdrop on IMDb's art host, else the poster cropped from its top
-            val wide = m.background.ifBlank { if (m.id.startsWith("tt")) "https://images.metahub.space/background/medium/${m.id}/img" else "" }
+            val wide = m.background.replace("/t/p/w1280/", "/t/p/w780/").ifBlank { if (m.id.startsWith("tt")) "https://images.metahub.space/background/medium/${m.id}/img" else "" }
             if (wide.isBlank()) AsyncImage(m.poster, m.name, contentScale = ContentScale.Crop, alignment = androidx.compose.ui.Alignment.TopCenter, modifier = Modifier.fillMaxSize())
             else coil.compose.SubcomposeAsyncImage(wide, m.name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(),
                 error = { AsyncImage(m.poster, m.name, contentScale = ContentScale.Crop, alignment = androidx.compose.ui.Alignment.TopCenter, modifier = Modifier.fillMaxSize()) })
             Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(0.45f to androidx.compose.ui.graphics.Color.Transparent, 1f to androidx.compose.ui.graphics.Color.Black.copy(alpha = .85f))))
             Text(tag ?: if (m.isSeries) "Series" else "Movie", color = C.ink.copy(alpha = .75f), fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.align(androidx.compose.ui.Alignment.TopStart).padding(start = 14.dp, top = 12.dp))
-            TitleLogo(m, width * 0.5f, 44.dp, 15.sp, Modifier.align(androidx.compose.ui.Alignment.BottomStart).padding(start = 14.dp, bottom = 14.dp))
+            TitleLogo(m, width * 0.5f, 44.dp, 15.sp, Modifier.align(androidx.compose.ui.Alignment.BottomStart).padding(start = 14.dp, bottom = 14.dp), lookup = false)
         }
         if (progress >= 0f) {
             Box(Modifier.padding(top = 8.dp).fillMaxWidth().height(5.dp).clip(SquircleShape(2.5.dp)).background(C.surface2)) {
@@ -126,13 +137,14 @@ fun WideCard(m: app.movio.android.data.Meta, width: androidx.compose.ui.unit.Dp,
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun WideRow(title: String, items: List<app.movio.android.data.Meta>, onOpen: (app.movio.android.data.Meta) -> Unit) {
     if (items.isEmpty()) return
     Column {
         RowTitle(title, Modifier.padding(start = SIDE, end = SIDE, top = 22.dp, bottom = 10.dp))
         LazyRow(contentPadding = PaddingValues(horizontal = SIDE), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            items(items, key = { it.id }) { m -> WideCard(m, (260 * tvScale()).dp) { onOpen(m) } }
+            items(items, key = { it.id }) { m -> Box(Modifier.animateItem(fadeInSpec = Motion.springStandard, fadeOutSpec = Motion.springStandard, placementSpec = Motion.springLayoutOffset)) { WideCard(m, (260 * tvScale()).dp) { onOpen(m) } } }
         }
     }
 }

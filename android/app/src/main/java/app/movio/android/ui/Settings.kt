@@ -166,7 +166,7 @@ private fun SRow(title: String, sub: String? = null, onClick: (() -> Unit)? = nu
 private fun Toggle(on: Boolean, onChange: (Boolean) -> Unit) {
     if (Glass.on) { GlassToggle(on, onChange); return }
     val haptic = LocalHapticFeedback.current
-    val x by androidx.compose.animation.core.animateFloatAsState(if (on) 1f else 0f, androidx.compose.animation.core.tween(160), label = "knob")
+    val x by androidx.compose.animation.core.animateFloatAsState(if (on) 1f else 0f, androidx.compose.animation.core.spring(dampingRatio = 0.6f, stiffness = 520f), label = "knob")
     Tap(Modifier.size(width = 54.dp, height = 48.dp), { runCatching { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }; onChange(!on) }) {
         Box(Modifier.size(width = 54.dp, height = 48.dp), contentAlignment = Alignment.Center) { Box(Modifier.size(width = 48.dp, height = 28.dp).clip(SquircleShape(14.dp)).background(if (on) Color.White.copy(alpha = .86f) else C.surface2).padding(4.dp), contentAlignment = Alignment.CenterStart) {
             Box(Modifier.graphicsLayer { translationX = x * 20.dp.toPx() }.size(20.dp).clip(SquircleShape(10.dp)).background(if (on) C.onInk else Color.White.copy(alpha = .5f)))
@@ -205,8 +205,16 @@ private fun Hub(m: AppModel, bottomPad: Dp, open: (Page) -> Unit) {
     val version = remember { runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull().orEmpty() }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = bottomPad + 24.dp)) {
         item(key = "title") {
-            Text("Settings", color = C.ink, fontSize = 36.sp, fontWeight = FontWeight.Medium, letterSpacing = (-0.8).sp,
-                modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = SIDE).padding(top = 24.dp, bottom = 16.dp))
+            Row(
+                Modifier.fillMaxWidth().statusBarsPadding().padding(start = SIDE - 8.dp, end = SIDE).padding(top = 18.dp, bottom = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Tap(Modifier.size(44.dp).clip(SquircleShape(22.dp)), { if (!m.back()) m.go(app.movio.android.Route.Home) }) {
+                    Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) { Ico("arrow-left", 26.dp, C.ink) }
+                }
+                Text("Settings", color = C.ink, fontSize = 36.sp, fontWeight = FontWeight.Medium, letterSpacing = (-0.8).sp,
+                    modifier = Modifier.padding(start = 6.dp))
+            }
         }
         item(key = "search") {
             Row(Modifier.fillMaxWidth().padding(horizontal = SIDE).padding(bottom = 12.dp).height(44.dp).clip(SquircleShape(22.dp)).border(1.dp, C.surface2, SquircleShape(22.dp)).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -278,15 +286,24 @@ private fun Sub(m: AppModel, p: Page, bottomPad: Dp, onBack: () -> Unit) {
                     SRow("Needs a good phone", "Glass redraws blurred pictures every frame. Budget phones can stutter; switch it off if scrolling feels slow.")
                 }
                 Page.Sources -> {
-                    val repos = remember { mutableStateListOf<String>().also { it.addAll(Prefs.repos(ctx)) } }
+                    val repos = remember { mutableStateListOf<String>().also { it.addAll(Prefs.allRepos(ctx)) } }
+                    val off = remember { mutableStateListOf<String>().also { it.addAll(Prefs.offRepos(ctx)) } }
                     var draft by remember { mutableStateOf("") }
-                    fun save() = Prefs.setRepos(ctx, repos.toList())
+                    fun save() { Prefs.setRepos(ctx, repos.toList()); Prefs.setOffRepos(ctx, off.toSet()) }
                     Section("Repositories")
+                    Text("Only the switched-on repositories are searched. Fewer repositories means a faster search; turn on more when a title has no sources.", color = C.dim, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(horizontal = SIDE, vertical = 6.dp))
                     for (i in repos.indices) {
                         val url = repos[i]
-                        SRow(url.removePrefix("https://").removePrefix("raw.githubusercontent.com/"), "Provider manifest", trailing = {
-                            Tap(Modifier.size(40.dp), { if (repos.size > 1) { repos.removeAt(i); save() } }) { Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) { Ico("trash-bin", 22.dp, C.dim) } }
-                        })
+                        val builtIn = url in Scraper.defaultRepos
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.weight(1f)) {
+                                ToggleRow(url.removePrefix("https://").removePrefix("raw.githubusercontent.com/").substringBefore("/refs").substringBefore("/manifest"), if (builtIn) "Built-in provider repository" else "Added by you", url !in off) { on ->
+                                    if (on) off.remove(url) else if (url !in off) off.add(url)
+                                    save()
+                                }
+                            }
+                            if (!builtIn) Tap(Modifier.size(40.dp), { repos.removeAt(i); off.remove(url); save() }) { Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) { Ico("trash-bin", 22.dp, C.dim) } }
+                        }
                     }
                     Section("Add a repository")
                     Row(Modifier.fillMaxWidth().padding(horizontal = SIDE, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -296,7 +313,7 @@ private fun Sub(m: AppModel, p: Page, bottomPad: Dp, onBack: () -> Unit) {
                         }
                         Pill("Add", true) { val d = draft.trim(); if (d.startsWith("http") && d !in repos) { repos.add(d); save(); draft = "" } }
                     }
-                    SRow("Reset to defaults", "Go back to the built-in repositories.", onClick = { repos.clear(); repos.addAll(Scraper.defaultRepos); save() })
+                    SRow("Reset to defaults", "Built-in repositories back, with only nuvio-providers, DeadlyRocket and the AR creator switched on.", onClick = { repos.clear(); repos.addAll(Scraper.defaultRepos); off.clear(); off.addAll(Scraper.defaultOff); save() })
                     val addons = remember { mutableStateListOf<Pair<String, String>>().also { it.addAll(Prefs.addons(ctx)) } }
                     var adDraft by remember { mutableStateOf("") }
                     val adScope = androidx.compose.runtime.rememberCoroutineScope()

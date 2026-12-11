@@ -46,13 +46,12 @@ The Android app lives in `android/` (Kotlin, Jetpack Compose, Media3). The ranki
 Needs: JDK 17, the Android SDK and NDK (`ANDROID_HOME`), Go, and gomobile (`go install golang.org/x/mobile/cmd/gomobile@latest`).
 
 ```powershell
-.\android\gocore\build.ps1             # builds android\app\libs\rankcore.aar from internal/sources and mobilecore
-# copy libc++_shared.so for arm64-v8a from the NDK into android\app\src\main\jniLibs\arm64-v8a\
+.\android\gocore\build.ps1             # builds android\app\libs\rankcore.aar (arm64 + 32-bit ARM) and copies libc++_shared.so for both ABIs into jniLibs
 cd android
 .\gradlew :app:assembleRelease         # writes app\build\outputs\apk\release\app-release.apk
 ```
 
-`rankcore.aar` and `libc++_shared.so` are build outputs and are not kept in git. `build.ps1` swaps `go.mod` for `android/gocore/gomobile.mod` while it runs and puts the desktop one back, so the desktop module files never change. The release APK is signed with the debug key; use your own key for a store build.
+`rankcore.aar` and `libc++_shared.so` are build outputs and are not kept in git. `build.ps1` swaps `go.mod` for `android/gocore/gomobile.mod` while it runs and puts the desktop one back, so the desktop module files never change. The APK carries both `arm64-v8a` and `armeabi-v7a` native code, so the one file installs on phones and on 32-bit TVs (an arm64-only APK fails on those TVs with `INSTALL_FAILED_NO_MATCHING_ABIS`). The release APK is signed with the debug key; use your own key for a store build.
 
 ## Releasing
 

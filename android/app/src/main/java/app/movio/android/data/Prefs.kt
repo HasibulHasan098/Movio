@@ -9,10 +9,19 @@ object Prefs {
     private fun sp(c: Context) = c.getSharedPreferences("prefs", Context.MODE_PRIVATE)
     fun quality(c: Context) = sp(c).getString("quality", "Auto") ?: "Auto"
     fun setQuality(c: Context, v: String) = sp(c).edit().putString("quality", v).apply()
-    fun repos(c: Context): List<String> {
+    /** Every repository the person knows about (the built-in ones plus those they added), in order. */
+    fun allRepos(c: Context): List<String> {
         val s = sp(c).getString("repos", null) ?: return Scraper.defaultRepos
         return runCatching { JSONArray(s).let { a -> List(a.length()) { a.getString(it) } } }.getOrDefault(Scraper.defaultRepos).ifEmpty { Scraper.defaultRepos }
     }
+    /** Repositories switched off: until the person decides, the built-in ones that are not on by default. */
+    fun offRepos(c: Context): Set<String> {
+        val s = sp(c).getString("reposOff", null) ?: return Scraper.defaultOff
+        return runCatching { JSONArray(s).let { a -> List(a.length()) { a.getString(it) }.toSet() } }.getOrDefault(Scraper.defaultOff)
+    }
+    fun setOffRepos(c: Context, off: Set<String>) = sp(c).edit().putString("reposOff", JSONArray(off.toList()).toString()).apply()
+    /** The repositories that are searched: only the ones switched on. */
+    fun repos(c: Context): List<String> { val off = offRepos(c); return allRepos(c).filter { it !in off } }
     fun setRepos(c: Context, l: List<String>) = sp(c).edit().putString("repos", JSONArray(l).toString()).apply()
     /** Stremio-compatible addons you added (name and manifest link): streams come from base/stream/type/id.json. */
     fun addons(c: Context): List<Pair<String, String>> = runCatching { JSONArray(sp(c).getString("addons", "[]")).let { a -> List(a.length()) { a.getJSONObject(it).let { o -> o.optString("name") to o.optString("url") } } } }.getOrDefault(emptyList())

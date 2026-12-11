@@ -4,6 +4,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -22,7 +24,7 @@ object Catalog {
         withContext(Dispatchers.IO) {
             var path = "$CINE/catalog/$type/$cat"
             if (extra.isNotEmpty()) path += "/" + extra.toSortedMap().entries.joinToString("&") { "${it.key}=${enc(it.value)}" }
-            val body = Net.get("$path.json", 10 * MIN) ?: return@withContext emptyList()
+            val body = Net.get("$path.json", 10 * MIN, stale = true) ?: return@withContext emptyList()
             val a = runCatching { JSONObject(body).optJSONArray("metas") }.getOrNull() ?: return@withContext emptyList()
             List(a.length()) { a.getJSONObject(it).toMeta(type) }.filter { it.id.isNotBlank() && it.poster.isNotBlank() }
         }
@@ -77,21 +79,36 @@ object Catalog {
     private fun relevance(name: String, q: String): Int { val n = name.lowercase(); return when { n == q -> 1000; n.startsWith(q) -> 800; n.contains(q) -> 600; else -> 0 } }
 
     /** Cinemeta plus JustWatch, best match first: an exact or starting title beats a loose one, and titles with art beat those without. */
-    suspend fun search(q: String): List<Meta> = coroutineScope {
-        val m = async { catalog("movie", "top", mapOf("search" to q)) }
-        val s = async { catalog("series", "top", mapOf("search" to q)) }
-        val jw = async { jwSearch(q) }
-        val a = m.await(); val b = s.await()
-        val seen = HashSet<String>(); val all = ArrayList<Meta>()
-        // interleave so a query shows both kinds near the top, then JustWatch adds the many extra films, series and anime
-        for (i in 0 until maxOf(a.size, b.size)) { a.getOrNull(i)?.let { if (seen.add(it.id)) all.add(it) }; b.getOrNull(i)?.let { if (seen.add(it.id)) all.add(it) } }
-        for (x in jw.await()) if (seen.add(x.id)) all.add(x)
+    suspend fun search(q: String): List<Meta> {
+        val all = ArrayList<Meta>()
+        searchBatch(q) { batch -> for (x in batch) if (all.none { it.id == x.id }) all.add(x) }
+        return rankResults(all, q).take(80)
+    }
+
+    /** Best match first: an exact or starting title beats a loose one, and titles with art beat the rest. */
+    fun rankResults(list: List<Meta>, q: String): List<Meta> {
         val ql = q.trim().lowercase()
-        all.sortedByDescending { x -> relevance(x.name, ql).let { if (it == 1000) 800 else it } + if (x.poster.isNotBlank()) 100 else 0 }.take(80)
+        return list.sortedByDescending { x -> relevance(x.name, ql).let { if (it == 1000) 800 else it } + if (x.poster.isNotBlank()) 100 else 0 }.take(80)
+    }
+
+    /**
+     * Search that reports each source the moment it lands (Cinemeta movies, Cinemeta series,
+     * JustWatch) instead of waiting for the slowest, so the page fills in live while typing.
+     * Cancelling the caller cancels the in-flight sources.
+     */
+    suspend fun searchBatch(q: String, onBatch: (List<Meta>) -> Unit) = coroutineScope {
+        val t = q.trim()
+        if (t.isEmpty()) return@coroutineScope
+        val jobs = listOf(
+            launch { runCatching { catalog("movie", "top", mapOf("search" to t)) }.getOrDefault(emptyList()).takeIf { it.isNotEmpty() }?.let(onBatch) },
+            launch { runCatching { catalog("series", "top", mapOf("search" to t)) }.getOrDefault(emptyList()).takeIf { it.isNotEmpty() }?.let(onBatch) },
+            launch { runCatching { jwSearch(t) }.getOrDefault(emptyList()).takeIf { it.isNotEmpty() }?.let(onBatch) },
+        )
+        jobs.joinAll()
     }
 
     suspend fun meta(type: String, id: String): Meta? = withContext(Dispatchers.IO) {
-        val body = Net.get("$CINE/meta/$type/${enc(id)}.json", 30 * MIN) ?: return@withContext null
+        val body = Net.get("$CINE/meta/$type/${enc(id)}.json", 30 * MIN, stale = true) ?: return@withContext null
         runCatching { JSONObject(body).getJSONObject("meta").toMeta(type) }.getOrNull()
     }
 
@@ -99,12 +116,12 @@ object Catalog {
     suspend fun tmdbList(path: String, n: Int = 20): List<Meta> = coroutineScope {
         val kind = if (path.startsWith("tv/") || path.contains("/tv")) "tv" else "movie"
         val type = if (kind == "tv") "series" else "movie"
-        val body = withContext(Dispatchers.IO) { Net.get("$TMDB/$path", 30 * MIN) } ?: return@coroutineScope emptyList()
+        val body = withContext(Dispatchers.IO) { Net.get("$TMDB/$path", 30 * MIN, stale = true) } ?: return@coroutineScope emptyList()
         val arr = runCatching { JSONObject(body).optJSONArray("results") }.getOrNull() ?: return@coroutineScope emptyList()
         val items = List(minOf(arr.length(), n + 6)) { arr.getJSONObject(it) }.filter { it.optString("poster_path").isNotBlank() }
         items.map { o ->
             async(Dispatchers.IO) {
-                val ext = Net.get("$TMDB/$kind/${o.optInt("id")}/external_ids", 24 * 60 * MIN)
+                val ext = Net.get("$TMDB/$kind/${o.optInt("id")}/external_ids", 24 * 60 * MIN, stale = true)
                 val imdb = ext?.let { runCatching { JSONObject(it).optString("imdb_id") }.getOrNull() }.orEmpty()
                 if (!imdb.startsWith("tt")) return@async null
                 val date = o.optString("release_date").ifBlank { o.optString("first_air_date") }
@@ -173,7 +190,7 @@ object Catalog {
 
     /** The TMDB id Cinemeta knows for an IMDb id (what the providers ask for). */
     suspend fun tmdbId(type: String, imdb: String): String? = withContext(Dispatchers.IO) {
-        val meta = Net.get("$CINE/meta/$type/${enc(imdb)}.json", 30 * MIN)?.let { runCatching { JSONObject(it).optJSONObject("meta") }.getOrNull() }
+        val meta = Net.get("$CINE/meta/$type/${enc(imdb)}.json", 30 * MIN, stale = true)?.let { runCatching { JSONObject(it).optJSONObject("meta") }.getOrNull() }
         meta?.optString("moviedb_id").orEmpty().ifBlank { meta?.optString("tmdb_id").orEmpty() }.takeIf { it.isNotBlank() && it != "0" }
     }
 
@@ -195,7 +212,7 @@ object Catalog {
             runCatching {
                 val kind = if (type == "series") "tv" else "movie"
                 val tid = tmdbId(type, id) ?: return@runCatching Art("", "")
-                val im = Net.get("$TMDB/$kind/$tid/images?include_image_language=en,null", 6 * 60 * MIN)?.let { JSONObject(it) } ?: return@runCatching Art("", "")
+                val im = Net.get("$TMDB/$kind/$tid/images?include_image_language=en,null", 6 * 60 * MIN, stale = true)?.let { JSONObject(it) } ?: return@runCatching Art("", "")
                 fun score(o: JSONObject): Double {
                     val w = o.optInt("width"); val lang = o.optString("iso_639_1")
                     var s = o.optDouble("vote_average")
@@ -206,7 +223,7 @@ object Catalog {
                 im.optJSONArray("backdrops")?.let { a ->
                     var best: JSONObject? = null
                     for (k in 0 until a.length()) { val o = a.getJSONObject(k); if (best == null || score(o) > score(best)) best = o }
-                    if (best != null) bd = "https://image.tmdb.org/t/p/w1280" + best.optString("file_path")
+                    if (best != null) bd = "https://image.tmdb.org/t/p/w1920" + best.optString("file_path")
                 }
                 var logo = ""
                 im.optJSONArray("logos")?.let { a ->

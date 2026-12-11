@@ -30,6 +30,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import app.movio.android.ui.BottomNav
@@ -44,6 +45,7 @@ import coil.Coil
 import coil.ImageLoader
 import coil.disk.DiskCache
 import coil.memory.MemoryCache
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     private val model by viewModels<AppModel>()
@@ -92,6 +94,7 @@ private fun Root(m: AppModel) {
     val route = m.route
     var quick by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<app.movio.android.data.Meta?>(null) }
     val tv = app.movio.android.ui.isTv()
+    var splash by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(!tv) }
     val navPad = if (tv) 24.dp else 110.dp
     val rail = tv && route !is Route.Play
     val backdrop = com.kyant.backdrop.backdrops.rememberLayerBackdrop { drawRect(C.bg); drawContent() }
@@ -119,6 +122,24 @@ private fun Root(m: AppModel) {
         androidx.compose.runtime.CompositionLocalProvider(app.movio.android.ui.LocalFlatBackdrop provides (if (app.movio.android.ui.Glass.on) flat else null)) {
         Box(Modifier.fillMaxSize().then(if (app.movio.android.ui.Glass.on) Modifier.layerBackdrop(backdrop) else Modifier)) {
         androidx.compose.runtime.CompositionLocalProvider(app.movio.android.ui.LocalQuick provides { x -> quick = x }) {
+        // Directional page physics: pushing a page slides it in from the right, Back from the left,
+        // tab switches rise; all on the slow spatial spring so the page overshoots a touch and settles.
+        var prevStack by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(m.stack.size) }
+        val pageDir = (m.stack.size - prevStack).coerceIn(-1, 1).toFloat()
+        androidx.compose.runtime.SideEffect { prevStack = m.stack.size }
+        androidx.compose.runtime.key(route) {
+        val excluded = route is Route.Play || app.movio.android.ui.Glass.on
+        val ease = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(if (excluded) 1f else 0f) }
+        val slide = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(if (excluded) 0f else pageDir) }
+        val slidePx = with(androidx.compose.ui.platform.LocalDensity.current) { 110.dp.toPx() }
+        val risePx = with(androidx.compose.ui.platform.LocalDensity.current) { 22.dp.toPx() }
+        LaunchedEffect(Unit) {
+            if (!excluded) {
+                launch { ease.animateTo(1f, app.movio.android.ui.Motion.springPage) }
+                launch { slide.animateTo(0f, app.movio.android.ui.Motion.springPage) }
+            }
+        }
+        Box(Modifier.fillMaxSize().graphicsLayer { alpha = ease.value.coerceIn(0f, 1f); translationX = slide.value * slidePx; translationY = if (pageDir == 0f) (1f - ease.value) * risePx else 0f; val sc = 0.97f + 0.03f * ease.value; scaleX = sc; scaleY = sc }) {
         when (route) {
             Route.Home -> HomeScreen(m, navPad)
             Route.Movies -> BrowseGridScreen("Movies", "movie", m, navPad)
@@ -131,6 +152,8 @@ private fun Root(m: AppModel) {
             is Route.SavedSeries -> app.movio.android.ui.SavedSeriesScreen(m, route.id)
             is Route.Play -> m.playModel?.let { app.movio.android.ui.PlayerScreen(m, it) }
         }
+        }
+        }
         } } }
         quick?.let { x -> app.movio.android.ui.QuickMenu(m, x) { quick = null } }
         if (m.welcome) app.movio.android.ui.WelcomeScreen(m)
@@ -141,6 +164,7 @@ private fun Root(m: AppModel) {
         }
         if (route !is Route.Home && route !is Route.Title && route !is Route.Play) androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(C.bg))
         if (!m.welcome && !tv && route !is Route.Title && route !is Route.SavedSeries && route !is Route.Search && route !is Route.Settings && route !is Route.Play) androidx.compose.runtime.CompositionLocalProvider(app.movio.android.ui.LocalBackdrop provides (if (app.movio.android.ui.Glass.on) backdrop else null)) { BottomNav(route, m::go, Modifier.align(Alignment.BottomCenter)) }
+        if (splash) app.movio.android.ui.SplashScreen { splash = false }
     }
     }
 }

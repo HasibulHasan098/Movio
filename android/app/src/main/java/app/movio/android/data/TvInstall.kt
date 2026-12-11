@@ -104,6 +104,7 @@ object TvInstall {
         val m = e.message.orEmpty()
         return when {
             e is java.net.ConnectException || m.contains("refused", true) -> "The TV refused the connection. Turn on Wireless debugging (or Network debugging) in its Developer options."
+            m.contains("NO_MATCHING_ABIS") || m.contains("Failed to extract native libraries", true) -> "Your TV's processor can't run this copy of Movio (no matching code inside it)."
             e is java.net.SocketTimeoutException || m.contains("timed out", true) || m.contains("timeout", true) -> "The TV did not answer. Check it is on and on the same Wi-Fi, and press Allow if it asks."
             e is java.net.UnknownHostException -> "That address is not valid."
             m.contains("auth", true) -> "The TV did not accept this phone. Pair again with a new code, or press Allow on the TV."
@@ -134,6 +135,13 @@ object TvInstall {
             val apk = File(info.sourceDir)
             status = "Connecting to the TV… Press Allow on the TV if it asks."
             Kadb.create(host, port).use { adb ->
+                // fail fast with a clear message instead of sending a copy the TV cannot install at all (its processor has no matching native code inside)
+                val tvAbis = runCatching { adb.shell("getprop ro.product.cpu.abilist").output.trim().split(',').filter { it.isNotBlank() } }.getOrDefault(emptyList())
+                if (tvAbis.isNotEmpty()) {
+                    val apkAbis = java.util.zip.ZipFile(apk).use { z -> z.entries().toList().mapNotNull { e -> Regex("""lib/([^/]+)/""").find(e.name)?.groupValues?.get(1) }.toSet() }
+                    if (apkAbis.isNotEmpty() && tvAbis.none { it in apkAbis })
+                        throw IllegalStateException("This copy of Movio is built for ${apkAbis.joinToString()} processors, but your TV is ${tvAbis.joinToString()}.")
+                }
                 status = "Sending Movio (${apk.length() shr 20} MB) and installing…"
                 adb.install(apk)
                 status = "Installed. Opening Movio on the TV…"

@@ -42,6 +42,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.movio.android.Route
+import com.icontree.animate.IconMode
 
 private data class Tab(val label: String, val icon: String, val route: Route)
 
@@ -71,12 +72,16 @@ fun BottomNav(current: Route, onGo: (Route) -> Unit, modifier: Modifier = Modifi
         ) {
             tabs.forEach { t ->
                 val on = t.route == current
+                val bg by androidx.compose.animation.animateColorAsState(if (on) C.surface2 else C.surface, Motion.springColorSnappy, label = "tabBg")
+                val fg by androidx.compose.animation.animateColorAsState(if (on) C.accent else C.dim, Motion.springColorSnappy, label = "tabFg")
+                val iconPop by androidx.compose.animation.core.animateFloatAsState(if (on) 1.22f else 1f, Motion.springBouncy, label = "tabPop")
+                val interaction = rememberInteraction()
                 Column(
-                    Modifier.weight(1f).height(52.dp).clip(SquircleShape(26.dp))
-                        .background(if (on) C.surface2 else C.surface).clickable { onGo(t.route) },
+                    Modifier.weight(1f).height(52.dp).pressScale(interaction, 0.9f).clip(SquircleShape(26.dp))
+                        .background(bg).clickable(interactionSource = interaction, indication = null) { onGo(t.route) },
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
                 ) {
-                    Ico(t.icon, 24.dp, if (on) C.accent else C.dim, duo = true)
+                    Ico(t.icon, 24.dp, fg, duo = true, mode = IconMode.OnClick, onClick = { onGo(t.route) }, modifier = Modifier.graphicsLayer { scaleX = iconPop; scaleY = iconPop })
                     Text(t.label, color = if (on) C.ink else C.dim, fontSize = 10.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
                 }
             }
@@ -97,15 +102,15 @@ private fun GlassNav(current: Route, onGo: (Route) -> Unit, modifier: Modifier) 
     val pos = remember { androidx.compose.animation.core.Animatable(index.toFloat()) }
     var held by remember { androidx.compose.runtime.mutableStateOf(false) }
     var dragging by remember { androidx.compose.runtime.mutableStateOf(false) }
-    val grow by androidx.compose.animation.core.animateFloatAsState(if (held) 1.34f else 1f, androidx.compose.animation.core.spring(0.55f, 500f), label = "lens")
-    androidx.compose.runtime.LaunchedEffect(index) { if (!dragging) pos.animateTo(index.toFloat(), androidx.compose.animation.core.spring(0.72f, 420f)) }
+    val grow by androidx.compose.animation.core.animateFloatAsState(if (held) 1.34f else 1f, androidx.compose.animation.core.spring(0.5f, 540f), label = "lens")
+    androidx.compose.runtime.LaunchedEffect(index) { if (!dragging) pos.animateTo(index.toFloat(), androidx.compose.animation.core.spring(0.65f, 480f)) }
     Box(modifier.navigationBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp).fillMaxWidth().height(64.dp)) {
         // the bar itself is a sibling, so the lens above it is not clipped by the bar and can pop out past its edges
         Box(Modifier.matchParentSize().glass(32.dp, full = true))
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().height(64.dp).padding(4.dp)) {
             val tabW = with(density) { maxWidth.toPx() } / tabs.size
             val scope = androidx.compose.runtime.rememberCoroutineScope()
-            val spring = androidx.compose.animation.core.spring<Float>(0.7f, 450f)
+            val spring = androidx.compose.animation.core.spring<Float>(0.6f, 550f)
             // Touch anywhere on the bar: the glass pops up under the finger at once. Slide and it follows; let go and it settles on the nearest tab and opens it. A plain tap just opens that tab.
             Box(Modifier.matchParentSize().pointerInput(tabW, index) {
                 awaitEachGesture {
@@ -127,9 +132,11 @@ private fun GlassNav(current: Route, onGo: (Route) -> Unit, modifier: Modifier) 
             Row(Modifier.fillMaxWidth().height(56.dp).graphicsLayer { alpha = 0f }.layerBackdrop(tabsLayer), verticalAlignment = Alignment.CenterVertically) {
                 tabs.forEachIndexed { i, t ->
                     val near = kotlin.math.abs(pos.value - i) < 0.5f
+                    val nearF = (1f - kotlin.math.abs(pos.value - i)).coerceIn(0f, 1f)
+                    val pop = 1f + 0.3f * nearF
                     Column(Modifier.weight(1f).height(56.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                        Ico(t.icon, 24.dp, if (near) C.accent else C.dim, duo = true)
-                        Text(t.label, color = if (near) C.ink else C.dim, fontSize = 10.sp, fontWeight = if (near) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
+                        Ico(t.icon, 24.dp, androidx.compose.ui.graphics.lerp(C.dim, C.accent, nearF), duo = true, modifier = Modifier.graphicsLayer { scaleX = pop; scaleY = pop })
+                        Text(t.label, color = androidx.compose.ui.graphics.lerp(C.dim, C.ink, nearF), fontSize = 10.sp, fontWeight = if (near) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
                     }
                 }
             }
@@ -154,12 +161,14 @@ private fun GlassNav(current: Route, onGo: (Route) -> Unit, modifier: Modifier) 
             Row(Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
                 tabs.forEachIndexed { i, t ->
                     val near = kotlin.math.abs(pos.value - i) < 0.5f
+                    val nearF = (1f - kotlin.math.abs(pos.value - i)).coerceIn(0f, 1f)
+                    val pop = 1f + 0.3f * nearF
                     Column(
                         Modifier.weight(1f).height(56.dp),
                         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
                     ) {
-                        Ico(t.icon, 24.dp, if (near) C.accent else C.dim, duo = true)
-                        Text(t.label, color = if (near) C.ink else C.dim, fontSize = 10.sp, fontWeight = if (near) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
+                        Ico(t.icon, 24.dp, androidx.compose.ui.graphics.lerp(C.dim, C.accent, nearF), duo = true, modifier = Modifier.graphicsLayer { scaleX = pop; scaleY = pop })
+                        Text(t.label, color = androidx.compose.ui.graphics.lerp(C.dim, C.ink, nearF), fontSize = 10.sp, fontWeight = if (near) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
                     }
                 }
             }
@@ -182,11 +191,12 @@ fun SideNav(current: Route, onGo: (Route) -> Unit, modifier: Modifier = Modifier
         }
         for (t in items) {
             val on = t.route == current
+            val pop by androidx.compose.animation.core.animateFloatAsState(if (on) 1.18f else 1f, Motion.springBouncy, label = "railPop")
             Row(
                 Modifier.fillMaxWidth().height(48.dp).then(if (on && focus != null) Modifier.focusRequester(focus) else Modifier).focusRing(24.dp).clip(SquircleShape(24.dp)).background(if (on) C.surface2 else Color.Transparent).clickable { onGo(t.route) }.padding(horizontal = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Ico(t.icon, 24.dp, if (on) C.accent else C.dim, duo = true)
+                Ico(t.icon, 24.dp, if (on) C.accent else C.dim, duo = true, modifier = Modifier.graphicsLayer { scaleX = pop; scaleY = pop })
                 Text(t.label, color = if (on) C.ink else C.dim, fontSize = 15.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, maxLines = 1, modifier = Modifier.padding(start = 12.dp))
             }
         }

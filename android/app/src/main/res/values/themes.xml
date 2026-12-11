@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Plain app theme. The window background matches the app background so there is
+         no flash of white while the first frame loads; the launch branding is the
+         in-app Compose splash only (no system splash screen). -->
+    <style name="Theme.Movio" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/splash_background</item>
+    </style>
+</resources>

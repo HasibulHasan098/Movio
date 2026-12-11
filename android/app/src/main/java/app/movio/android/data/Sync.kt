@@ -35,13 +35,22 @@ object Sync {
     private lateinit var sp: SharedPreferences
     private lateinit var store: Store
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var appVersion = "3.2.0"
+
+    // One refresh at a time, and remember when each service last issued a token: Trakt replaces the refresh token on
+    // every use, so two refreshes racing each other leave one of them holding a token that is already dead.
+    private val tokenLock = Any()
+    private val lastRefreshMs = HashMap<Svc, Long>()
 
     /** Bumps whenever a link, a pending sign-in or the syncing flag changes, so the settings page redraws. */
     var version by mutableIntStateOf(0); private set
     var syncing by mutableStateOf(false); private set
     var lastMessage by mutableStateOf("")
 
-    fun init(ctx: Context, s: Store) { sp = ctx.getSharedPreferences("sync", Context.MODE_PRIVATE); store = s }
+    fun init(ctx: Context, s: Store) {
+        sp = ctx.getSharedPreferences("sync", Context.MODE_PRIVATE); store = s
+        appVersion = runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull().orEmpty().ifEmpty { appVersion }
+    }
 
     private fun key(s: Svc, k: String) = "${s.name}.$k"
     fun connected(s: Svc) = sp.getString(key(s, "access"), "").orEmpty().isNotEmpty()
@@ -63,39 +72,100 @@ object Sync {
     private class Api(val code: Int, val body: String)
 
     private fun postRaw(url: String, body: JSONObject): Api {
-        val req = Request.Builder().url(url).post(body.toString().toRequestBody(JSON)).header("User-Agent", "Movio").cacheControl(CacheControl.FORCE_NETWORK).build()
+        val req = Request.Builder().url(url).post(body.toString().toRequestBody(JSON)).header("User-Agent", "Movio/$appVersion").cacheControl(CacheControl.FORCE_NETWORK).build()
         return Net.client.newCall(req).execute().use { Api(it.code, it.body?.string().orEmpty()) }
     }
 
-    private fun refresh() {
-        val ref = sp.getString(key(Svc.Trakt, "refresh"), "").orEmpty()
-        val exp = sp.getLong(key(Svc.Trakt, "expires"), 0)
-        if (ref.isEmpty() || exp == 0L || exp - System.currentTimeMillis() / 1000 > 7 * 24 * 3600) return
-        val r = runCatching { postRaw("https://api.trakt.tv/oauth/token", JSONObject().put("refresh_token", ref).put("client_id", TRAKT_ID).put("redirect_uri", "urn:ietf:wg:oauth:2.0:oob").put("grant_type", "refresh_token")) }.getOrNull() ?: return
-        if (r.code == 200) saveTrakt(JSONObject(r.body))
+    /** Simkl's v2 OAuth endpoints take form fields, not JSON. */
+    private fun postForm(url: String, fields: Map<String, String>): Api {
+        val body = okhttp3.FormBody.Builder().also { b -> fields.forEach { (k, v) -> b.add(k, v) } }.build()
+        val req = Request.Builder().url(url).post(body).header("User-Agent", "Movio/$appVersion").cacheControl(CacheControl.FORCE_NETWORK).build()
+        return Net.client.newCall(req).execute().use { Api(it.code, it.body?.string().orEmpty()) }
+    }
+
+    /**
+     * Renews a token that is close to expiry (or, with [force], one the service has just rejected). Returns true when a
+     * usable token is stored afterwards. A 7-day token is not refreshed just because it is not an 8-day one: the old
+     * "less than a week left" rule fired on every call the moment sign-in finished, and the rotating refresh tokens
+     * then invalidated each other.
+     */
+    private fun refresh(s: Svc, force: Boolean = false): Boolean = synchronized(tokenLock) {
+        val now = System.currentTimeMillis() / 1000
+        val exp = sp.getLong(key(s, "expires"), 0)
+        val fresh = exp > 0 && exp - now > 6 * 3600
+        if (fresh && !force) return@synchronized false
+        // a request that was already in flight when another thread renewed the token: retry with the new one
+        if (force && fresh && now - (lastRefreshMs[s] ?: 0) < 15) return@synchronized true
+        val ref = sp.getString(key(s, "refresh"), "").orEmpty()
+        if (ref.isEmpty()) return@synchronized false
+        val r = if (s == Svc.Trakt) {
+            runCatching {
+                postRaw("https://api.trakt.tv/oauth/token", JSONObject().put("refresh_token", ref).put("client_id", TRAKT_ID)
+                    .put("redirect_uri", "urn:ietf:wg:oauth:2.0:oob").put("grant_type", "refresh_token"))
+            }.getOrNull()
+        } else {
+            runCatching {
+                postForm("https://api.simkl.com/oauth2/token", mapOf("grant_type" to "refresh_token", "client_id" to SIMKL_ID, "refresh_token" to ref))
+            }.getOrNull()
+        } ?: return@synchronized false
+        if (r.code != 200) return@synchronized false
+        val o = runCatching { JSONObject(r.body) }.getOrNull() ?: return@synchronized false
+        if (o.optString("access_token").isEmpty()) return@synchronized false
+        if (s == Svc.Trakt) saveTrakt(o) else saveSimkl(o, v2 = true)
+        lastRefreshMs[s] = now
+        true
     }
 
     private fun saveTrakt(o: JSONObject) {
-        sp.edit().putString(key(Svc.Trakt, "access"), o.optString("access_token")).putString(key(Svc.Trakt, "refresh"), o.optString("refresh_token"))
-            .putLong(key(Svc.Trakt, "expires"), o.optLong("created_at") + o.optLong("expires_in")).apply()
+        val now = System.currentTimeMillis() / 1000
+        val created = o.optLong("created_at").takeIf { it > 0 } ?: now
+        // Trakt's access token is good for 7 days; a response without expires_in still gets a sane window instead of
+        // expiring in 1970 and forcing a refresh on every request.
+        val ttl = o.optLong("expires_in").takeIf { it > 0 } ?: 7 * 24 * 3600
+        val e = sp.edit().putString(key(Svc.Trakt, "access"), o.optString("access_token"))
+            .putLong(key(Svc.Trakt, "expires"), created + ttl)
+        o.optString("refresh_token").takeIf { it.isNotEmpty() }?.let { e.putString(key(Svc.Trakt, "refresh"), it) }
+        e.apply()
+    }
+
+    /** Simkl v2 hands out a refresh token; the old PIN flow does not (its token does not expire). */
+    private fun saveSimkl(o: JSONObject, v2: Boolean) {
+        val e = sp.edit().putString(key(Svc.Simkl, "access"), o.optString("access_token"))
+        if (v2) {
+            o.optString("refresh_token").takeIf { it.isNotEmpty() }?.let { e.putString(key(Svc.Simkl, "refresh"), it) }
+            val ttl = o.optLong("expires_in").takeIf { it > 0 } ?: 7 * 24 * 3600
+            e.putLong(key(Svc.Simkl, "expires"), System.currentTimeMillis() / 1000 + ttl)
+        } else {
+            e.remove(key(Svc.Simkl, "refresh")).remove(key(Svc.Simkl, "expires"))
+        }
+        e.apply()
     }
 
     /** One request as the signed-in user. Throws with a readable message when it fails. */
-    private fun call(s: Svc, method: String, path: String, body: JSONObject? = null): String {
-        if (s == Svc.Trakt) refresh()
+    private fun call(s: Svc, method: String, path: String, body: JSONObject? = null, fatal: Boolean = true): String {
+        if (sp.getString(key(s, "access"), "").orEmpty().isEmpty()) throw IllegalStateException("${s.label} is not connected")
+        refresh(s)
+        var r = execute(s, method, path, body)
+        if (r.code == 401) { // expired, or another grant refreshed it: renew once and retry before giving up the account
+            if (refresh(s, force = true)) r = execute(s, method, path, body)
+        }
+        if (r.code == 403 && s == Svc.Simkl) throw IllegalStateException("Simkl access is read-only: disconnect and connect again to allow writing")
+        if (r.code == 401) {
+            if (fatal) disconnect(s)
+            throw IllegalStateException("${s.label} access was revoked")
+        }
+        if (r.code >= 300) throw IllegalStateException("${s.label}: HTTP ${r.code} ${r.body.take(100).replace(Regex("\\s+"), " ")}")
+        return r.body
+    }
+
+    private fun execute(s: Svc, method: String, path: String, body: JSONObject?): Api {
         var p = path
-        if (s == Svc.Simkl) p += (if ('?' in p) "&" else "?") + "client_id=$SIMKL_ID&app-name=movio&app-version=android"
+        if (s == Svc.Simkl) p += (if ('?' in p) "&" else "?") + "client_id=$SIMKL_ID&app-name=movio&app-version=" + URLEncoder.encode(appVersion, "UTF-8")
         val rb = if (method == "GET") null else (body?.toString() ?: "{}").toRequestBody(JSON)
-        val b = Request.Builder().url(s.base + p).method(method, rb).header("User-Agent", "Movio").header("Content-Type", "application/json")
+        val b = Request.Builder().url(s.base + p).method(method, rb).header("User-Agent", "Movio/$appVersion").header("Content-Type", "application/json")
             .header("Authorization", "Bearer " + sp.getString(key(s, "access"), "")).cacheControl(CacheControl.FORCE_NETWORK)
         if (s == Svc.Trakt) b.header("trakt-api-version", "2").header("trakt-api-key", TRAKT_ID) else b.header("simkl-api-key", SIMKL_ID)
-        Net.client.newCall(b.build()).execute().use { r ->
-            val text = r.body?.string().orEmpty()
-            if (r.code == 403 && s == Svc.Simkl) throw IllegalStateException("Simkl access is read-only: disconnect and connect again to allow writing")
-            if (r.code == 401) { disconnect(s); throw IllegalStateException("${s.label} access was revoked") }
-            if (r.code >= 300) throw IllegalStateException("${s.label}: HTTP ${r.code} ${text.take(100).replace(Regex("\\s+"), " ")}")
-            return text
-        }
+        return Net.client.newCall(b.build()).execute().use { Api(it.code, it.body?.string().orEmpty()) }
     }
 
     // ------------------------------------------------------------------ sign in with a code
@@ -119,11 +189,11 @@ object Sync {
         val id = clientId(s)
         if (s == Svc.Simkl) {
             runCatching {
-                val r = postRaw("https://api.simkl.com/oauth2/device", JSONObject().put("client_id", id).put("scope", "media:read media:write"))
+                val r = postForm("https://api.simkl.com/oauth2/device", mapOf("client_id" to id, "scope" to "media:read media:write"))
                 val o = JSONObject(r.body)
                 if (r.code == 200 && o.optString("user_code").isNotEmpty()) return Device(s, o.optString("user_code"), o.optString("verification_uri_complete").ifEmpty { o.optString("verification_uri").ifEmpty { "https://simkl.com/pin" } }, maxOf(o.optInt("interval"), 5), System.currentTimeMillis() + o.optLong("expires_in") * 1000, o.optString("device_code"), true)
             }
-            val req = Request.Builder().url("https://api.simkl.com/oauth/pin?client_id=$id").header("User-Agent", "Movio").cacheControl(CacheControl.FORCE_NETWORK).build()
+            val req = Request.Builder().url("https://api.simkl.com/oauth/pin?client_id=$id").header("User-Agent", "Movio/$appVersion").cacheControl(CacheControl.FORCE_NETWORK).build()
             val o = Net.client.newCall(req).execute().use { JSONObject(it.body?.string().orEmpty()) }
             if (o.optString("user_code").isEmpty()) throw IllegalStateException("Simkl did not give a code")
             return Device(s, o.optString("user_code"), o.optString("verification_url").ifEmpty { "https://simkl.com/pin" }, maxOf(o.optInt("interval"), 5), System.currentTimeMillis() + o.optLong("expires_in") * 1000, o.optString("user_code"), false)
@@ -139,19 +209,19 @@ object Sync {
         if (System.currentTimeMillis() > d.until) throw IllegalStateException("the code expired")
         val s = d.svc; val id = clientId(s)
         if (s == Svc.Simkl && d.v2) {
-            val r = runCatching { postRaw("https://api.simkl.com/oauth2/token", JSONObject().put("client_id", id).put("device_code", d.device).put("grant_type", "urn:ietf:params:oauth:grant-type:device_code")) }.getOrNull() ?: return false
+            val r = runCatching { postForm("https://api.simkl.com/oauth2/token", mapOf("client_id" to id, "device_code" to d.device, "grant_type" to "urn:ietf:params:oauth:grant-type:device_code")) }.getOrNull() ?: return false
             val o = runCatching { JSONObject(r.body) }.getOrDefault(JSONObject())
             if (r.code == 200 && o.optString("access_token").isNotEmpty()) {
                 if (!o.optString("scope").contains("media:write")) throw IllegalStateException("Simkl gave read-only access")
-                sp.edit().putString(key(s, "access"), o.optString("access_token")).apply(); who(s); return true
+                saveSimkl(o, v2 = true); who(s); return true
             }
             return false
         }
         if (s == Svc.Simkl) {
-            val req = Request.Builder().url("https://api.simkl.com/oauth/pin/${URLEncoder.encode(d.device, "UTF-8")}?client_id=$id").header("User-Agent", "Movio").cacheControl(CacheControl.FORCE_NETWORK).build()
+            val req = Request.Builder().url("https://api.simkl.com/oauth/pin/${URLEncoder.encode(d.device, "UTF-8")}?client_id=$id").header("User-Agent", "Movio/$appVersion").cacheControl(CacheControl.FORCE_NETWORK).build()
             val o = runCatching { Net.client.newCall(req).execute().use { JSONObject(it.body?.string().orEmpty()) } }.getOrNull() ?: return false
             if (o.optString("access_token").isEmpty()) return false
-            sp.edit().putString(key(s, "access"), o.optString("access_token")).apply(); who(s); return true
+            saveSimkl(o, v2 = false); who(s); return true
         }
         val r = runCatching { postRaw("https://api.trakt.tv/oauth/device/token", JSONObject().put("code", d.device).put("client_id", id)) }.getOrNull() ?: return false
         when (r.code) {
@@ -165,7 +235,8 @@ object Sync {
 
     private fun who(s: Svc) {
         val name = runCatching {
-            val o = JSONObject(call(s, "GET", "/users/settings")).optJSONObject("user")
+            // not fatal: /users/settings failing once should never wipe the token the person just approved
+            val o = JSONObject(call(s, "GET", "/users/settings", fatal = false)).optJSONObject("user")
             if (s == Svc.Trakt) o?.optString("name").orEmpty().ifEmpty { o?.optString("username").orEmpty() } else o?.optString("name").orEmpty()
         }.getOrDefault("")
         sp.edit().putString(key(s, "user"), name.ifEmpty { "Connected" }).apply()

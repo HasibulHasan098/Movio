@@ -42,8 +42,10 @@ val RAIL = 188.dp
 /** A white ring and a small swell on whatever the remote is pointing at. Put it before `.clickable`. */
 @Composable
 fun Modifier.focusRing(radius: Dp = 16.dp): Modifier {
+    // a touch phone held upright has no focus to show; skipping the ring saves a state, an animation and a layer on every poster, card and button
+    if (!isTv()) return this
     var f by remember { mutableStateOf(false) }
-    val s by animateFloatAsState(if (f) 1.05f else 1f, tween(120), label = "focus")
+    val s by animateFloatAsState(if (f) 1.05f else 1f, Motion.springSnappy, label = "focus")
     return this.onFocusChanged { f = it.hasFocus }
         .graphicsLayer { scaleX = s; scaleY = s }
         .then(if (f) Modifier.border(3.dp, Color.White, RoundedCornerShape(radius)) else Modifier)

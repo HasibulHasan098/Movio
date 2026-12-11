@@ -356,14 +356,15 @@ class PlayModel(
 
     // ---------------------------------------------------------------- pools and picks
 
-    /** Direct sources first; torrents only with a real swarm (and the phone cannot play them yet). */
+    /** Direct sources first; torrents only when there is no direct source, and only with a real swarm (they play, but slowly). */
     private fun autoPool(wait: Boolean = true): List<Src> {
+        // exactly the desktop's autoPool: the Go ranker's MatchAccepted is what decides whether a stream is this title.
+        // (An extra 0.8 cut-off here disagreed with it: generic embed labels score 0.65-0.78 as "accepted", and the ranker
+        // offers those as prime candidates, so the phone refused to start streams the PC plays.)
         val alive = ranked.filter { !failed.contains(it.id) && !(it.probed && !it.ok) && it.health != "UNWATCHABLE" && it.matchAccepted }
-        // a source whose title only half matches (0.73) can be a different show: when well-matched ones exist, only those are picked automatically
-        val sure = alive.filter { it.matchScore >= 0.8 } // below that it is usually another show (0.73 played BoJack Horseman for Signal): better to ask the person than to play the wrong one
-        val direct = sure.filter { !it.isTorrent }
+        val direct = alive.filter { !it.isTorrent }
         if (direct.isNotEmpty()) return direct
-        return sure.filter { !it.isTorrent || it.seeders >= 10 } // torrents only without a direct source, and only with a real swarm
+        return alive.filter { !it.isTorrent || it.seeders >= 10 } // torrents only without a direct source, and only with a real swarm
     }
 
     /** English / original / untagged audio always may be the automatic pick; another dub only when there is no such source. */
@@ -400,7 +401,7 @@ class PlayModel(
         GoRank.refresh(pool, pref, failed)
         for (x in pool) if (best == null || x.score >= best.score) best = x
         if (best == null && searching && SystemClock.elapsedRealtime() - openedAt < 6000) { scope.launch { delay(500); tryFastStart() }; return }
-        if (best == null) best = ranked.firstOrNull { !failed.contains(it.id) && !(it.probed && !it.ok) && it.matchAccepted && it.matchScore >= 0.8 && (!it.isTorrent || it.seeders >= 10) }
+        if (best == null) best = ranked.firstOrNull { !failed.contains(it.id) && !(it.probed && !it.ok) && it.matchAccepted && (!it.isTorrent || it.seeders >= 10) }
         if (best != null) beginPlayback(best)
     }
 
@@ -420,7 +421,7 @@ class PlayModel(
         var best: Src? = null
         GoRank.refresh(pool, pref, failed)
         for (x in pool) if (best == null || x.score > best.score) best = x
-        if (best == null) return ranked.firstOrNull { !failed.contains(it.id) && !(it.probed && !it.ok) && it.matchAccepted && it.matchScore >= 0.8 && (!it.isTorrent || it.seeders >= 10) }
+        if (best == null) return ranked.firstOrNull { !failed.contains(it.id) && !(it.probed && !it.ok) && it.matchAccepted && (!it.isTorrent || it.seeders >= 10) }
         return best
     }
 
