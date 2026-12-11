@@ -111,9 +111,16 @@ object Scraper {
             }
         }
     }
-    private fun patch(ctx: Context, code: String): String =
-        if (code.contains("function selectNativeCandidates") && code.contains("function fetchNativeStreams"))
-            code + "\n" + ctx.assets.open("js/freekz_patch.js").bufferedReader().use { it.readText() } else code
+    private fun patch(ctx: Context, code: String): String {
+        var out = code
+        if (out.contains("function selectNativeCandidates") && out.contains("function fetchNativeStreams")) {
+            out = out + "\n" + ctx.assets.open("js/goated_source_patchs_freekz.js").bufferedReader().use { it.readText() }
+        }
+        if (out.contains("VIDBOLT_BASE") && out.contains("queryVidbolt")) {
+            out = out + "\n" + ctx.assets.open("js/goated_source_patchs_bingr.js").bufferedReader().use { it.readText() }
+        }
+        return out
+    }
 
     // provider health: one that keeps failing is given less time
     private val fails = ConcurrentHashMap<String, Pair<Int, Long>>()
@@ -161,7 +168,19 @@ object Scraper {
                 worth(id) > 0f -> 0
                 else -> 2
             }
-            entries.sortWith(compareBy<Entry> { bucket(it.sc.id) }.thenByDescending { worth(it.sc.id) })
+            fun priority(id: String, name: String): Int {
+                val s = (id + " " + name).lowercase()
+                return when {
+                    s.contains("moviebox") || s.contains("freekz") -> 0
+                    s.contains("bingr") -> 1
+                    s.contains("movy") -> 2
+                    s.contains("ctg") -> 3
+                    s.contains("castle") -> 4
+                    s.contains("fmovies") -> 5
+                    else -> 6
+                }
+            }
+            entries.sortWith(compareBy<Entry> { priority(it.sc.id, it.sc.name) }.thenBy { bucket(it.sc.id) }.thenByDescending { worth(it.sc.id) })
             // each provider gets an engine of its own: a script that leaves a promise rejected (which the desktop engine shrugs off)
             // aborts only its own engine, never the others
             val gate = kotlinx.coroutines.sync.Semaphore(16) // one engine each, so more at once means more memory: 16 fits a 6-8 GB phone

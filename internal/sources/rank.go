@@ -9,6 +9,35 @@ import (
 	"strings"
 )
 
+// scraperPriority orders preferred providers first: MovieBox -> Bingr -> Movy -> CTG -> Castle -> FMovies -> others.
+func scraperPriority(vals ...string) int {
+	for _, v := range vals {
+		s := strings.ToLower(strings.TrimSpace(v))
+		switch {
+		case strings.Contains(s, "moviebox") || strings.Contains(s, "freekz"):
+			return 0
+		case strings.Contains(s, "bingr"):
+			return 1
+		case strings.Contains(s, "movy"):
+			return 2
+		case strings.Contains(s, "ctg"):
+			return 3
+		case strings.Contains(s, "castle"):
+			return 4
+		case strings.Contains(s, "fmovies"):
+			return 5
+		}
+	}
+	return 6
+}
+
+func sourcePriority(x *Src) int {
+	if p := scraperPriority(x.Source, x.Name); p < 6 {
+		return p
+	}
+	return scraperPriority(x.AddonNames...)
+}
+
 func ScoreSource(x *Src, pref int, failed map[string]bool) float64 {
 	score := 0.0
 	if x.Health == "UNWATCHABLE" || failed[x.ID] {
@@ -81,6 +110,20 @@ func ScoreSource(x *Src, pref int, failed map[string]bool) float64 {
 		score += scale[2160]
 	} else {
 		score += 50
+	}
+	switch sourcePriority(x) {
+	case 0:
+		score += 350
+	case 1:
+		score += 300
+	case 2:
+		score += 250
+	case 3:
+		score += 200
+	case 4:
+		score += 150
+	case 5:
+		score += 100
 	}
 	return score
 }
@@ -261,6 +304,7 @@ func RankSources(in []*Src, pref int, hints *Hints, failed map[string]bool) []*S
 		}
 		return 3
 	}
+	isDead := func(x *Src) bool { return x.Health == "UNWATCHABLE" || failed[x.ID] }
 	sort.SliceStable(list, func(i, j int) bool {
 		a, b := list[i], list[j]
 		// 1. titles that really match come before ones that do not
@@ -271,6 +315,14 @@ func RankSources(in []*Src, pref int, hints *Hints, failed map[string]bool) []*S
 		//    the torrent's match is; torrents form the bottom of the list, best-seeded first
 		if a.IsTorrent() != b.IsTorrent() {
 			return !a.IsTorrent()
+		}
+		// 3. working sources before dead/failed ones so failover skips broken links
+		if isDead(a) != isDead(b) {
+			return !isDead(a)
+		}
+		// 4. preferred source priority: MovieBox -> Bingr -> FMovies -> all others
+		if d := sourcePriority(a) - sourcePriority(b); d != 0 {
+			return d < 0
 		}
 		if d := matchTier(a) - matchTier(b); d != 0 {
 			return d < 0

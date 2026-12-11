@@ -4,6 +4,14 @@ All notable changes to Movio. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [3.3.2] - 2026-12-12
+
+The six proven-best sources are now tried and ranked before every other provider, on Windows and Android alike: MovieBox, Bingr, Movy, CTG, Castle and FMovies (in that order), so their links arrive first and head the source list.
+
+### Changed
+- **Goated sources first, everywhere.** The provider run order on both apps starts with those six (the Bingr and MovieBox patches run before anything else), and the ranking gives them the top six priority slots ahead of all other providers, torrents included.
+- The provider patches are renamed to `goated_source_patchs_*` (MovieBox dub handling and the Bingr stream resolver), on the desktop engine and inside the Android APK.
+
 ## [3.3.1] - 2026-12-11
 
 Android gets calmer transitions, visible focus rings on white buttons, and remote-friendly onboarding and player controls. The Windows app is unchanged apart from the version number.

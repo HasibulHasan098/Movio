@@ -25,6 +25,27 @@ func TestDirectBeforeTorrent(t *testing.T) {
 	}
 }
 
+func TestPrioritySourceOrder(t *testing.T) {
+	h := &Hints{Titles: []string{"Inception"}, Type: "movie", Year: 2010}
+	in := []*Src{
+		{ID: "other", Name: "Inception (2010) 2160p", Title: "Inception (2010) 2160p", Quality: "2160p", URL: "http://x/other.m3u8", Key: "http://x/other.m3u8", Source: "4KHDHub"},
+		{ID: "fm", Name: "Inception (2010) 720p", Title: "Inception (2010) 720p", Quality: "720p", URL: "http://x/fm.m3u8", Key: "http://x/fm.m3u8", Source: "FMovies"},
+		{ID: "ca", Name: "Inception (2010) 1080p", Title: "Inception (2010) 1080p", Quality: "1080p", URL: "http://x/ca.m3u8", Key: "http://x/ca.m3u8", Source: "Castle"},
+		{ID: "ctg", Name: "Inception (2010) 1080p", Title: "Inception (2010) 1080p", Quality: "1080p", URL: "http://x/ctg.m3u8", Key: "http://x/ctg.m3u8", Source: "CTGMovies"},
+		{ID: "mv", Name: "Inception (2010) 1080p", Title: "Inception (2010) 1080p", Quality: "1080p", URL: "http://x/mv.m3u8", Key: "http://x/mv.m3u8", Source: "Movy"},
+		{ID: "bg", Name: "Inception (2010) 1080p", Title: "Inception (2010) 1080p", Quality: "1080p", URL: "http://x/bg.m3u8", Key: "http://x/bg.m3u8", Source: "Bingr"},
+		{ID: "mb", Name: "Inception (2010) 720p", Title: "Inception (2010) 720p", Quality: "720p", URL: "http://x/mb.mp4", Key: "http://x/mb.mp4", Source: "MovieBox"},
+	}
+	out := RankSources(in, 1080, h, map[string]bool{})
+	got := ids(out)
+	want := []string{"mb", "bg", "mv", "ctg", "ca", "fm", "other"}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("expected order %v, got %v", want, got)
+		}
+	}
+}
+
 func ids(l []*Src) []string {
 	var o []string
 	for _, x := range l {

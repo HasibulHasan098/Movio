@@ -5,6 +5,7 @@ import (
 	"movio/internal/util"
 	"regexp"
 	"runtime/debug"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -50,6 +51,9 @@ func ScrapeNuvioOnly(source, typ, imdb, s, e, only string, onBatch func([]*Src))
 		util.Dbg("nuvio tmdb: " + err.Error())
 		return
 	}
+	sort.SliceStable(scs, func(i, j int) bool {
+		return scraperPriority(scs[i].ID, scs[i].Name) < scraperPriority(scs[j].ID, scs[j].Name)
+	})
 	base := strings.TrimRight(regexp.MustCompile(`/manifest\.json.*$`).ReplaceAllString(source, ""), "/")
 	sem := make(chan struct{}, 16)
 	var wg sync.WaitGroup
