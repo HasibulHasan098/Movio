@@ -50,8 +50,9 @@ fun Poster(m: Meta, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val quick = LocalQuick.current
     val interaction = rememberInteraction()
     val pressed by interaction.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (pressed) 0.88f else 1f, Motion.springBouncy, label = "posterPress")
-    Column(modifier.focusRing(14.dp).graphicsLayer { scaleX = scale; scaleY = scale }.combinedClickable(interactionSource = interaction, indication = null, onLongClick = { quick(m) }, onClick = onClick)) {
+    val tv = isTv()
+    val scale by animateFloatAsState(if (pressed && !tv) 0.96f else 1f, Motion.springBouncy, label = "posterPress")
+    Column(modifier.focusRing(14.dp).then(if (tv) Modifier else Modifier.graphicsLayer { scaleX = scale; scaleY = scale }).combinedClickable(interactionSource = interaction, indication = null, onLongClick = { quick(m) }, onClick = onClick)) {
         AsyncImage(
             model = m.poster, contentDescription = m.name, contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxWidthAspect().clip(SquircleShape(12.dp)).background(C.surface),
@@ -65,14 +66,14 @@ fun Poster(m: Meta, modifier: Modifier = Modifier, onClick: () -> Unit) {
 
 private fun Modifier.fillMaxWidthAspect() = this.then(Modifier.aspectRatio(2f / 3f))
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun PosterRow(title: String, items: List<Meta>, onOpen: (Meta) -> Unit) {
     if (items.isEmpty()) return
+    val vPad = if (isTv()) 8.dp else 0.dp
     Column {
-        RowTitle(title, Modifier.padding(start = SIDE, end = SIDE, top = 22.dp, bottom = 10.dp))
-        LazyRow(contentPadding = PaddingValues(horizontal = SIDE), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            items(items, key = { it.id }) { m -> Poster(m, Modifier.width((UiPrefs.poster * tvScale()).dp).animateItem(fadeInSpec = Motion.springStandard, fadeOutSpec = Motion.springStandard, placementSpec = Motion.springLayoutOffset)) { onOpen(m) } }
+        RowTitle(title, Modifier.padding(start = SIDE, end = SIDE, top = 22.dp, bottom = if (isTv()) 2.dp else 10.dp))
+        LazyRow(contentPadding = PaddingValues(horizontal = SIDE, vertical = vPad), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            items(items, key = { it.id }) { m -> Poster(m, Modifier.width((UiPrefs.poster * tvScale()).dp)) { onOpen(m) } }
         }
     }
 }
@@ -117,8 +118,9 @@ fun WideCard(m: app.movio.android.data.Meta, width: androidx.compose.ui.unit.Dp,
     val quick = LocalQuick.current
     val interaction = rememberInteraction()
     val pressed by interaction.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (pressed) 0.92f else 1f, Motion.springBouncy, label = "widePress")
-    Column(Modifier.width(width).focusRing(16.dp).graphicsLayer { scaleX = scale; scaleY = scale }.combinedClickable(interactionSource = interaction, indication = null, onLongClick = onLong ?: { quick(m) }, onClick = onClick)) {
+    val tv = isTv()
+    val scale by animateFloatAsState(if (pressed && !tv) 0.96f else 1f, Motion.springBouncy, label = "widePress")
+    Column(Modifier.width(width).focusRing(16.dp).then(if (tv) Modifier else Modifier.graphicsLayer { scaleX = scale; scaleY = scale }).combinedClickable(interactionSource = interaction, indication = null, onLongClick = onLong ?: { quick(m) }, onClick = onClick)) {
         Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(SquircleShape(16.dp)).background(C.surface)) {
             // a wide frame wants a wide picture: the backdrop, else the title's backdrop on IMDb's art host, else the poster cropped from its top
             val wide = m.background.replace("/t/p/w1280/", "/t/p/w780/").ifBlank { if (m.id.startsWith("tt")) "https://images.metahub.space/background/medium/${m.id}/img" else "" }
@@ -137,14 +139,14 @@ fun WideCard(m: app.movio.android.data.Meta, width: androidx.compose.ui.unit.Dp,
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun WideRow(title: String, items: List<app.movio.android.data.Meta>, onOpen: (app.movio.android.data.Meta) -> Unit) {
     if (items.isEmpty()) return
+    val vPad = if (isTv()) 8.dp else 0.dp
     Column {
-        RowTitle(title, Modifier.padding(start = SIDE, end = SIDE, top = 22.dp, bottom = 10.dp))
-        LazyRow(contentPadding = PaddingValues(horizontal = SIDE), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            items(items, key = { it.id }) { m -> Box(Modifier.animateItem(fadeInSpec = Motion.springStandard, fadeOutSpec = Motion.springStandard, placementSpec = Motion.springLayoutOffset)) { WideCard(m, (260 * tvScale()).dp) { onOpen(m) } } }
+        RowTitle(title, Modifier.padding(start = SIDE, end = SIDE, top = 22.dp, bottom = if (isTv()) 2.dp else 10.dp))
+        LazyRow(contentPadding = PaddingValues(horizontal = SIDE, vertical = vPad), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            items(items, key = { it.id }) { m -> WideCard(m, (260 * tvScale()).dp) { onOpen(m) } }
         }
     }
 }
@@ -153,24 +155,26 @@ fun WideRow(title: String, items: List<app.movio.android.data.Meta>, onOpen: (ap
 @Composable
 fun TopRow(items: List<app.movio.android.data.Meta>, onOpen: (app.movio.android.data.Meta) -> Unit) {
     if (items.isEmpty()) return
+    val ts = tvScale()
+    val vPad = if (isTv()) 8.dp else 0.dp
     Column {
-        Row(Modifier.padding(start = SIDE, top = 24.dp, bottom = 10.dp), verticalAlignment = androidx.compose.ui.Alignment.Bottom) {
+        Row(Modifier.padding(start = SIDE, top = 24.dp, bottom = if (isTv()) 2.dp else 10.dp), verticalAlignment = androidx.compose.ui.Alignment.Bottom) {
             AsyncImage("file:///android_asset/top10/title.png", null, contentScale = ContentScale.Fit, modifier = Modifier.height(34.dp).width(120.dp), alignment = androidx.compose.ui.Alignment.CenterStart)
             Column(Modifier.padding(start = 12.dp, bottom = 2.dp)) {
                 Text("CONTENT", color = C.dim, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 Text("TODAY", color = C.dim, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             }
         }
-        LazyRow(contentPadding = PaddingValues(horizontal = SIDE), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+        LazyRow(contentPadding = PaddingValues(horizontal = SIDE, vertical = vPad), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
             items(items.take(10).size, key = { items[it].id }) { i ->
                 val m = items[i]
-                Box(Modifier.height(262.dp)) {
+                Box(Modifier.height((262 * ts).dp)) {
                     AsyncImage(
                         "file:///android_asset/top10/${i + 1}.png", null, contentScale = ContentScale.Fit,
                         alignment = androidx.compose.ui.Alignment.BottomStart,
-                        modifier = Modifier.align(androidx.compose.ui.Alignment.BottomStart).padding(bottom = 62.dp).height(130.dp).width(if (i == 9) 120.dp else 70.dp),
+                        modifier = Modifier.align(androidx.compose.ui.Alignment.BottomStart).padding(bottom = (62 * ts).dp).height((130 * ts).dp).width((if (i == 9) 120 * ts else 70 * ts).dp),
                     )
-                    Poster(m, Modifier.padding(start = if (i == 9) 74.dp else 44.dp).width(128.dp)) { onOpen(m) }
+                    Poster(m, Modifier.padding(start = (if (i == 9) 74 * ts else 44 * ts).dp).width((128 * ts).dp)) { onOpen(m) }
                 }
             }
         }

@@ -74,10 +74,10 @@ fun BottomNav(current: Route, onGo: (Route) -> Unit, modifier: Modifier = Modifi
                 val on = t.route == current
                 val bg by androidx.compose.animation.animateColorAsState(if (on) C.surface2 else C.surface, Motion.springColorSnappy, label = "tabBg")
                 val fg by androidx.compose.animation.animateColorAsState(if (on) C.accent else C.dim, Motion.springColorSnappy, label = "tabFg")
-                val iconPop by androidx.compose.animation.core.animateFloatAsState(if (on) 1.22f else 1f, Motion.springBouncy, label = "tabPop")
+                val iconPop by androidx.compose.animation.core.animateFloatAsState(if (on) 1.08f else 1f, Motion.springSnappy, label = "tabPop")
                 val interaction = rememberInteraction()
                 Column(
-                    Modifier.weight(1f).height(52.dp).pressScale(interaction, 0.9f).clip(SquircleShape(26.dp))
+                    Modifier.weight(1f).height(52.dp).pressScale(interaction, 0.96f).clip(SquircleShape(26.dp))
                         .background(bg).clickable(interactionSource = interaction, indication = null) { onGo(t.route) },
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
                 ) {
@@ -191,7 +191,7 @@ fun SideNav(current: Route, onGo: (Route) -> Unit, modifier: Modifier = Modifier
         }
         for (t in items) {
             val on = t.route == current
-            val pop by androidx.compose.animation.core.animateFloatAsState(if (on) 1.18f else 1f, Motion.springBouncy, label = "railPop")
+            val pop by androidx.compose.animation.core.animateFloatAsState(if (on) 1.06f else 1f, Motion.springSnappy, label = "railPop")
             Row(
                 Modifier.fillMaxWidth().height(48.dp).then(if (on && focus != null) Modifier.focusRequester(focus) else Modifier).focusRing(24.dp).clip(SquircleShape(24.dp)).background(if (on) C.surface2 else Color.Transparent).clickable { onGo(t.route) }.padding(horizontal = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,

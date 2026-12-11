@@ -28,6 +28,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -38,6 +39,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
@@ -45,6 +47,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -113,8 +117,8 @@ fun MyListScreen(m: AppModel, bottomPad: androidx.compose.ui.unit.Dp) {
         item(span = { GridItemSpan(maxLineSpan) }) { Heading("My List", { m.go(Route.Search) }) }
         if (hist.isNotEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
             Column(Modifier.padding(bottom = 4.dp)) {
-                RowTitle("Watch History", Modifier.padding(bottom = 10.dp))
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                RowTitle("Watch History", Modifier.padding(bottom = if (isTv()) 2.dp else 10.dp))
+                LazyRow(contentPadding = PaddingValues(vertical = if (isTv()) 8.dp else 0.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     items(hist, key = { it.key }) { p ->
                         val x = p.mini.toMeta()
                         WideCard(x, 260.dp, tag = if (p.season > 0) "Series | S${p.season} E${p.episode}" else null, progress = if (p.fraction > 0.01f) p.fraction else -1f, onLong = { m.removeHistory(p.mini.id); m.message = "Removed from history" }) { m.go(Route.Title(p.mini.toMeta())) }
@@ -143,7 +147,7 @@ fun MyListScreen(m: AppModel, bottomPad: androidx.compose.ui.unit.Dp) {
                         Box(Modifier.size(40.dp).focusRing(20.dp).clip(SquircleShape(20.dp)).clickable { delPlaylist = n }, contentAlignment = Alignment.Center) { Ico("trash-bin", 22.dp, C.dim) }
                     }
                     if (ms.isEmpty()) Text("Empty. Add titles from their page or hold a card.", color = C.dim, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
-                    LazyRow(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    LazyRow(Modifier.padding(top = if (isTv()) 2.dp else 10.dp), contentPadding = PaddingValues(vertical = if (isTv()) 8.dp else 0.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         items(ms, key = { it.id }) { x -> Poster(x, Modifier.width((UiPrefs.poster * tvScale()).dp)) { m.go(Route.Title(x)) } }
                     }
                 }
@@ -151,16 +155,18 @@ fun MyListScreen(m: AppModel, bottomPad: androidx.compose.ui.unit.Dp) {
         }
         item(span = { GridItemSpan(maxLineSpan) }) { RowTitle("Saved Titles", Modifier.padding(top = 10.dp)) }
         if (l.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { Text("Titles you add with My List show up here.", color = C.dim, fontSize = 15.sp) }
-        items(l, key = { it.id }) { x -> Poster(x, Modifier.animateItem(fadeInSpec = Motion.springStandard, fadeOutSpec = Motion.springStandard, placementSpec = Motion.springLayoutOffset)) { m.go(Route.Title(x)) } }
+        items(l, key = { it.id }) { x -> Poster(x, Modifier.animateItem(fadeInSpec = Motion.fadeFast, fadeOutSpec = Motion.fadeFast, placementSpec = Motion.springLayoutOffset)) { m.go(Route.Title(x)) } }
     }
 }
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun SearchScreen(m: AppModel, bottomPad: androidx.compose.ui.unit.Dp) {
     val focus = remember { FocusRequester() }
+    val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
     // On a phone the field stays unfocused when Search opens, so no keyboard covers the results until it is tapped.
     // Only a remote-driven TV needs the field focused up front so the on-screen keyboard can be walked with the d-pad.
-    if (isTv()) LaunchedEffect(Unit) { kotlinx.coroutines.delay(250); runCatching { focus.requestFocus() } }
+    if (isTv()) LaunchedEffect(Unit) { kotlinx.coroutines.delay(150); runCatching { focus.requestFocus() } }
     // the results scroll up under the bar and melt into a fade from the top, like the Home page
     val barH = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 70.dp
     // filtered once per result/type change instead of on every recomposition while typing
@@ -184,12 +190,12 @@ fun SearchScreen(m: AppModel, bottomPad: androidx.compose.ui.unit.Dp) {
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             item {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = 2.dp)) {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = if (isTv()) 8.dp else 2.dp)) {
                     items(listOf("All", "Movies", "Series", "Anime")) { t ->
                         val on = m.searchType == t
                         val bg by androidx.compose.animation.animateColorAsState(if (on) C.ink else C.surface, Motion.springColorSnappy, label = "chipBg")
                         val interaction = rememberInteraction()
-                        Box(Modifier.height(32.dp).focusRing(16.dp).pressScale(interaction, 0.88f).clip(SquircleShape(16.dp)).background(bg).clickable(interactionSource = interaction, indication = null) { m.searchType = t }.padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
+                        Box(Modifier.height(32.dp).focusRing(16.dp).pressScale(interaction, 0.96f).clip(SquircleShape(16.dp)).background(bg).clickable(interactionSource = interaction, indication = null) { m.searchType = t }.padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
                             Text(t, color = if (on) C.onInk else C.ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }
@@ -197,7 +203,7 @@ fun SearchScreen(m: AppModel, bottomPad: androidx.compose.ui.unit.Dp) {
             }
             if (status.isNotEmpty()) item {
                 androidx.compose.animation.AnimatedContent(status, label = "searchStatus",
-                    transitionSpec = { androidx.compose.animation.fadeIn(Motion.springStandard) togetherWith androidx.compose.animation.fadeOut(Motion.springStandard) }) { s ->
+                    transitionSpec = { androidx.compose.animation.fadeIn(Motion.fadeFast) togetherWith androidx.compose.animation.fadeOut(Motion.fadeFast) }) { s ->
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 6.dp)) {
                         if (s == "Searching online\u2026") {
                             androidx.compose.material3.CircularProgressIndicator(color = C.accent, modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
@@ -212,7 +218,7 @@ fun SearchScreen(m: AppModel, bottomPad: androidx.compose.ui.unit.Dp) {
                 }
             }
             itemsIndexed(shown, key = { _, x -> x.id }) { i, x ->
-                Box(Modifier.animateItem(fadeInSpec = Motion.springStandard, fadeOutSpec = Motion.springStandard, placementSpec = Motion.springLayoutOffset)) { SearchRow(x, i) { m.go(Route.Title(x)) } }
+                SearchRow(x, i) { m.go(Route.Title(x)) }
             }
         }
         Box(Modifier.fillMaxWidth().height(barH + 40.dp).background(Brush.verticalGradient(0f to C.bg, 0.5f to C.bg.copy(alpha = 0.9f), 1f to C.bg.copy(alpha = 0f))))
@@ -226,14 +232,15 @@ fun SearchScreen(m: AppModel, bottomPad: androidx.compose.ui.unit.Dp) {
                     m.query, { m.onQuery(it) }, Modifier.fillMaxWidth().padding(end = 30.dp).focusRequester(focus), singleLine = true,
                     textStyle = TextStyle(color = C.ink, fontSize = 16.sp), cursorBrush = SolidColor(C.accent),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { keyboard?.hide(); focusManager.moveFocus(FocusDirection.Down) }),
                 )
                 // live state at the trailing edge: a spinner while online results stream in, then a clear button
                 androidx.compose.animation.AnimatedContent(if (m.searching) 1 else if (m.query.isNotEmpty()) 2 else 0, label = "searchTrailing",
-                    transitionSpec = { (androidx.compose.animation.fadeIn(Motion.springSnappy) + androidx.compose.animation.scaleIn(Motion.springBouncy, initialScale = 0.6f)) togetherWith (androidx.compose.animation.fadeOut(Motion.springSnappy) + androidx.compose.animation.scaleOut(Motion.springSnappy, targetScale = 0.6f)) },
+                    transitionSpec = { androidx.compose.animation.fadeIn(Motion.fadeFast) togetherWith androidx.compose.animation.fadeOut(Motion.fadeFast) },
                     modifier = Modifier.align(Alignment.CenterEnd)) { t ->
                     when (t) {
                         1 -> androidx.compose.material3.CircularProgressIndicator(color = C.accent, modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                        2 -> Box(Modifier.size(30.dp).clickable { m.onQuery("") }, contentAlignment = Alignment.Center) { Ico("close-circle", 20.dp, C.dim) }
+                        2 -> Box(Modifier.size(30.dp).focusRing(15.dp).clip(SquircleShape(15.dp)).clickable { m.onQuery("") }, contentAlignment = Alignment.Center) { Ico("close-circle", 20.dp, C.dim) }
                     }
                 }
             }
@@ -263,14 +270,14 @@ fun BrowseGridScreen(title: String, key: String, m: AppModel, bottomPad: android
         item(span = { GridItemSpan(maxLineSpan) }) {
             Column {
                 Heading(title, { m.go(Route.Search) })
-                if (key != "anime") LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp, bottom = 6.dp)) {
+                if (key != "anime") LazyRow(contentPadding = PaddingValues(vertical = if (isTv()) 8.dp else 0.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp, bottom = 6.dp)) {
                     items(GENRES) { g ->
                         val on = g == st.genre
                         val bg by androidx.compose.animation.animateColorAsState(if (on) Color(0xFFE5E5E5) else C.surface2, Motion.springColorSnappy, label = "genreBg")
                         val interaction = rememberInteraction()
                         Text(
                             g, color = if (on) C.onInk else C.ink, fontSize = 14.sp, fontWeight = FontWeight.Medium,
-                            modifier = Modifier.focusRing(18.dp).pressScale(interaction, 0.88f).clip(SquircleShape(18.dp)).background(bg).clickable(interactionSource = interaction, indication = null) { m.setGenre(key, g) }.padding(horizontal = 14.dp, vertical = 9.dp),
+                            modifier = Modifier.focusRing(18.dp).pressScale(interaction, 0.96f).clip(SquircleShape(18.dp)).background(bg).clickable(interactionSource = interaction, indication = null) { m.setGenre(key, g) }.padding(horizontal = 14.dp, vertical = 9.dp),
                         )
                     }
                 }
@@ -278,14 +285,17 @@ fun BrowseGridScreen(title: String, key: String, m: AppModel, bottomPad: android
         }
         item(span = { GridItemSpan(maxLineSpan) }) { Row {
             var yr by androidx.compose.runtime.remember(key) { androidx.compose.runtime.mutableStateOf(st.year) }
+            val focusManager = LocalFocusManager.current
+            val keyboard = LocalSoftwareKeyboardController.current
             androidx.compose.foundation.text.BasicTextField(
                 value = yr, onValueChange = { v -> val d = v.filter { it.isDigit() }.take(4); yr = d; if (d.length == 4 || (d.isEmpty() && st.year.isNotEmpty())) m.setYear(key, d) },
                 singleLine = true, textStyle = androidx.compose.ui.text.TextStyle(color = C.ink, fontSize = 15.sp),
                 cursorBrush = androidx.compose.ui.graphics.SolidColor(C.accent),
-                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { keyboard?.hide(); focusManager.moveFocus(FocusDirection.Down) }),
                 modifier = Modifier.padding(bottom = 6.dp).width(120.dp),
                 decorationBox = { inner ->
-                    Box(Modifier.height(40.dp).clip(SquircleShape(20.dp)).border(1.dp, C.surface2, SquircleShape(20.dp)).padding(horizontal = 16.dp), contentAlignment = Alignment.CenterStart) {
+                    Box(Modifier.height(40.dp).focusRing(20.dp).clip(SquircleShape(20.dp)).border(1.dp, C.surface2, SquircleShape(20.dp)).padding(horizontal = 16.dp), contentAlignment = Alignment.CenterStart) {
                         if (yr.isEmpty()) Text("Year", color = C.dim, fontSize = 15.sp)
                         inner()
                     }
@@ -293,7 +303,7 @@ fun BrowseGridScreen(title: String, key: String, m: AppModel, bottomPad: android
             )
         } }
         if (st.items.isEmpty() && !st.loading) item(span = { GridItemSpan(maxLineSpan) }) { Text("Nothing found. Try different filters.", color = C.dim, modifier = Modifier.padding(top = 12.dp)) }
-        items(st.items, key = { it.id }) { x -> Poster(x, Modifier.animateItem(fadeInSpec = Motion.springStandard, fadeOutSpec = Motion.springStandard, placementSpec = Motion.springLayoutOffset)) { m.go(Route.Title(x)) } }
+        items(st.items, key = { it.id }) { x -> Poster(x, Modifier.animateItem(fadeInSpec = Motion.fadeFast, fadeOutSpec = Motion.fadeFast, placementSpec = Motion.springLayoutOffset)) { m.go(Route.Title(x)) } }
         if (st.loading) item(span = { GridItemSpan(maxLineSpan) }) { Text("Loading\u2026", color = C.dim, modifier = Modifier.padding(vertical = 16.dp)) }
     }
 }
@@ -404,14 +414,7 @@ fun SavedSeriesScreen(m: AppModel, id: String) {
 @Composable
 fun SearchRow(x: Meta, index: Int = 0, onClick: () -> Unit) {
     val interaction = rememberInteraction()
-    // cascade entrance: each row springs up and settles in turn as results stream in (capped so long lists stay snappy)
-    val enter = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(0f) }
-    LaunchedEffect(x.id) {
-        kotlinx.coroutines.delay((index.coerceAtMost(8) * 45).toLong())
-        enter.animateTo(1f, Motion.springBouncy)
-    }
-    val risePx = with(androidx.compose.ui.platform.LocalDensity.current) { 26.dp.toPx() }
-    Row(Modifier.fillMaxWidth().focusRing(20.dp).graphicsLayer { alpha = enter.value.coerceIn(0f, 1f); translationY = (1f - enter.value) * risePx }.pressScale(interaction, 0.95f).clip(SquircleShape(20.dp)).background(C.surface).clickable(interactionSource = interaction, indication = null) { onClick() }.padding(12.dp)) {
+    Row(Modifier.fillMaxWidth().focusRing(20.dp).pressScale(interaction, 0.97f).clip(SquircleShape(20.dp)).background(C.surface).clickable(interactionSource = interaction, indication = null) { onClick() }.padding(12.dp)) {
         Box(Modifier.size(width = 84.dp, height = 126.dp).clip(SquircleShape(14.dp)).background(C.surface2), contentAlignment = Alignment.Center) {
             Text(x.name.take(1).uppercase(), color = C.dim, fontSize = 30.sp, fontWeight = FontWeight.Bold)
             AsyncImage(x.poster, x.name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())

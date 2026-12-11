@@ -7,6 +7,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -40,6 +41,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
@@ -100,19 +103,18 @@ private val LEGAL: Map<Page, Pair<String, List<Pair<String, String>>>> = mapOf(
 
 @Composable
 fun SettingsScreen(m: AppModel, bottomPad: Dp) {
-    var page by rememberSaveable { mutableStateOf("") }
-    val cur = Page.entries.firstOrNull { it.name == page }
-    BackHandler(cur != null) { page = "" }
-    if (cur == null) Hub(m, bottomPad) { page = it.name }
-    else Sub(m, cur, bottomPad, onBack = { page = "" })
+    val cur = Page.entries.firstOrNull { it.name == m.settingsPage }
+    BackHandler(cur != null) { m.settingsPage = "" }
+    if (cur == null) Hub(m, bottomPad) { m.settingsPage = it.name }
+    else Sub(m, cur, bottomPad, onBack = { m.settingsPage = "" })
 }
 
 // ------------------------------------------------------------------ building blocks
 
 @Composable
-private fun Tap(modifier: Modifier = Modifier, onClick: () -> Unit, content: @Composable () -> Unit) {
+private fun Tap(modifier: Modifier = Modifier, onClick: () -> Unit, radius: Dp = 14.dp, content: @Composable () -> Unit) {
     val src = remember { MutableInteractionSource() }
-    Box(modifier.focusRing(14.dp).clickable(interactionSource = src, indication = null, onClick = onClick)) { content() }
+    Box(modifier.focusRing(radius).clickable(interactionSource = src, indication = null, onClick = onClick)) { content() }
 }
 
 @Composable
@@ -180,7 +182,7 @@ private fun ToggleRow(title: String, sub: String?, on: Boolean, onChange: (Boole
 
 @Composable
 private fun Pill(text: String, on: Boolean, onClick: () -> Unit) {
-    Tap(Modifier, onClick) {
+    Tap(Modifier, onClick, radius = 18.dp) {
         Box(Modifier.height(36.dp).clip(SquircleShape(18.dp)).background(if (on) C.ink else C.surface).padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
             Text(text, color = if (on) C.onInk else C.ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
         }
@@ -188,9 +190,9 @@ private fun Pill(text: String, on: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun PageHeader(title: String, onBack: () -> Unit) {
+private fun PageHeader(title: String, onBack: () -> Unit, backModifier: Modifier = Modifier) {
     Row(Modifier.fillMaxWidth().statusBarsPadding().padding(start = SIDE - 8.dp, end = SIDE, top = 14.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Tap(Modifier.size(44.dp).clip(SquircleShape(22.dp)), onBack) { Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) { Ico("arrow-left", 26.dp, C.ink) } }
+        Tap(backModifier.size(44.dp).clip(SquircleShape(22.dp)), onBack, radius = 22.dp) { Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) { Ico("arrow-left", 26.dp, C.ink) } }
         Text(title, color = C.ink, fontSize = 26.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 6.dp))
     }
 }
@@ -209,7 +211,7 @@ private fun Hub(m: AppModel, bottomPad: Dp, open: (Page) -> Unit) {
                 Modifier.fillMaxWidth().statusBarsPadding().padding(start = SIDE - 8.dp, end = SIDE).padding(top = 18.dp, bottom = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Tap(Modifier.size(44.dp).clip(SquircleShape(22.dp)), { if (!m.back()) m.go(app.movio.android.Route.Home) }) {
+                Tap(Modifier.size(44.dp).clip(SquircleShape(22.dp)), { if (!m.back()) m.go(app.movio.android.Route.Home) }, radius = 22.dp) {
                     Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) { Ico("arrow-left", 26.dp, C.ink) }
                 }
                 Text("Settings", color = C.ink, fontSize = 36.sp, fontWeight = FontWeight.Medium, letterSpacing = (-0.8).sp,
@@ -217,7 +219,7 @@ private fun Hub(m: AppModel, bottomPad: Dp, open: (Page) -> Unit) {
             }
         }
         item(key = "search") {
-            Row(Modifier.fillMaxWidth().padding(horizontal = SIDE).padding(bottom = 12.dp).height(44.dp).clip(SquircleShape(22.dp)).border(1.dp, C.surface2, SquircleShape(22.dp)).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = SIDE).padding(bottom = 12.dp).height(44.dp).focusRing(22.dp).clip(SquircleShape(22.dp)).border(1.dp, C.surface2, SquircleShape(22.dp)).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Ico("search-normal", 20.dp, C.dim)
                 Box(Modifier.weight(1f).padding(start = 10.dp), contentAlignment = Alignment.CenterStart) {
                     if (q.isEmpty()) Text("Search settings", color = C.dim, fontSize = 15.sp)
@@ -250,8 +252,10 @@ private fun Hub(m: AppModel, bottomPad: Dp, open: (Page) -> Unit) {
 @Composable
 private fun Sub(m: AppModel, p: Page, bottomPad: Dp, onBack: () -> Unit) {
     val ctx: Context = LocalContext.current
-    Column(Modifier.fillMaxSize()) {
-        PageHeader(p.title, onBack)
+    val subFocus = remember { FocusRequester() }
+    if (isTv()) LaunchedEffect(p) { kotlinx.coroutines.delay(50); runCatching { subFocus.requestFocus() } }
+    Column(Modifier.fillMaxSize().focusGroup()) {
+        PageHeader(p.title, onBack, Modifier.focusRequester(subFocus))
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = bottomPad + 24.dp)) {
             when (p) {
                 Page.Playback -> {
@@ -259,14 +263,14 @@ private fun Sub(m: AppModel, p: Page, bottomPad: Dp, onBack: () -> Unit) {
                     var subs by remember { mutableStateOf(Prefs.subsOn(ctx)) }
                     Section("Video")
                     SRow("Preferred quality", "The best source at or below this is tried first.")
-                    androidx.compose.foundation.lazy.LazyRow(Modifier.padding(vertical = 12.dp), contentPadding = PaddingValues(horizontal = SIDE), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    androidx.compose.foundation.lazy.LazyRow(Modifier.padding(vertical = 8.dp), contentPadding = PaddingValues(horizontal = SIDE, vertical = if (isTv()) 6.dp else 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(QUALITIES) { qq -> Pill(qq, quality == qq) { quality = qq; Prefs.setQuality(ctx, qq) } }
                     }
                     Hairline()
                     Section("Posters")
                     var poster by remember { mutableStateOf(Prefs.posterSize(ctx)) }
                     SRow("Poster size", "How big the posters are on Home, Movies and Series.")
-                    androidx.compose.foundation.lazy.LazyRow(Modifier.padding(vertical = 12.dp), contentPadding = PaddingValues(horizontal = SIDE), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    androidx.compose.foundation.lazy.LazyRow(Modifier.padding(vertical = 8.dp), contentPadding = PaddingValues(horizontal = SIDE, vertical = if (isTv()) 6.dp else 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(listOf("Compact", "Balanced", "Flagship")) { s -> Pill(s, poster == s) { poster = s; Prefs.setPosterSize(ctx, s); UiPrefs.poster = UiPrefs.widthFor(s) } }
                     }
                     Hairline()
@@ -307,7 +311,7 @@ private fun Sub(m: AppModel, p: Page, bottomPad: Dp, onBack: () -> Unit) {
                     }
                     Section("Add a repository")
                     Row(Modifier.fillMaxWidth().padding(horizontal = SIDE, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Box(Modifier.weight(1f).height(44.dp).clip(SquircleShape(22.dp)).border(1.dp, C.surface2, SquircleShape(22.dp)).padding(horizontal = 16.dp), contentAlignment = Alignment.CenterStart) {
+                        Box(Modifier.weight(1f).height(44.dp).focusRing(22.dp).clip(SquircleShape(22.dp)).border(1.dp, C.surface2, SquircleShape(22.dp)).padding(horizontal = 16.dp), contentAlignment = Alignment.CenterStart) {
                             if (draft.isEmpty()) Text("Manifest link", color = C.dim, fontSize = 15.sp)
                             BasicTextField(draft, { draft = it }, singleLine = true, textStyle = TextStyle(color = C.ink, fontSize = 15.sp), cursorBrush = SolidColor(C.ink), modifier = Modifier.fillMaxWidth())
                         }
@@ -326,7 +330,7 @@ private fun Sub(m: AppModel, p: Page, bottomPad: Dp, onBack: () -> Unit) {
                         })
                     }
                     Row(Modifier.fillMaxWidth().padding(horizontal = SIDE, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Box(Modifier.weight(1f).height(44.dp).clip(SquircleShape(22.dp)).border(1.dp, C.surface2, SquircleShape(22.dp)).padding(horizontal = 16.dp), contentAlignment = Alignment.CenterStart) {
+                        Box(Modifier.weight(1f).height(44.dp).focusRing(22.dp).clip(SquircleShape(22.dp)).border(1.dp, C.surface2, SquircleShape(22.dp)).padding(horizontal = 16.dp), contentAlignment = Alignment.CenterStart) {
                             if (adDraft.isEmpty()) Text("Addon link", color = C.dim, fontSize = 15.sp)
                             BasicTextField(adDraft, { adDraft = it }, singleLine = true, textStyle = TextStyle(color = C.ink, fontSize = 15.sp), cursorBrush = SolidColor(C.ink), modifier = Modifier.fillMaxWidth())
                         }
@@ -400,7 +404,7 @@ private fun Sub(m: AppModel, p: Page, bottomPad: Dp, onBack: () -> Unit) {
                     }
                     Section("Add a profile")
                     Row(Modifier.fillMaxWidth().padding(horizontal = SIDE, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.weight(1f).height(44.dp).clip(SquircleShape(22.dp)).background(C.surface).padding(horizontal = 16.dp), contentAlignment = Alignment.CenterStart) {
+                        Box(Modifier.weight(1f).height(44.dp).focusRing(22.dp).clip(SquircleShape(22.dp)).background(C.surface).padding(horizontal = 16.dp), contentAlignment = Alignment.CenterStart) {
                             if (newName.isEmpty()) Text("Name", color = C.dim, fontSize = 15.sp)
                             androidx.compose.foundation.text.BasicTextField(newName, { newName = it.take(24) }, Modifier.fillMaxWidth(), singleLine = true, textStyle = androidx.compose.ui.text.TextStyle(color = C.ink, fontSize = 15.sp), cursorBrush = androidx.compose.ui.graphics.SolidColor(C.accent))
                         }
@@ -564,7 +568,7 @@ private fun TvInstallPage(m: AppModel, ctx: Context) {
 }
 @Composable
 private fun InstallField(value: String, hint: String, number: Boolean, onChange: (String) -> Unit) {
-    Box(Modifier.fillMaxWidth().height(48.dp).clip(SquircleShape(24.dp)).border(1.dp, C.surface2, SquircleShape(24.dp)).padding(horizontal = 18.dp), contentAlignment = Alignment.CenterStart) {
+    Box(Modifier.fillMaxWidth().height(48.dp).focusRing(24.dp).clip(SquircleShape(24.dp)).border(1.dp, C.surface2, SquircleShape(24.dp)).padding(horizontal = 18.dp), contentAlignment = Alignment.CenterStart) {
         if (value.isEmpty()) Text(hint, color = C.dim, fontSize = 15.sp)
         BasicTextField(value, onChange, singleLine = true, textStyle = TextStyle(color = C.ink, fontSize = 16.sp), cursorBrush = SolidColor(C.ink), modifier = Modifier.fillMaxWidth(),
             keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = if (number) androidx.compose.ui.text.input.KeyboardType.NumberPassword else androidx.compose.ui.text.input.KeyboardType.Uri))

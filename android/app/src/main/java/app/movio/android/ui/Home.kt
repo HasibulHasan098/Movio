@@ -51,7 +51,11 @@ import app.movio.android.data.Sync
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 
 /** Header drawn over the hero: logo on the left, search and settings on the right. */
 @Composable
@@ -137,9 +141,10 @@ fun Pill(text: String, icon: String, primary: Boolean, onClick: () -> Unit) {
 @Composable
 fun ContinueRow(items: List<Progress>, onOpen: (Meta) -> Unit) {
     if (items.isEmpty()) return
+    val vPad = if (isTv()) 8.dp else 0.dp
     Column {
-        RowTitle("Continue Watching", Modifier.padding(start = SIDE, top = 22.dp, bottom = 10.dp))
-        LazyRow(contentPadding = PaddingValues(horizontal = SIDE), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        RowTitle("Continue Watching", Modifier.padding(start = SIDE, top = 22.dp, bottom = if (isTv()) 2.dp else 10.dp))
+        LazyRow(contentPadding = PaddingValues(horizontal = SIDE, vertical = vPad), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             items(items, key = { it.key }) { p ->
                 val x = p.mini.toMeta()
                 WideCard(x, 260.dp, tag = if (p.season > 0) "Series | S${p.season} E${p.episode}" else null, progress = p.fraction) { onOpen(p.mini.toMeta()) }
@@ -169,8 +174,8 @@ fun HomeScreen(m: AppModel, bottomPad: androidx.compose.ui.unit.Dp) {
             item(key = "soon", contentType = "continue") {
                 val soon = Personal.soon.take(14)
                 if (soon.isNotEmpty()) Column {
-                    RowTitle("Coming Up", Modifier.padding(start = SIDE, top = 22.dp, bottom = 10.dp))
-                    LazyRow(contentPadding = PaddingValues(horizontal = SIDE), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    RowTitle("Coming Up", Modifier.padding(start = SIDE, top = 22.dp, bottom = if (isTv()) 2.dp else 10.dp))
+                    LazyRow(contentPadding = PaddingValues(horizontal = SIDE, vertical = if (isTv()) 8.dp else 0.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         items(soon, key = { it.mini.id + it.season + "." + it.episode }) { s -> WideCard(s.mini.toMeta(), 260.dp, tag = s.label()) { open(s.mini.toMeta()) } }
                     }
                 }
@@ -182,7 +187,7 @@ fun HomeScreen(m: AppModel, bottomPad: androidx.compose.ui.unit.Dp) {
             item(key = "recs", contentType = "row") { PosterRow("Recommended for You", Personal.recs.map { it.toMeta() }, open) }
             itemsIndexed(m.homeShelves, key = { _, s -> s.title }, contentType = { _, _ -> "row" }) { i, s ->
                 // rows glide into place when one arrives late (like "Because You Watched") instead of jumping the page
-                Box(Modifier.animateItem(fadeInSpec = Motion.springStandard, fadeOutSpec = Motion.springStandard, placementSpec = Motion.springLayoutOffset)) {
+                Box(Modifier.animateItem(fadeInSpec = Motion.fadeFast, fadeOutSpec = Motion.fadeFast, placementSpec = Motion.springLayoutOffset)) {
                     val shown = remember(s) { s.items.take(14) }
                     when {
                         s.title == "Top 10 Today" -> TopRow(s.items, open)
@@ -216,11 +221,14 @@ fun HeroTv(m: AppModel, heroes: List<Meta>, onOpen: (Meta) -> Unit) {
     val h = if (compact) (sh * 0.94f).dp else (sh * 0.70f).dp.coerceAtLeast(300.dp)
     var idx by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     val i = idx % heroes.size
-    LaunchedEffect(heroes.size, idx) { if (heroes.size > 1) { delay(8000); idx = (idx + 1) % heroes.size } }
+    var pickerFocused by remember { androidx.compose.runtime.mutableStateOf(false) }
+    val playFocus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { playFocus.requestFocus() } }
+    LaunchedEffect(heroes.size, idx, pickerFocused) { if (heroes.size > 1 && !pickerFocused) { delay(8000); idx = (idx + 1) % heroes.size } }
     val x = heroes[i]
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().height(h)) {
         val roomForPicker = maxWidth > 820.dp
-        androidx.compose.animation.Crossfade(x.id, Modifier.fillMaxSize(), label = "hero") { id ->
+        androidx.compose.animation.Crossfade(x.id, Modifier.fillMaxSize(), animationSpec = androidx.compose.animation.core.tween(250), label = "hero") { id ->
             val y = heroes.firstOrNull { it.id == id } ?: x
             val wide = y.background.ifBlank { if (y.id.startsWith("tt")) "https://images.metahub.space/background/large/${y.id}/img" else "" }
             if (wide.isBlank()) AsyncImage(y.poster, y.name, contentScale = ContentScale.Crop, alignment = Alignment.TopCenter, modifier = Modifier.fillMaxSize())
@@ -241,9 +249,9 @@ fun HeroTv(m: AppModel, heroes: List<Meta>, onOpen: (Meta) -> Unit) {
                 for (g in x.genres.take(3)) Text(g, color = C.ink, fontSize = if (compact) 11.sp else 13.sp, maxLines = 1, modifier = Modifier.padding(end = 8.dp).clip(SquircleShape(12.dp)).background(Color.Black.copy(alpha = 120f / 255f)).padding(horizontal = 10.dp, vertical = if (compact) 2.dp else 4.dp))
             }
             if (x.description.isNotBlank()) Text(x.description, color = C.ink, fontSize = if (compact) 13.sp else 17.sp, lineHeight = if (compact) 17.sp else 23.sp, maxLines = if (compact) 2 else 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(bottom = if (compact) 10.dp else 18.dp))
-            Row {
+            Row(Modifier.focusGroup()) {
                 Row(
-                    Modifier.height(if (compact) 38.dp else 46.dp).focusRing(23.dp).clip(SquircleShape(23.dp)).background(Color.White).clickable { if (x.isSeries) onOpen(x) else m.play(x) }.padding(start = 20.dp, end = 24.dp),
+                    Modifier.height(if (compact) 38.dp else 46.dp).focusRequester(playFocus).focusRing(23.dp).clip(SquircleShape(23.dp)).background(Color.White).clickable { if (x.isSeries) onOpen(x) else m.play(x) }.padding(start = 20.dp, end = 24.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Ico("play", 26.dp, Color.Black)
@@ -260,7 +268,7 @@ fun HeroTv(m: AppModel, heroes: List<Meta>, onOpen: (Meta) -> Unit) {
             }
         }
         // the poster picker at the lower right: the one on show is bigger, the others dimmed
-        if (roomForPicker) Row(Modifier.align(Alignment.BottomEnd).padding(end = 32.dp, bottom = if (compact) 26.dp else 44.dp), verticalAlignment = Alignment.Bottom) {
+        if (roomForPicker) Row(Modifier.align(Alignment.BottomEnd).padding(end = 32.dp, bottom = if (compact) 26.dp else 44.dp).onFocusChanged { pickerFocused = it.hasFocus }.focusGroup(), verticalAlignment = Alignment.Bottom) {
             heroes.forEachIndexed { n, p ->
                 val on = n == i
                 Box(

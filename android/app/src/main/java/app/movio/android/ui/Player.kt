@@ -37,7 +37,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
@@ -155,12 +157,20 @@ fun PlayerScreen(m: AppModel, pm: PlayModel) {
     val filmLayer = com.kyant.backdrop.backdrops.rememberLayerBackdrop()
     androidx.compose.runtime.CompositionLocalProvider(LocalFlatBackdrop provides (if (Glass.player) filmLayer else null), LocalInPlayer provides true) {
     val rootFocus = remember { androidx.compose.ui.focus.FocusRequester() }
-    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+    val playFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+    var focusControls by remember { mutableStateOf(false) }
     var rootOnly by remember { mutableStateOf(true) }
     LaunchedEffect(Unit) { kotlinx.coroutines.delay(200); runCatching { rootFocus.requestFocus() } }
     LaunchedEffect(controls, panel, showSources) { if (!controls && panel.isEmpty() && !showSources) runCatching { rootFocus.requestFocus() } }
+    LaunchedEffect(controls, focusControls, anyPanel) {
+        if (controls && focusControls && !anyPanel) {
+            focusControls = false
+            runCatching { playFocus.requestFocus() }
+        }
+    }
     Box(
         Modifier.fillMaxSize().background(Color.Black).focusRequester(rootFocus)
+            .focusProperties { canFocus = !anyPanel }
             .onFocusChanged { rootOnly = it.isFocused }.focusable()
             // a remote: left and right jump 10 s, centre plays or pauses, up and down bring the bar and walk onto it
             .onPreviewKeyEvent { e ->
@@ -174,7 +184,7 @@ fun PlayerScreen(m: AppModel, pm: PlayModel) {
                     k == androidx.compose.ui.input.key.Key.DirectionRight -> { player.seekTo(player.currentPosition + 10_000); controls = true; touch++; true }
                     k == androidx.compose.ui.input.key.Key.DirectionLeft -> { player.seekTo((player.currentPosition - 10_000).coerceAtLeast(0)); controls = true; touch++; true }
                     k == androidx.compose.ui.input.key.Key.DirectionCenter || k == androidx.compose.ui.input.key.Key.Enter || k == androidx.compose.ui.input.key.Key.NumPadEnter -> { if (playingNow) player.pause() else player.play(); controls = true; touch++; true }
-                    k == androidx.compose.ui.input.key.Key.DirectionDown || k == androidx.compose.ui.input.key.Key.DirectionUp -> { controls = true; touch++; true.also { focusManager.moveFocus(androidx.compose.ui.focus.FocusDirection.Down) } }
+                    k == androidx.compose.ui.input.key.Key.DirectionDown || k == androidx.compose.ui.input.key.Key.DirectionUp -> { controls = true; touch++; focusControls = true; true }
                     else -> false
                 }
             },
@@ -227,12 +237,12 @@ fun PlayerScreen(m: AppModel, pm: PlayModel) {
         // the centre: back 10 s, play / pause, forward 10 s (a spinner while the film is still loading)
         if (controls && !anyPanel && !Pip.on && pm.current != null) {
             Row(Modifier.align(Alignment.Center), horizontalArrangement = Arrangement.spacedBy(36.dp), verticalAlignment = Alignment.CenterVertically) {
-                @Composable fun Big(id: String, s: Int, click: () -> Unit) = Box(
-                    Modifier.size((s + 28).dp).glassOr(((s + 28) / 2).dp, Color.Black.copy(alpha = .45f)).clickable { click(); touch++ },
+                @Composable fun Big(id: String, s: Int, mod: Modifier = Modifier, click: () -> Unit) = Box(
+                    mod.size((s + 28).dp).glassOr(((s + 28) / 2).dp, Color.Black.copy(alpha = .45f)).clickable { click(); touch++ },
                     contentAlignment = Alignment.Center,
                 ) { Ico(id, s.dp, Color.White, modifier = Modifier.size((s + 28).dp), mode = com.icontree.animate.IconMode.OnClick, onClick = { click(); touch++ }) }
                 Big("backward-10-seconds", 34) { player.seekTo((player.currentPosition - 10_000).coerceAtLeast(0)) }
-                Big(if (playingNow) "pause" else "play", 44) { if (playingNow) player.pause() else player.play() }
+                Big(if (playingNow) "pause" else "play", 44, Modifier.focusRequester(playFocus)) { if (playingNow) player.pause() else player.play() }
                 Big("forward-10-seconds", 34) { player.seekTo(player.currentPosition + 10_000) }
             }
         }
@@ -246,7 +256,16 @@ fun PlayerScreen(m: AppModel, pm: PlayModel) {
                     Text(clock(if (drag >= 0) (drag * dur).toLong() else pos), color = Color.White, fontSize = 12.sp, modifier = Modifier.width(52.dp))
                     var w by remember { mutableIntStateOf(1) }
                     Box(
-                        Modifier.weight(1f).height(28.dp).pointerInput(dur) {
+                        Modifier.weight(1f).height(28.dp).focusRing(10.dp).focusable()
+                            .onKeyEvent { e ->
+                                if (e.type != androidx.compose.ui.input.key.KeyEventType.KeyDown) return@onKeyEvent false
+                                when (e.key) {
+                                    androidx.compose.ui.input.key.Key.DirectionRight -> { player.seekTo(player.currentPosition + 10_000); touch++; true }
+                                    androidx.compose.ui.input.key.Key.DirectionLeft -> { player.seekTo((player.currentPosition - 10_000).coerceAtLeast(0)); touch++; true }
+                                    else -> false
+                                }
+                            }
+                            .pointerInput(dur) {
                             detectHorizontalDragGestures(
                                 onDragStart = { o -> drag = (o.x / size.width).coerceIn(0f, 1f) },
                                 onDragEnd = { if (dur > 0) player.seekTo((drag * dur).toLong()); drag = -1f; touch++ },

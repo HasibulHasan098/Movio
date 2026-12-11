@@ -2,6 +2,8 @@ package app.movio.android.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,8 +18,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -27,10 +32,14 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -58,9 +67,11 @@ private fun SheetRow(icon: String, label: String, sub: String = "", on: Boolean 
 
 @Composable
 private fun Sheet(onClose: () -> Unit, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+    val sheetFocus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { kotlinx.coroutines.delay(50); runCatching { sheetFocus.requestFocus() } }
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .55f)).clickable(onClick = onClose), contentAlignment = Alignment.BottomCenter) {
-            Column(Modifier.fillMaxWidth().heightIn(max = 560.dp).glass(28.dp, C.bg, strength = 3.2f, full = true).clickable(enabled = false) {}.navigationBarsPadding().padding(12.dp), content = content)
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .55f)).pointerInput(Unit) { detectTapGestures { onClose() } }, contentAlignment = Alignment.BottomCenter) {
+            Column(Modifier.fillMaxWidth().heightIn(max = 560.dp).glass(28.dp, C.bg, strength = 3.2f, full = true).pointerInput(Unit) { detectTapGestures { } }.navigationBarsPadding().padding(12.dp).focusRequester(sheetFocus).focusGroup(), content = content)
         }
     }
 }
@@ -70,6 +81,10 @@ private fun Sheet(onClose: () -> Unit, content: @Composable androidx.compose.fou
 fun PlaylistSheet(m: AppModel, x: Meta, onClose: () -> Unit) {
     @Suppress("UNUSED_VARIABLE") val v = m.listVersion
     var name by remember { mutableStateOf("") }
+    fun create() {
+        val n = name.trim()
+        if (n.isNotEmpty()) { m.store.newPlaylist(n, x.mini()); m.refreshLists(); m.message = "Added to \u201C$n\u201D"; name = "" }
+    }
     Sheet(onClose) {
         Text("Add to playlist", color = C.ink, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 6.dp, bottom = 8.dp))
         LazyColumn(Modifier.weight(1f, fill = false)) {
@@ -79,14 +94,11 @@ fun PlaylistSheet(m: AppModel, x: Meta, onClose: () -> Unit) {
             }
         }
         Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f).height(44.dp).clip(SquircleShape(22.dp)).background(C.surface2).padding(horizontal = 16.dp), contentAlignment = Alignment.CenterStart) {
+            Box(Modifier.weight(1f).height(44.dp).focusRing(22.dp).clip(SquircleShape(22.dp)).background(C.surface2).padding(horizontal = 16.dp), contentAlignment = Alignment.CenterStart) {
                 if (name.isEmpty()) Text("New playlist name", color = C.dim, fontSize = 15.sp)
-                BasicTextField(name, { name = it }, Modifier.fillMaxWidth(), singleLine = true, textStyle = TextStyle(color = C.ink, fontSize = 15.sp), cursorBrush = SolidColor(C.accent))
+                BasicTextField(name, { name = it }, Modifier.fillMaxWidth(), singleLine = true, textStyle = TextStyle(color = C.ink, fontSize = 15.sp), cursorBrush = SolidColor(C.accent), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { create() }))
             }
-            Box(Modifier.padding(start = 8.dp).height(44.dp).focusRing(22.dp).clip(SquircleShape(22.dp)).background(C.ink).clickable {
-                val n = name.trim()
-                if (n.isNotEmpty()) { m.store.newPlaylist(n, x.mini()); m.refreshLists(); m.message = "Added to \u201C$n\u201D"; name = "" }
-            }.padding(horizontal = 20.dp), contentAlignment = Alignment.Center) { Text("Create", color = C.onInk, fontSize = 15.sp, fontWeight = FontWeight.SemiBold) }
+            Box(Modifier.padding(start = 8.dp).height(44.dp).focusRing(22.dp).clip(SquircleShape(22.dp)).background(C.ink).clickable { create() }.padding(horizontal = 20.dp), contentAlignment = Alignment.Center) { Text("Create", color = C.onInk, fontSize = 15.sp, fontWeight = FontWeight.SemiBold) }
         }
         Box(Modifier.padding(top = 10.dp).fillMaxWidth().height(44.dp).focusRing(22.dp).clip(SquircleShape(22.dp)).background(C.surface2).clickable(onClick = onClose), contentAlignment = Alignment.Center) { Text("Done", color = C.ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold) }
     }

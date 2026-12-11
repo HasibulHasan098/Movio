@@ -79,6 +79,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     /** True while the welcome questions are on screen. [welcomeEdit] reopens them from the genres with the answers already picked. */
     var welcome by mutableStateOf(false)
     var welcomeEdit by mutableStateOf(false)
+    var settingsPage by mutableStateOf("")
     var message by mutableStateOf<String?>(null)
 
     val browse = mapOf("movie" to BrowseState("movie"), "series" to BrowseState("series"), "anime" to BrowseState("anime"))

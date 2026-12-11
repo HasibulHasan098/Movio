@@ -4,6 +4,18 @@ All notable changes to Movio. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [3.3.1] - 2026-12-11
+
+Android gets calmer transitions, visible focus rings on white buttons, and remote-friendly onboarding and player controls. The Windows app is unchanged apart from the version number.
+
+### Changed
+- **Restrained motion and page transitions.** Removed oversized slide/rise/scale page bounces and search-row cascade springs in favour of fast, critically damped transitions.
+- **TV-remote-friendly onboarding.** Added D-pad Back navigation between steps, automatic initial focus, quick preset name chips so typing isn't required on TV, wider 10-foot layout, and isolated focus from the background rail.
+
+### Fixed
+- **Selection box on white buttons.** TV focus rings now draw a dark separator gap inside a crisp white outer border so focused white buttons (Play, active pills, chips, dialogs) stay clearly visible.
+- **Remote focus across the app.** Added focus rings and initial focus to player panels, Sources panel, Download sheet, Quick Menu, Update dialog, and text inputs; fixed bringing up player controls with D-pad Up/Down.
+
 ## [3.3.0] - 2026-12-11
 
 Android gets motion physics everywhere, a single splash screen, and live streaming search results. The Windows app is unchanged apart from the version number.

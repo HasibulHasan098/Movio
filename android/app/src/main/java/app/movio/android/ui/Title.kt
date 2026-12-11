@@ -4,6 +4,7 @@ import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -219,7 +220,7 @@ private fun TvHero(m: AppModel, d: Meta, art: String, resume: Boolean, saved: Bo
             }
             Text(parts.joinToString("  ·  "), color = Color(0xFFE5E5E5), fontSize = 13.sp, modifier = Modifier.padding(top = 10.dp))
             if (d.description.isNotBlank()) Text(d.description, color = Color(0xFFE4E0D8), fontSize = 14.sp, lineHeight = 20.sp, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
-            Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.padding(top = 16.dp).focusGroup(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Row(
                     Modifier.height(44.dp).focusRequester(fr).focusRing(22.dp).clip(SquircleShape(22.dp)).background(Color.White).clickable {
                         if (!d.isSeries) m.play(d) else nextEpisode(m, d)?.let { (s, e) -> m.play(d, s, e) } ?: run { m.message = "No episodes found" }
@@ -329,7 +330,7 @@ fun TitleScreen(m: AppModel, base: Meta) {    val d = m.detail?.takeIf { it.id =
                     }
                 }
                 item(key = "seasons") {
-                    LazyRow(contentPadding = PaddingValues(horizontal = SIDE), horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 12.dp)) {
+                    LazyRow(contentPadding = PaddingValues(horizontal = SIDE, vertical = if (isTv()) 8.dp else 0.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = if (isTv()) 4.dp else 12.dp)) {
                         items(seasons, key = { it }) { s ->
                             Text(
                                 if (s == 0) "Specials" else "Season $s", color = if (s == season) C.onInk else C.ink, fontSize = 14.sp, fontWeight = FontWeight.Medium,

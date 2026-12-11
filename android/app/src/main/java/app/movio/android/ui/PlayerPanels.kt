@@ -2,9 +2,12 @@ package app.movio.android.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,6 +22,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -26,7 +30,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -62,14 +69,16 @@ private fun qName(x: Src) = qLabel(x.qpx).ifEmpty { "Auto" }
 /** The panel chrome: a dimmed backdrop and a 50 % opaque column on the right, a title with the accent bar, then rows. */
 @Composable
 fun SidePanel(title: String, onClose: () -> Unit, content: LazyListScope.() -> Unit) {
+    val panelFocus = remember { FocusRequester() }
+    LaunchedEffect(title) { kotlinx.coroutines.delay(50); runCatching { panelFocus.requestFocus() } }
     Box(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .35f)).clickable { onClose() })
-        Column(Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(400.dp).then(if (glassOn()) Modifier.glass(28.dp, full = true) else Modifier.background(C.surface.copy(alpha = PA))).padding(top = 14.dp)) {
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .35f)).pointerInput(Unit) { detectTapGestures { onClose() } })
+        Column(Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(400.dp).then(if (glassOn()) Modifier.glass(28.dp, full = true) else Modifier.background(C.surface.copy(alpha = PA))).padding(top = 14.dp).focusGroup()) {
             Row(Modifier.padding(start = 20.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.width(4.dp).height(18.dp).clip(SquircleShape(2.dp)).background(C.accent))
                 Text(title, color = C.ink, fontSize = 20.sp, fontWeight = FontWeight.Black, modifier = Modifier.padding(start = 10.dp))
             }
-            LazyColumn(Modifier.weight(1f), content = content)
+            LazyColumn(Modifier.weight(1f).focusRequester(panelFocus), content = content)
         }
     }
 }
@@ -77,7 +86,7 @@ fun SidePanel(title: String, onClose: () -> Unit, content: LazyListScope.() -> U
 @Composable
 fun PanelItem(label: String, sub: String = "", on: Boolean = false, thumb: String? = null, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).clip(SquircleShape(16.dp))
+        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).focusRing(16.dp).clip(SquircleShape(16.dp))
             .background(if (on) C.surface2.copy(alpha = .8f) else C.surface2.copy(alpha = PA)).clickable { onClick() }.padding(horizontal = 14.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -189,11 +198,11 @@ fun EpisodesPanel(pm: PlayModel, onClose: () -> Unit) {
     val eps = pm.meta.videos.filter { it.season == view }.sortedBy { it.episode }
     SidePanel("Episodes", onClose) {
         if (seasons.size > 1) item {
-            LazyRow(Modifier.padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            LazyRow(Modifier.padding(bottom = 8.dp), contentPadding = PaddingValues(vertical = if (isTv()) 6.dp else 0.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(seasons) { sn ->
                     val on = sn == view
                     Box(
-                        Modifier.padding(start = if (sn == seasons.first()) 12.dp else 0.dp).height(30.dp).clip(SquircleShape(15.dp))
+                        Modifier.padding(start = if (sn == seasons.first()) 12.dp else 0.dp).height(30.dp).focusRing(15.dp).clip(SquircleShape(15.dp))
                             .background(if (on) C.ink else C.surface2.copy(alpha = PA)).clickable { view = sn }.padding(horizontal = 14.dp),
                         contentAlignment = Alignment.Center,
                     ) { Text("Season $sn", color = if (on) C.bg else C.ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }

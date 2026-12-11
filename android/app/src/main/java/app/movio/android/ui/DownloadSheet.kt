@@ -4,10 +4,13 @@ import android.Manifest
 import android.app.Application
 import android.content.pm.PackageManager
 import android.os.Build
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,6 +26,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -32,7 +36,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -125,7 +132,7 @@ private fun langText(c: String): String = when (c.lowercase()) {
 
 @Composable
 private fun Row3(title: String, sub: String, trailing: String = "", big: Boolean = false, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().focusRing(16.dp).clip(SquircleShape(16.dp)).clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(title, color = C.ink, fontSize = if (big) 20.sp else 16.sp, fontWeight = if (big) FontWeight.Bold else FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (sub.isNotBlank()) Text(sub, color = C.dim, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
@@ -161,11 +168,14 @@ fun DownloadSheet(m: AppModel, meta: Meta, season: Int, episode: Int, allEps: Li
         else go(sub)
     }
 
+    val sheetFocus = remember { FocusRequester() }
+    LaunchedEffect(step) { kotlinx.coroutines.delay(50); runCatching { sheetFocus.requestFocus() } }
+    BackHandler(enabled = step > 0) { step-- }
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .55f)).clickable(onClick = onClose), contentAlignment = Alignment.BottomCenter) {
-            Column(Modifier.fillMaxWidth().heightIn(max = 640.dp).glass(28.dp, C.bg, strength = 3.2f).clickable(enabled = false) {}.navigationBarsPadding().padding(top = 8.dp)) {
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .55f)).pointerInput(Unit) { detectTapGestures { onClose() } }, contentAlignment = Alignment.BottomCenter) {
+            Column(Modifier.fillMaxWidth().heightIn(max = 640.dp).glass(28.dp, C.bg, strength = 3.2f).pointerInput(Unit) { detectTapGestures { } }.navigationBarsPadding().padding(top = 8.dp).focusGroup()) {
                 Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(44.dp).glassIcon(22.dp).clickable { if (step > 0) step-- else onClose() }, contentAlignment = Alignment.Center) { Ico(if (step > 0) "arrow-left" else "close-circle", 24.dp, C.ink) }
+                    Box(Modifier.size(44.dp).focusRequester(sheetFocus).glassIcon(22.dp).clickable { if (step > 0) step-- else onClose() }, contentAlignment = Alignment.Center) { Ico(if (step > 0) "arrow-left" else "close-circle", 24.dp, C.ink) }
                     Column(Modifier.weight(1f).padding(start = 6.dp)) {
                         Text(when (step) { 0 -> "Choose a source"; 1 -> "Choose a language"; else -> "Subtitles" }, color = C.ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                         Text(meta.name + if (meta.type == "movie") "" else if (allEps != null) " · Season $season · ${allEps.size} episodes" else " · S$season E$episode", color = C.dim, fontSize = 12.sp, maxLines = 1)

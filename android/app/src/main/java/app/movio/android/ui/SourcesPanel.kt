@@ -2,9 +2,12 @@ package app.movio.android.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,6 +22,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -27,7 +31,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -102,16 +109,18 @@ fun SourcesPanel(pm: PlayModel, onClose: () -> Unit, modifier: Modifier = Modifi
     val deadList = v.dead
     val dead = v.dead
     val all = v
+    val panelFocus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { kotlinx.coroutines.delay(50); runCatching { panelFocus.requestFocus() } }
     Box(modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .35f)).clickable { onClose() })
-        Column(Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(400.dp).then(if (glassOn()) Modifier.glass(28.dp, full = true) else Modifier.background(C.surface.copy(alpha = A))).padding(top = 14.dp)) {
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .35f)).pointerInput(Unit) { detectTapGestures { onClose() } })
+        Column(Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(400.dp).then(if (glassOn()) Modifier.glass(28.dp, full = true) else Modifier.background(C.surface.copy(alpha = A))).padding(top = 14.dp).focusGroup()) {
             Text("Sources", color = C.ink, fontSize = 20.sp, fontWeight = FontWeight.Black, modifier = Modifier.padding(start = 20.dp, bottom = 10.dp))
-            LazyRow(Modifier.padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            LazyRow(Modifier.padding(bottom = 8.dp), contentPadding = PaddingValues(vertical = if (isTv()) 6.dp else 0.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(cats) { c ->
                     val on = c == cat
                     val n = v.counts[cats.indexOf(c)]
                     Row(
-                        Modifier.padding(start = if (c == cats.first()) 12.dp else 0.dp).height(30.dp).clip(SquircleShape(15.dp))
+                        Modifier.padding(start = if (c == cats.first()) 12.dp else 0.dp).height(30.dp).focusRing(15.dp).clip(SquircleShape(15.dp))
                             .background(if (on) C.ink else C.surface2.copy(alpha = A)).clickable { cat = c }.padding(horizontal = 12.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
@@ -130,13 +139,13 @@ fun SourcesPanel(pm: PlayModel, onClose: () -> Unit, modifier: Modifier = Modifi
                     Text("Sort: ${sorts[sort]}", color = C.ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
-            LazyColumn(Modifier.weight(1f)) {
+            LazyColumn(Modifier.weight(1f).focusRequester(panelFocus)) {
                 items(list, key = { it.x.id }) { r ->
                     SourceRow(pm, r.x, r.x.id == curId, r.x === v.first, onClose, title = r.title, chips = r.chips, curId = curId)
                 }
                 if (dead.isNotEmpty()) item {
                     Column(
-                        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).clip(SquircleShape(16.dp)).background(C.surface2.copy(alpha = A))
+                        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).focusRing(16.dp).clip(SquircleShape(16.dp)).background(C.surface2.copy(alpha = A))
                             .clickable { showDead = !showDead }.padding(horizontal = 14.dp, vertical = 10.dp),
                     ) {
                         Text("${if (showDead) "Hide" else "Show"} ${deadList.size} unavailable source${if (deadList.size == 1) "" else "s"}", color = C.ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
@@ -160,7 +169,7 @@ private fun SourceRow(pm: PlayModel, x: Src, active: Boolean, recommended: Boole
     val (hl, hc) = health(x)
     val q = qLabel(x.qpx)
     Column(
-        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).clip(SquircleShape(18.dp))
+        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).focusRing(18.dp).clip(SquircleShape(18.dp))
             .background(if (active) C.surface2.copy(alpha = .8f) else C.surface2.copy(alpha = A))
             .clickable { pm.play(x); onClose() }.padding(horizontal = 14.dp, vertical = 12.dp),
     ) {

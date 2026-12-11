@@ -29,9 +29,9 @@ import kotlinx.coroutines.delay
 fun SplashScreen(onDone: () -> Unit) {
     val fade = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
-        fade.animateTo(1f, Motion.springStandard)
-        delay(900)
-        fade.animateTo(0f, Motion.springStandard)
+        fade.animateTo(1f, Motion.fadeFast)
+        delay(450)
+        fade.animateTo(0f, Motion.fadeFast)
         onDone()
     }
     Box(
@@ -42,7 +42,7 @@ fun SplashScreen(onDone: () -> Unit) {
             Image(
                 painterResource(R.drawable.logo), "Movio",
                 Modifier.size(112.dp).graphicsLayer {
-                    val s = 0.92f + 0.08f * fade.value
+                    val s = 0.96f + 0.04f * fade.value
                     scaleX = s; scaleY = s
                 },
             )
