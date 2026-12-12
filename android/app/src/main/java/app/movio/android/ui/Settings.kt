@@ -72,7 +72,7 @@ private val LINE = Color(0xFF262626)
 private enum class Page(val title: String, val sub: String, val icon: String, val group: String, val words: String) {
     Playback("Playback", "Quality, poster size and subtitles", "play-circle", "General", "quality resolution 4k 1080p 720p subtitles captions language audio best source poster size compact flagship"),
     Appearance("Appearance", "Liquid glass look", "magic-star", "General", "appearance look style theme liquid glass blur frosted transparent ui design"),
-    Sources("Sources", "Provider repositories", "box", "General", "providers repositories manifest scrapers plugins add link reset"),
+    Sources("Sources", "Provider repositories", "box", "General", "providers repositories manifest scrapers plugins add link reset priority order"),
     Sync("Sync", "Trakt and Simkl", "refresh-2", "General", "sync trakt simkl account sign in connect watched history list scrobble"),
     TvInstall("Install on TV", "Put Movio on your TV over Wi-Fi", "monitor", "General", "tv television install sideload apk adb wifi wi-fi wireless debugging pair code android tv send app phone"),
     Profiles("Profiles", "Who is watching and what they like", "profile-2user", "Library", "profiles profile user who watching taste update recommendations picked for you welcome name add switch delete"),
@@ -293,99 +293,151 @@ private fun Sub(m: AppModel, p: Page, bottomPad: Dp, onBack: () -> Unit) {
                 Page.Sources -> {
                     val repos = remember { mutableStateListOf<String>().also { it.addAll(Prefs.allRepos(ctx)) } }
                     val off = remember { mutableStateListOf<String>().also { it.addAll(Prefs.offRepos(ctx)) } }
-                    var draft by remember { mutableStateOf("") }
-                    fun save() { Prefs.setRepos(ctx, repos.toList()); Prefs.setOffRepos(ctx, off.toSet()) }
-                    Section("Repositories")
-                    Text("Only the switched-on repositories are searched. Fewer repositories means a faster search; turn on more when a title has no sources.", color = C.dim, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(horizontal = SIDE, vertical = 6.dp))
-                    for (i in repos.indices) {
-                        val url = repos[i]
-                        val builtIn = url in Scraper.defaultRepos
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.weight(1f)) {
-                                ToggleRow(url.removePrefix("https://").removePrefix("raw.githubusercontent.com/").substringBefore("/refs").substringBefore("/manifest"), if (builtIn) "Built-in provider repository" else "Added by you", url !in off) { on ->
-                                    if (on) off.remove(url) else if (url !in off) off.add(url)
-                                    save()
-                                }
-                            }
-                            if (!builtIn) Tap(Modifier.size(40.dp), { repos.removeAt(i); off.remove(url); save() }) { Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) { Ico("trash-bin", 22.dp, C.dim) } }
-                        }
-                    }
-                    Section("Add a repository")
-                    Row(Modifier.fillMaxWidth().padding(horizontal = SIDE, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Box(Modifier.weight(1f).height(44.dp).focusRing(22.dp).clip(SquircleShape(22.dp)).border(1.dp, C.surface2, SquircleShape(22.dp)).padding(horizontal = 16.dp), contentAlignment = Alignment.CenterStart) {
-                            if (draft.isEmpty()) Text("Manifest link", color = C.dim, fontSize = 15.sp)
-                            BasicTextField(draft, { draft = it }, singleLine = true, textStyle = TextStyle(color = C.ink, fontSize = 15.sp), cursorBrush = SolidColor(C.ink), modifier = Modifier.fillMaxWidth())
-                        }
-                        Pill("Add", true) { val d = draft.trim(); if (d.startsWith("http") && d !in repos) { repos.add(d); save(); draft = "" } }
-                    }
-                    SRow("Reset to defaults", "Built-in repositories back, with only nuvio-providers, DeadlyRocket and the AR creator switched on.", onClick = { repos.clear(); repos.addAll(Scraper.defaultRepos); off.clear(); off.addAll(Scraper.defaultOff); save() })
                     val addons = remember { mutableStateListOf<Pair<String, String>>().also { it.addAll(Prefs.addons(ctx)) } }
+                    var draft by remember { mutableStateOf("") }
                     var adDraft by remember { mutableStateOf("") }
+                    var tab by remember { mutableStateOf(0) }
                     val adScope = androidx.compose.runtime.rememberCoroutineScope()
-                    Section("Stremio addons")
-                    Text("Add Stremio-compatible addons you are allowed to use. Their streams join the provider results.", color = C.dim, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(horizontal = SIDE, vertical = 10.dp))
-                    for (i in addons.indices) {
-                        val (n, u) = addons[i]
-                        SRow(n, u.removePrefix("https://"), trailing = {
-                            Tap(Modifier.size(40.dp), { addons.removeAt(i); Prefs.setAddons(ctx, addons.toList()) }) { Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) { Ico("trash-bin", 22.dp, C.dim) } }
-                        })
+                    fun saveRepos() { Prefs.setRepos(ctx, repos.toList()); Prefs.setOffRepos(ctx, off.toSet()) }
+
+                    val tabs = listOf("Plugins (${repos.size})", "Addons (${addons.size})", "Priority")
+                    androidx.compose.foundation.lazy.LazyRow(
+                        contentPadding = PaddingValues(horizontal = SIDE, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(tabs.size) { i ->
+                            val sel = tab == i
+                            Box(
+                                Modifier.clip(SquircleShape(20.dp))
+                                    .background(if (sel) C.accent else C.surface)
+                                    .clickable { tab = i }
+                                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                            ) { Text(tabs[i], color = if (sel) C.onInk else C.ink, fontSize = 13.sp, fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal) }
+                        }
                     }
-                    Row(Modifier.fillMaxWidth().padding(horizontal = SIDE, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Box(Modifier.weight(1f).height(44.dp).focusRing(22.dp).clip(SquircleShape(22.dp)).border(1.dp, C.surface2, SquircleShape(22.dp)).padding(horizontal = 16.dp), contentAlignment = Alignment.CenterStart) {
-                            if (adDraft.isEmpty()) Text("Addon link", color = C.dim, fontSize = 15.sp)
-                            BasicTextField(adDraft, { adDraft = it }, singleLine = true, textStyle = TextStyle(color = C.ink, fontSize = 15.sp), cursorBrush = SolidColor(C.ink), modifier = Modifier.fillMaxWidth())
-                        }
-                        Pill("Add", true) {
-                            val d = adDraft.trim().replace("stremio://", "https://")
-                            if (d.startsWith("http") && addons.none { it.second == d }) adScope.launch(Dispatchers.Main) { val n = Scraper.addonName(d); addons.add(n to d); Prefs.setAddons(ctx, addons.toList()); adDraft = "" }
-                        }
-                    }
-                    // --- Manage Providers ---
-                    val allProviders = remember { Scraper.cachedProviders.toList() }
-                    if (allProviders.isNotEmpty()) {
-                        val offProv = remember { mutableStateListOf<String>().also { it.addAll(Prefs.offProviders(ctx)) } }
-                        val order = remember { mutableStateListOf<String>().also { list ->
-                            val saved = Prefs.providerOrder(ctx)
-                            val ids = allProviders.map { it.first }
-                            list.addAll(saved.filter { it in ids })
-                            ids.filter { it !in list }.forEach { list.add(it) }
-                        }}
-                        fun saveProv() {
-                            Prefs.setOffProviders(ctx, offProv.toSet())
-                            Prefs.setProviderOrder(ctx, order.toList())
-                        }
-                        Section("Providers")
-                        Text("Turn individual providers on or off. Drag ↑↓ to change which runs first.", color = C.dim, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(horizontal = SIDE, vertical = 6.dp))
-                        for (i in order.indices) {
-                            val id = order[i]
-                            val label = allProviders.firstOrNull { it.first == id }?.second ?: id
-                            val isOff = id in offProv
-                            Row(Modifier.fillMaxWidth().padding(horizontal = SIDE, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                                // rank badge
-                                Box(Modifier.size(28.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp)).background(if (isOff) C.surface2 else C.accent), contentAlignment = Alignment.Center) {
-                                    Text(if (isOff) "–" else "${i + 1}", color = C.ink, fontSize = 11.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+
+                    when (tab) {
+                        // ---- Plugins tab (tap a plugin to see its providers) ----
+                        0 -> {
+                            val expanded = remember { mutableStateListOf<String>() }
+                            val providerMap = remember { androidx.compose.runtime.mutableStateMapOf<String, List<Pair<String, String>>>() }
+                            val loadingRepo = remember { androidx.compose.runtime.mutableStateMapOf<String, Boolean>() }
+                            val offProv = remember { mutableStateListOf<String>().also { it.addAll(Prefs.offProviders(ctx)) } }
+                            fun saveOff() { Prefs.setOffProviders(ctx, offProv.toSet()) }
+                            val scope = androidx.compose.runtime.rememberCoroutineScope()
+                            Text("Tap a plugin to see its providers. Use the switch to turn a plugin or a provider on or off.", color = C.dim, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(horizontal = SIDE, vertical = 6.dp))
+                            for (i in repos.indices) {
+                                val url = repos[i]
+                                val builtIn = url in Scraper.defaultRepos
+                                val name = url.removePrefix("https://raw.githubusercontent.com/").substringBefore("/refs").substringBefore("/main").substringBefore("/manifest")
+                                val open = url in expanded
+                                val provs = providerMap[url]
+                                Row(Modifier.fillMaxWidth().padding(horizontal = SIDE, vertical = 4.dp).clip(SquircleShape(16.dp)).background(C.surface).padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f).clickable {
+                                        if (open) expanded.remove(url) else { expanded.add(url); if (providerMap[url] == null) scope.launch { loadingRepo[url] = true; providerMap[url] = Scraper.providersForRepo(url); loadingRepo[url] = false } }
+                                    }) {
+                                        Text(name, color = C.ink, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text(if (builtIn) "Built-in" else "Added by you", color = C.dim, fontSize = 12.sp)
+                                    }
+                                    if (!builtIn) Tap(Modifier.size(36.dp), { repos.removeAt(i); off.remove(url); saveRepos() }) { Box(Modifier.size(36.dp), contentAlignment = Alignment.Center) { Ico("trash-bin", 18.dp, C.dim) } }
+                                    Ico(if (open) "arrow-up" else "arrow-down", 18.dp, C.dim)
+                                    androidx.compose.material3.Switch(checked = url !in off, onCheckedChange = { on -> if (on) off.remove(url) else if (url !in off) off.add(url); saveRepos() }, modifier = Modifier.padding(start = 4.dp))
                                 }
-                                Spacer(Modifier.width(10.dp))
-                                Text(label, color = if (isOff) C.dim else C.ink, fontSize = 15.sp, modifier = Modifier.weight(1f))
-                                // move up
-                                if (i > 0) {
-                                    Tap(Modifier.size(36.dp), { order.add(i - 1, order.removeAt(i)); saveProv() }) {
-                                        Box(Modifier.size(36.dp), contentAlignment = Alignment.Center) { Ico("arrow-up", 18.dp, C.dim) }
+                                if (open) {
+                                    if (loadingRepo[url] == true) {
+                                        Text("Loading providers…", color = C.dim, fontSize = 13.sp, modifier = Modifier.padding(start = SIDE + 16.dp, top = 2.dp, bottom = 8.dp))
+                                    } else if (provs.isNullOrEmpty()) {
+                                        Text("No providers found.", color = C.dim, fontSize = 13.sp, modifier = Modifier.padding(start = SIDE + 16.dp, top = 2.dp, bottom = 8.dp))
+                                    } else {
+                                        for ((id, label) in provs) {
+                                            val isOff = id in offProv
+                                            Row(Modifier.fillMaxWidth().padding(start = SIDE + 18.dp, end = SIDE, top = 2.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                                                Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
+                                                    Text(label, color = if (isOff) C.dim else C.ink, fontSize = 14.sp)
+                                                    Text(id, color = C.dim, fontSize = 11.sp)
+                                                }
+                                                androidx.compose.material3.Switch(checked = !isOff, onCheckedChange = { on ->
+                                                    if (on) offProv.remove(id) else if (id !in offProv) offProv.add(id)
+                                                    saveOff()
+                                                })
+                                            }
+                                        }
                                     }
-                                } else { Spacer(Modifier.width(36.dp)) }
-                                // move down
-                                if (i < order.size - 1) {
-                                    Tap(Modifier.size(36.dp), { order.add(i + 1, order.removeAt(i)); saveProv() }) {
-                                        Box(Modifier.size(36.dp), contentAlignment = Alignment.Center) { Ico("arrow-down", 18.dp, C.dim) }
-                                    }
-                                } else { Spacer(Modifier.width(36.dp)) }
-                                // toggle
-                                androidx.compose.material3.Switch(checked = !isOff, onCheckedChange = { on ->
-                                    if (on) offProv.remove(id) else if (id !in offProv) offProv.add(id)
-                                    saveProv()
-                                }, modifier = Modifier.padding(start = 8.dp))
+                                }
                             }
-                            Hairline()
+                            Spacer(Modifier.height(8.dp))
+                            Row(Modifier.fillMaxWidth().padding(horizontal = SIDE, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Box(Modifier.weight(1f).height(46.dp).focusRing(23.dp).clip(SquircleShape(23.dp)).background(C.surface).padding(horizontal = 16.dp), contentAlignment = Alignment.CenterStart) {
+                                    if (draft.isEmpty()) Text("Paste manifest URL here", color = C.dim, fontSize = 14.sp)
+                                    BasicTextField(draft, { draft = it }, singleLine = true, textStyle = TextStyle(color = C.ink, fontSize = 14.sp), cursorBrush = SolidColor(C.ink), modifier = Modifier.fillMaxWidth())
+                                }
+                                Pill("Add", true) { val d = draft.trim(); if (d.startsWith("http") && d !in repos) { repos.add(d); saveRepos(); draft = "" } }
+                            }
+                            SRow("Reset to defaults", onClick = { repos.clear(); repos.addAll(Scraper.defaultRepos); off.clear(); off.addAll(Scraper.defaultOff); saveRepos() })
+                        }
+                        // ---- Addons tab ----
+                        1 -> {
+                            Text("Stremio-compatible addons. Their streams join the provider results.", color = C.dim, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(horizontal = SIDE, vertical = 6.dp))
+                            for (i in addons.indices) {
+                                val (n, u) = addons[i]
+                                Row(Modifier.fillMaxWidth().padding(horizontal = SIDE, vertical = 4.dp).clip(SquircleShape(16.dp)).background(C.surface).padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(n, color = C.ink, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text(u.removePrefix("https://"), color = C.dim, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
+                                    Tap(Modifier.size(36.dp), { addons.removeAt(i); Prefs.setAddons(ctx, addons.toList()) }) { Box(Modifier.size(36.dp), contentAlignment = Alignment.Center) { Ico("trash-bin", 18.dp, C.dim) } }
+                                }
+                            }
+                            if (addons.isEmpty()) Text("No addons added yet.", color = C.dim, fontSize = 13.sp, modifier = Modifier.padding(horizontal = SIDE, vertical = 8.dp))
+                            Spacer(Modifier.height(8.dp))
+                            Row(Modifier.fillMaxWidth().padding(horizontal = SIDE, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Box(Modifier.weight(1f).height(46.dp).focusRing(23.dp).clip(SquircleShape(23.dp)).background(C.surface).padding(horizontal = 16.dp), contentAlignment = Alignment.CenterStart) {
+                                    if (adDraft.isEmpty()) Text("Addon link", color = C.dim, fontSize = 14.sp)
+                                    BasicTextField(adDraft, { adDraft = it }, singleLine = true, textStyle = TextStyle(color = C.ink, fontSize = 14.sp), cursorBrush = SolidColor(C.ink), modifier = Modifier.fillMaxWidth())
+                                }
+                                Pill("Add", true) {
+                                    val d = adDraft.trim().replace("stremio://", "https://")
+                                    if (d.startsWith("http") && addons.none { it.second == d }) adScope.launch(Dispatchers.Main) { val n = Scraper.addonName(d); addons.add(n to d); Prefs.setAddons(ctx, addons.toList()); adDraft = "" }
+                                }
+                            }
+                        }
+                        // ---- Priority tab (merged; no separate settings page) ----
+                        2 -> {
+                            val allProviders = remember { Scraper.cachedProviders.toList() }
+                            val order = remember { mutableStateListOf<String>().also { list ->
+                                val saved = Prefs.providerOrder(ctx)
+                                val ids = allProviders.map { it.first }
+                                list.addAll(saved.filter { it in ids })
+                                ids.filter { it !in list }.forEach { list.add(it) }
+                            }}
+                            fun saveOrder() { Prefs.setProviderOrder(ctx, order.toList()) }
+                            Text("Use the arrows to set which provider runs first. #1 is tried first.", color = C.dim, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(horizontal = SIDE, vertical = 10.dp))
+                            if (allProviders.isEmpty()) {
+                                Text("No providers loaded yet. Open a plugin above (or search for a title) to load them.", color = C.dim, fontSize = 14.sp, modifier = Modifier.padding(SIDE))
+                            } else {
+                                for (pi in order.indices) {
+                                    val id = order[pi]
+                                    val label = allProviders.firstOrNull { it.first == id }?.second ?: id
+                                    Row(Modifier.fillMaxWidth().padding(horizontal = SIDE, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Box(Modifier.size(28.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp)).background(C.accent), contentAlignment = Alignment.Center) {
+                                            Text("${pi + 1}", color = C.ink, fontSize = 11.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                                        }
+                                        Spacer(Modifier.width(10.dp))
+                                        Text(label, color = C.ink, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                                        if (pi > 0) {
+                                            Tap(Modifier.size(40.dp), { order.add(pi - 1, order.removeAt(pi)); saveOrder() }) {
+                                                Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) { Ico("arrow-up", 20.dp, C.dim) }
+                                            }
+                                        } else { Spacer(Modifier.width(40.dp)) }
+                                        if (pi < order.size - 1) {
+                                            Tap(Modifier.size(40.dp), { order.add(pi + 1, order.removeAt(pi)); saveOrder() }) {
+                                                Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) { Ico("arrow-down", 20.dp, C.dim) }
+                                            }
+                                        } else { Spacer(Modifier.width(40.dp)) }
+                                    }
+                                    Hairline()
+                                }
+                            }
                         }
                     }
                 }

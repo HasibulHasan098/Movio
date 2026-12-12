@@ -33,17 +33,127 @@
   // which used to kill providers like vidsrc and xdmovies outright.
   g.process=Object.assign(g.process||{},{env:{NODE_ENV:'production'},platform:'win32',version:'v22.0.0',nextTick:function(f){Promise.resolve().then(f)}});
   try{var _bt=g.Buffer&&g.Buffer.prototype&&g.Buffer.prototype.toString;if(_bt&&!_bt.__aliased){var orig=_bt;g.Buffer.prototype.toString=function(enc){var e=String(enc==null?'utf8':enc).toLowerCase();if(e==='binary'||e==='ascii')return orig.call(this,'latin1',arguments[1],arguments[2]);return orig.apply(this,arguments)};g.Buffer.prototype.toString.__aliased=1;}}catch(e){}
+  // ---- URL / URLSearchParams ----
+  // goja has no WHATWG URL, and providers that build URLs (plus the 'url' module they require) silently returned
+  // nothing when new URL() threw. QuickJS on the phone already has these in polyfill.js.
+  function __enc(s){return encodeURIComponent(s).replace(/%20/g,'+').replace(/[!'()~]/g,function(c){return '%'+c.charCodeAt(0).toString(16).toUpperCase()})}
+  function __dec(s){try{return decodeURIComponent(String(s).replace(/\+/g,' '))}catch(e){return String(s)}}
+  class __USP{
+    constructor(init){this._l=[];if(!init)return;
+      if(typeof init==='string'){if(init[0]==='?')init=init.slice(1);init.split('&').forEach(function(p){if(!p)return;var i=p.indexOf('=');this._l.push(i<0?[__dec(p),'']:[__dec(p.slice(0,i)),__dec(p.slice(i+1))])},this)}
+      else if(init instanceof __USP)this._l=init._l.map(function(p){return p.slice()});
+      else if(Array.isArray(init))init.forEach(function(p){this._l.push([String(p[0]),String(p[1])])},this);
+      else Object.keys(init).forEach(function(k){this._l.push([k,String(init[k])])},this)}
+    append(k,v){this._l.push([String(k),String(v)]);this._u()}
+    delete(k){this._l=this._l.filter(function(p){return p[0]!==k});this._u()}
+    get(k){for(var i=0;i<this._l.length;i++)if(this._l[i][0]===k)return this._l[i][1];return null}
+    getAll(k){return this._l.filter(function(p){return p[0]===k}).map(function(p){return p[1]})}
+    has(k){return this._l.some(function(p){return p[0]===k})}
+    set(k,v){var f=false;this._l=this._l.filter(function(p){if(p[0]!==k)return true;if(f)return false;p[1]=String(v);f=true;return true});if(!f)this._l.push([String(k),String(v)]);this._u()}
+    sort(){this._l.sort(function(a,b){return a[0]<b[0]?-1:a[0]>b[0]?1:0});this._u()}
+    forEach(f,t){this._l.forEach(function(p){f.call(t,p[1],p[0],this)},this)}
+    keys(){return this._l.map(function(p){return p[0]})[Symbol.iterator]()}
+    values(){return this._l.map(function(p){return p[1]})[Symbol.iterator]()}
+    entries(){return this._l.map(function(p){return [p[0],p[1]]})[Symbol.iterator]()}
+    [Symbol.iterator](){return this.entries()}
+    get size(){return this._l.length}
+    toString(){return this._l.map(function(p){return __enc(p[0])+'='+__enc(p[1])}).join('&')}
+    _u(){if(this._url){var s=this.toString();this._url._search=s?'?'+s:''}}
+  }
+  if(!g.URLSearchParams)g.URLSearchParams=__USP;
+  var __DEF={'http:':'80','https:':'443','ftp:':'21','ws:':'80','wss:':'443'};
+  function __norm(path){var seg=path.split('/'),out=[];for(var i=0;i<seg.length;i++){var s=seg[i];if(s==='..'){if(out.length>1)out.pop()}else if(s!=='.')out.push(s)}return out.join('/')||'/'}
+  class __URL{
+    constructor(u,base){u=String(u).trim();
+      var m=/^([a-zA-Z][a-zA-Z0-9+.-]*:)(\/\/([^\/?#]*))?([^?#]*)(\?[^#]*)?(#.*)?$/.exec(u);
+      if(!m){if(base===undefined)throw new TypeError('Invalid URL: '+u);var b=new __URL(base);
+        if(u.slice(0,2)==='//')return new __URL(b.protocol+u);
+        var path,rest=u,q='',h='';var hi=rest.indexOf('#');if(hi>=0){h=rest.slice(hi);rest=rest.slice(0,hi)}
+        var qi=rest.indexOf('?');if(qi>=0){q=rest.slice(qi);rest=rest.slice(0,qi)}
+        if(rest===''){path=b.pathname;if(qi<0)q=b.search}else if(rest[0]==='/')path=rest;else path=b.pathname.replace(/[^\/]*$/,'')+rest;
+        return new __URL(b.protocol+'//'+(b.username?b.username+(b.password?':'+b.password:'')+'@':'')+b.host+__norm(path)+q+h)}
+      this._protocol=m[1].toLowerCase();
+      var auth=m[3]||'',at=auth.lastIndexOf('@'),cred=at>=0?auth.slice(0,at):'',hostport=at>=0?auth.slice(at+1):auth;
+      var ci=cred.indexOf(':');this._username=ci>=0?cred.slice(0,ci):cred;this._password=ci>=0?cred.slice(ci+1):'';
+      var pm=/^(.*?)(?::(\d*))?$/.exec(hostport);this._hostname=(pm[1]||'').toLowerCase();this._port=pm[2]&&__DEF[this._protocol]!==pm[2]?pm[2]:'';
+      this._pathname=m[3]!==undefined?__norm(m[4]||'/'):(m[4]||'');
+      this._search=m[5]&&m[5]!=='?'?m[5]:'';this._hash=m[6]&&m[6]!=='#'?m[6]:'';
+      this._sp=new g.URLSearchParams(this._search);this._sp._url=this}
+    get protocol(){return this._protocol}set protocol(v){this._protocol=v}
+    get username(){return this._username}get password(){return this._password}
+    get hostname(){return this._hostname}set hostname(v){this._hostname=v}
+    get port(){return this._port}set port(v){this._port=String(v)}
+    get host(){return this._hostname+(this._port?':'+this._port:'')}
+    get origin(){return this._protocol+'//'+this.host}
+    get pathname(){return this._pathname}set pathname(v){this._pathname=v}
+    get search(){return this._search}set search(v){this._search=v&&v[0]!=='?'?'?'+v:v;this._sp._l=new g.URLSearchParams(this._search)._l}
+    get hash(){return this._hash}set hash(v){this._hash=v&&v[0]!=='#'?'#'+v:v}
+    get searchParams(){return this._sp}
+    get href(){return this._protocol+(this._hostname||this._protocol==='file:'?'//':'')+(this._username?this._username+(this._password?':'+this._password:'')+'@':'')+this.host+this._pathname+this._search+this._hash}
+    toString(){return this.href}toJSON(){return this.href}
+    static canParse(u,b){try{new __URL(u,b);return true}catch(e){return false}}
+  }
+  if(!g.URL)g.URL=__URL;
+  // ---- axios ----
+  // A fetch-backed subset of the Node package. dramafull and the myflixer extractor are written against axios.get/
+  // post and used to abort with "Cannot find module 'axios'" before doing any work.
+  function __axios(g){
+    function qs(params){if(!params)return '';var p=[];for(var k in params){var v=params[k];if(v==null)continue;if(Array.isArray(v)){for(var i=0;i<v.length;i++)p.push(encodeURIComponent(k)+'='+encodeURIComponent(v[i]))}else p.push(encodeURIComponent(k)+'='+encodeURIComponent(v))}return p.length?'?'+p.join('&'):''}
+    function headersOf(r){var h={};r.headers.forEach(function(v,k){h[k]=v});h.get=function(k){return h[String(k).toLowerCase()]||null};return h}
+    function request(method,url,data,config){
+      config=config||{};var headers={};for(var hk in (config.headers||{}))headers[hk]=config.headers[hk];
+      var body=null;
+      if(data!=null){
+        if(typeof data==='string')body=data;
+        else if(data instanceof ArrayBuffer||ArrayBuffer.isView(data))body=Buffer.from(data).toString('binary');
+        else if(data.constructor&&data.constructor.name==='URLSearchParams'){body=data.toString();if(!hasHeader(headers,'content-type'))headers['Content-Type']='application/x-www-form-urlencoded;charset=UTF-8'}
+        else {body=JSON.stringify(data);if(!hasHeader(headers,'content-type'))headers['Content-Type']='application/json'}
+      }
+      return g.fetch(String(url)+qs(config.params),{method:String(method).toUpperCase(),headers:headers,body:body,redirect:config.maxRedirects===0?'manual':'follow'}).then(function(r){
+        var type=config.responseType||'json',p;
+        if(type==='arraybuffer')p=r.arrayBuffer();
+        else if(type==='text')p=r.text();
+        else p=r.text().then(function(t){if(!t)return '';if(/^\s*[\[{]/.test(t)){try{return JSON.parse(t)}catch(e){return t}}return t});
+        return p.then(function(d){
+          var res={data:d,status:r.status,statusText:r.statusText,headers:headersOf(r),config:config,request:{}};
+          var okv=config.validateStatus?config.validateStatus(r.status):(r.status>=200&&r.status<300);
+          if(!okv){var e=new Error('Request failed with status code '+r.status);e.response=res;e.isAxiosError=true;e.config=config;throw e}
+          return res;
+        });
+      });
+    }
+    function hasHeader(h,k){for(var x in h)if(String(x).toLowerCase()===k)return true;return false}
+    var axios=function(config){if(typeof config==='string')return request('get',config,null,null);var c={};for(var k in config)c[k]=config[k];var m=(c.method||'get').toLowerCase();delete c.method;delete c.url;return request(m,config.url,c.data,c)};
+    axios.request=axios;
+    ['get','delete','head','options'].forEach(function(m){axios[m]=function(url,config){return request(m,url,null,config||{})}});
+    ['post','put','patch'].forEach(function(m){axios[m]=function(url,data,config){return request(m,url,data,config||{})}});
+    axios.create=function(){return axios};axios.default=axios;axios.isAxiosError=function(e){return !!(e&&e.isAxiosError)};
+    axios.CancelToken={source:function(){return{token:{promise:new Promise(function(){})},cancel:function(){}}}};
+    return axios;
+  }
+  var __axiosMod=null;
   g.__mods={};
   g.__require=function(n){
     if(n==='cheerio-without-node-native'||n==='cheerio')return __bundle['cheerio-without-node-native'];
     if(n==='crypto-js')return __bundle['crypto-js'];
+    if(n==='axios')return __axiosMod||(__axiosMod=__axios(g));
+    // Modules the goja_nodejs registry already provides (url, buffer, ...) take precedence; the shims below are a
+    // fallback for the ones it does not (assert, events, and the 'node:' prefixed form of everything).
+    try{if(typeof require==='function')return require(n)}catch(e){}
+    if(n==='url'||n==='node:url')return {URL:g.URL,URLSearchParams:g.URLSearchParams,parse:function(u){return new g.URL(u)},resolve:function(a,b){return new g.URL(b,a).toString()}};
+    if(n==='buffer'||n==='node:buffer')return {Buffer:g.Buffer||Buffer,INSPECT_MAX_BYTES:50};
     if(n==='util')return {inherits(){},promisify:f=>f,format:(...a)=>a.join(' ')};
+    if(n==='assert'||n==='node:assert'){var a=function(v,m){if(!v)throw new Error(m||'Assertion failed')};a.ok=a.equal=a.strictEqual=a.deepEqual=a.notEqual=function(v,m){if(!v)throw new Error(typeof m==='string'?m:'Assertion failed')};a.fail=function(m){throw new Error(m||'Assertion failed')};return a}
+    if(n==='events'||n==='node:events'){return {EventEmitter:class{constructor(){this._e={}}on(n,f){(this._e[n]=this._e[n]||[]).push(f);return this}once(n,f){var s=this;function w(){s.off(n,w);f.apply(null,arguments)}return this.on(n,w)}off(n,f){var l=this._e[n]||[],i=l.indexOf(f);if(i>=0)l.splice(i,1);return this}removeListener(n,f){return this.off(n,f)}emit(n){var l=this._e[n]||[];for(var i=0;i<l.length;i++)l[i].apply(this,[].slice.call(arguments,1));return l.length>0}}}}
     if(n==='ws')return function(){throw new Error('ws unsupported')};
     throw new Error('Cannot find module '+n);
   };
-  g.__load=function(key,code){if(g.__mods[key])return;const module={exports:{}};const fn=new Function('module','exports','require','console',code);fn(module,module.exports,g.__require,g.__quiet);g.__mods[key]=module.exports};
+  g.__load=function(key,code){if(g.__mods[key])return;code=String(code||'');if(code.charCodeAt(0)===0xfeff)code=code.slice(1);if(code.charCodeAt(0)===0x23&&code.charCodeAt(1)===0x21){var nl=code.indexOf('\n');code=nl>=0?code.slice(nl+1):''}const module={exports:{}};const fn=new Function('module','exports','require','console',code);fn(module,module.exports,g.__require,g.__quiet);g.__mods[key]=module.exports};
   g.__run=function(key,id,type,s,e,ok,err){try{const m=g.__mods[key];if(typeof m.getStreams!=='function'){err('no getStreams export');return}
-    Promise.resolve(m.getStreams(id,type,s,e)).then(r=>ok(JSON.stringify(Array.isArray(r)?r:[])),x=>err(String(x&&x.message||x)))}catch(x){err(String(x&&x.message||x))}};
+    // Nuvio hands providers numeric season/episode. Scripts such as Castle compare them with ===, so a string "1"
+    // never matches the API's 1 and the series comes back empty. Pass the same shape Nuvio does.
+    var ns=(typeof s==='string'&&/^\d+$/.test(s))?Number(s):s, ne=(typeof e==='string'&&/^\d+$/.test(e))?Number(e):e;
+    Promise.resolve(m.getStreams(id,type,ns,ne)).then(r=>ok(JSON.stringify(Array.isArray(r)?r:[])),x=>err(String(x&&x.message||x)))}catch(x){err(String(x&&x.message||x))}};
 })(globalThis);
 
 ;(function(g){if(typeof Buffer!=='undefined'&&typeof Buffer.isBuffer!=='function'){Buffer.isBuffer=function(b){return b instanceof Buffer||(b&&b.constructor&&b.constructor.name==='Buffer')||false}}})(globalThis);

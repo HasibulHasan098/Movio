@@ -153,6 +153,11 @@ class JsEngine(private val app: Context) {
                 val h = JSONObject(headers)
                 for (k in h.keys()) hm[k] = h.optString(k)
                 if (hm.keys.none { it.equals("user-agent", true) }) hm["User-Agent"] = FETCH_UA
+                // Drop the provider's own Accept-Encoding ("gzip, deflate, br, zstd"): OkHttp only transparently
+                // decompresses when it chose gzip itself, so forwarding it handed scripts raw compressed bytes and
+                // their JSON parsing failed. Without it OkHttp asks for gzip and decodes the answer for us.
+                val encKeys = hm.keys.filter { it.equals("accept-encoding", true) }
+                for (k in encKeys) hm.remove(k)
                 // Vidbolt's embed API (Bingr, 7Movies) rejects requests without browser fetch metadata: Origin + Sec-Fetch-*.
                 // The site's player sends them; without them /api/resolve answers 403 and both providers came back empty.
                 val host = runCatching { java.net.URI(url).host }.getOrNull()?.lowercase() ?: ""

@@ -13,12 +13,83 @@ import (
 
 // ScrapeNuvio runs every enabled provider of one repo and emits each provider's streams as it finishes.
 func ScrapeNuvio(source, typ, imdb, s, e string, onBatch func([]*Src)) {
-	ScrapeNuvioOnly(source, typ, imdb, s, e, "", onBatch)
+	NewProviderScope().ScrapeNuvioOnly(source, typ, imdb, s, e, "", onBatch)
 }
 
 // ScrapeNuvioOnly is ScrapeNuvio limited to the one provider shown as `only` (empty = all of them): when the source
 // that worked last time is known, only it is asked first, so most films start without searching every server.
+// A single-repo call gets its own scope; a search across repos should share one (see ProviderScope).
 func ScrapeNuvioOnly(source, typ, imdb, s, e, only string, onBatch func([]*Src)) {
+	NewProviderScope().ScrapeNuvioOnly(source, typ, imdb, s, e, only, onBatch)
+}
+
+// ProviderScope coordinates provider runs across repos for one search. The same provider id often exists in several
+// repos; running every copy downloads and executes the script several times, which used to make searches slower and
+// let a dead copy shadow a working one. Within a scope only the first copy of an id runs, and if it returns no
+// streams the next repo's copy is tried instead of the id being written off.
+type ProviderScope struct {
+	mu     sync.Mutex
+	claims map[string]*providerClaim
+}
+
+type providerClaim struct {
+	done chan struct{}
+	ok   bool // owner emitted at least one stream
+}
+
+// NewProviderScope returns an empty scope for one search.
+func NewProviderScope() *ProviderScope {
+	return &ProviderScope{claims: map[string]*providerClaim{}}
+}
+
+// acquire either becomes the owner of key or waits for the owner. A finished owner that found nothing is cleared so
+// the waiting copy (from another repo) can take over.
+func (ps *ProviderScope) acquire(key string, timeout time.Duration) (*providerClaim, bool) {
+	deadline := time.Now().Add(timeout)
+	for {
+		ps.mu.Lock()
+		c, exists := ps.claims[key]
+		if !exists {
+			c = &providerClaim{done: make(chan struct{})}
+			ps.claims[key] = c
+			ps.mu.Unlock()
+			return c, true
+		}
+		ps.mu.Unlock()
+		wait := time.Until(deadline)
+		if wait <= 0 {
+			return nil, false
+		}
+		select {
+		case <-c.done:
+			if c.ok {
+				return nil, false
+			}
+			ps.mu.Lock()
+			if ps.claims[key] == c {
+				delete(ps.claims, key)
+			}
+			ps.mu.Unlock()
+		case <-time.After(wait):
+			return nil, false
+		}
+	}
+}
+
+func (ps *ProviderScope) finish(key string, c *providerClaim, ok bool) {
+	c.ok = ok
+	close(c.done)
+	if !ok {
+		ps.mu.Lock()
+		if ps.claims[key] == c {
+			delete(ps.claims, key)
+		}
+		ps.mu.Unlock()
+	}
+}
+
+// ScrapeNuvioOnly scrapes one repo within the scope (see the package-level ScrapeNuvioOnly).
+func (ps *ProviderScope) ScrapeNuvioOnly(source, typ, imdb, s, e, only string, onBatch func([]*Src)) {
 	mf, err := fetchManifest(source)
 	if err != nil {
 		util.Dbg("nuvio manifest: " + err.Error())
@@ -64,13 +135,22 @@ func ScrapeNuvioOnly(source, typ, imdb, s, e, only string, onBatch func([]*Src))
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
+			// One copy per provider id per search, shared across repos. If the first copy finds nothing, a later
+			// repo's copy takes over instead of the id being skipped as a duplicate.
+			key := strings.ToLower(sc.ID) + "|" + pt
+			claim, owner := ps.acquire(key, 30*time.Second)
+			if !owner {
+				return
+			}
+			found := false
+			defer func() { ps.finish(key, claim, found) }()
 			degraded := providerDegraded(sc.ID)
 			if degraded {
 				time.Sleep(400 * time.Millisecond)
 			}
 			sem <- struct{}{}
 			defer func() { <-sem }()
-			purl := base + "/" + strings.TrimPrefix(sc.Filename, "/")
+			purl := providerURL(base, sc.Filename)
 			if err := loadProvider(purl); err != nil {
 				util.Dbg("provider " + sc.ID + ": " + err.Error())
 				recordProvider(sc.ID, false)
@@ -99,6 +179,7 @@ func ScrapeNuvioOnly(source, typ, imdb, s, e, only string, onBatch func([]*Src))
 				list = append(list, normalizeStream(rw, sc, util.FirstNonEmpty(mf.Name, "Nuvio"), s, e))
 			}
 			if len(list) > 0 {
+				found = true
 				recordProvider(sc.ID, true)
 				onBatch(list)
 			}

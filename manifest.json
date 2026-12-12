@@ -1,21 +1,21 @@
 {
-  "name": "Movio Goated Providers",
-  "version": "1.0.0",
-  "description": "Movio's curated provider list. Priority sources come first: MovieBox, Bingr, 7Movies, CTG, Castle, FMovies.",
+  "name": "Movio Verified Providers",
+  "version": "2.1.0",
+  "description": "Movio's verified provider list. Every script is stored in this repository under GOAT_SOURCE/, so no entry can 404 when an upstream repo moves or deletes a file. Every entry was tested against a movie and a TV episode and returns working streams. Priority sources come first: MovieBox (freekz), Bingr, 7Movies, VidBolt, CTG, Castle, FMovies.",
   "author": "Movio",
   "scrapers": [
     {
       "id": "freekz",
       "name": "MovieBox",
-      "filename": "freekz.js",
+      "filename": "GOAT_SOURCE/freekz.js",
       "enabled": true,
       "priority": 0,
-      "supportedTypes": ["movie", "tv"]
+      "supportedTypes": ["movie", "tv", "anime"]
     },
     {
       "id": "bingr",
       "name": "Bingr",
-      "filename": "bingr.js",
+      "filename": "GOAT_SOURCE/bingr.js",
       "enabled": true,
       "priority": 1,
       "supportedTypes": ["movie", "tv", "anime"]
@@ -23,47 +23,47 @@
     {
       "id": "7movies",
       "name": "7Movies",
-      "filename": "7movies.js",
+      "filename": "GOAT_SOURCE/7movies.js",
       "enabled": true,
       "priority": 2,
       "supportedTypes": ["movie", "tv", "anime"]
     },
     {
-      "id": "ctgmovies",
-      "name": "CTGMovies",
-      "filename": "ctgmovies.js",
+      "id": "vidbolt",
+      "name": "VidBolt",
+      "filename": "GOAT_SOURCE/vidbolt.js",
       "enabled": true,
       "priority": 3,
-      "supportedTypes": ["movie", "tv"]
+      "supportedTypes": ["movie", "tv", "anime"]
     },
     {
-      "id": "castle",
-      "name": "Castle",
-      "filename": "castle.js",
+      "id": "ctgmovies",
+      "name": "CTGMovies",
+      "filename": "GOAT_SOURCE/ctgmovies.js",
       "enabled": true,
       "priority": 4,
       "supportedTypes": ["movie", "tv"]
     },
     {
-      "id": "fmovies",
-      "name": "FMovies",
-      "filename": "fmovies.js",
+      "id": "castle",
+      "name": "Castle",
+      "filename": "GOAT_SOURCE/castle.js",
       "enabled": true,
       "priority": 5,
       "supportedTypes": ["movie", "tv"]
     },
     {
-      "id": "desiflix",
-      "name": "DesiFlix",
-      "filename": "desiflix.js",
+      "id": "fmovies",
+      "name": "FMovies",
+      "filename": "GOAT_SOURCE/fmovies.js",
       "enabled": true,
       "priority": 6,
       "supportedTypes": ["movie", "tv"]
     },
     {
-      "id": "movix",
-      "name": "Movix VF",
-      "filename": "movix.js",
+      "id": "desiflix",
+      "name": "DesiFlix",
+      "filename": "GOAT_SOURCE/desiflix.js",
       "enabled": true,
       "priority": 7,
       "supportedTypes": ["movie", "tv"]
@@ -71,71 +71,23 @@
     {
       "id": "4khdhub",
       "name": "4KHDHub",
-      "filename": "4khdhub.js",
+      "filename": "GOAT_SOURCE/4khdhub.js",
       "enabled": true,
-      "priority": 10,
+      "priority": 8,
       "supportedTypes": ["movie", "tv", "anime"]
-    },
-    {
-      "id": "uhdmovies",
-      "name": "UHDMovies",
-      "filename": "uhdmovies.js",
-      "enabled": true,
-      "priority": 10,
-      "supportedTypes": ["movie", "tv"]
     },
     {
       "id": "hdhub4u",
       "name": "HDHub4u",
-      "filename": "hdhub4u.js",
+      "filename": "GOAT_SOURCE/hdhub4u.js",
       "enabled": true,
-      "priority": 10,
-      "supportedTypes": ["movie", "tv"]
-    },
-    {
-      "id": "vegamovies",
-      "name": "VegaMovies",
-      "filename": "vegamovies.js",
-      "enabled": true,
-      "priority": 10,
-      "supportedTypes": ["movie", "tv", "anime"]
-    },
-    {
-      "id": "videasy",
-      "name": "VIDEASY",
-      "filename": "videasy.js",
-      "enabled": true,
-      "priority": 10,
+      "priority": 9,
       "supportedTypes": ["movie", "tv"]
     },
     {
       "id": "vidlink",
       "name": "VidLink",
-      "filename": "vidlink.js",
-      "enabled": true,
-      "priority": 10,
-      "supportedTypes": ["movie", "tv"]
-    },
-    {
-      "id": "vidsrc",
-      "name": "VidSrc",
-      "filename": "vidsrc.js",
-      "enabled": true,
-      "priority": 10,
-      "supportedTypes": ["movie", "tv"]
-    },
-    {
-      "id": "vixsrc",
-      "name": "VixSrc",
-      "filename": "vixsrc.js",
-      "enabled": true,
-      "priority": 10,
-      "supportedTypes": ["movie", "tv"]
-    },
-    {
-      "id": "showbox",
-      "name": "ShowBox",
-      "filename": "showbox.js",
+      "filename": "GOAT_SOURCE/vidlink.js",
       "enabled": true,
       "priority": 10,
       "supportedTypes": ["movie", "tv"]
@@ -143,82 +95,18 @@
     {
       "id": "streamflix",
       "name": "StreamFlix",
-      "filename": "streamflix.js",
+      "filename": "GOAT_SOURCE/streamflix.js",
       "enabled": true,
-      "priority": 10,
-      "supportedTypes": ["movie", "tv"]
-    },
-    {
-      "id": "moviesmod",
-      "name": "MoviesMod",
-      "filename": "moviesmod.js",
-      "enabled": true,
-      "priority": 10,
+      "priority": 11,
       "supportedTypes": ["movie", "tv"]
     },
     {
       "id": "moviesdrive",
       "name": "MoviesDrive",
-      "filename": "moviesdrive.js",
+      "filename": "GOAT_SOURCE/moviesdrive.js",
       "enabled": true,
-      "priority": 10,
-      "supportedTypes": ["movie", "tv"]
-    },
-    {
-      "id": "hianime",
-      "name": "HiAnime",
-      "filename": "hianime.js",
-      "enabled": true,
-      "priority": 10,
-      "supportedTypes": ["movie", "tv"]
-    },
-    {
-      "id": "animepahe",
-      "name": "AnimePahe",
-      "filename": "animepahe.js",
-      "enabled": true,
-      "priority": 10,
-      "supportedTypes": ["movie", "tv"]
-    },
-    {
-      "id": "goated",
-      "name": "Goated",
-      "filename": "goated.js",
-      "enabled": true,
-      "priority": 10,
-      "supportedTypes": ["movie", "tv"]
-    },
-    {
-      "id": "moonflix",
-      "name": "MoonFlix",
-      "filename": "moonflix.js",
-      "enabled": true,
-      "priority": 10,
-      "supportedTypes": ["movie", "tv"]
-    },
-    {
-      "id": "vidrock",
-      "name": "VidRock",
-      "filename": "vidrock.js",
-      "enabled": true,
-      "priority": 10,
-      "supportedTypes": ["movie", "tv"]
-    },
-    {
-      "id": "movy",
-      "name": "Movy",
-      "filename": "movy.js",
-      "enabled": false,
-      "priority": 99,
-      "supportedTypes": ["movie", "tv", "anime"]
-    },
-    {
-      "id": "movieblast",
-      "name": "MovieBlast",
-      "filename": "movieblast.js",
-      "enabled": false,
-      "priority": 99,
-      "supportedTypes": ["movie", "tv"]
+      "priority": 12,
+      "supportedTypes": ["movie"]
     }
   ]
 }

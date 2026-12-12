@@ -1,6 +1,9 @@
 package sources
 
 import (
+	"bytes"
+	"compress/gzip"
+	"compress/zlib"
 	"crypto/tls"
 	"encoding/base64"
 	"errors"
@@ -124,6 +127,12 @@ func jsFetchNet(u, method string, hdrs map[string]interface{}, body, redirect st
 	req.Header.Set("User-Agent", util.UserAgent)
 	for k, v := range hdrs {
 		if s, ok := v.(string); ok {
+			// Never forward the provider's own Accept-Encoding. Many scripts ask for "gzip, deflate, br, zstd";
+			// Go then cannot decode the answer (it only auto-decompresses when it chose gzip itself) and the
+			// provider parses raw compressed bytes as JSON — the reason Vidnest and others returned nothing.
+			if strings.EqualFold(k, "Accept-Encoding") {
+				continue
+			}
 			req.Header.Set(k, s)
 		}
 	}
@@ -141,11 +150,15 @@ func jsFetchNet(u, method string, hdrs map[string]interface{}, body, redirect st
 	}
 	defer resp.Body.Close()
 	b, err := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
-	if d := time.Since(t0); d > 6*time.Second {
-		util.Dbg(fmt.Sprintf("slow fetch %.1fs: %s %.110s -> %d", d.Seconds(), method, u, resp.StatusCode))
-	}
 	if err != nil && len(b) == 0 {
 		return nil, err
+	}
+	// Belt and braces: a server or proxy can still answer in gzip/deflate even when we did not ask for it.
+	if !resp.Uncompressed {
+		b = decodeBody(b, resp.Header.Get("Content-Encoding"))
+	}
+	if d := time.Since(t0); d > 6*time.Second {
+		util.Dbg(fmt.Sprintf("slow fetch %.1fs: %s %.110s -> %d", d.Seconds(), method, u, resp.StatusCode))
 	}
 	h := map[string]interface{}{}
 	for k, v := range resp.Header {
@@ -161,6 +174,46 @@ func jsFetchNet(u, method string, hdrs map[string]interface{}, body, redirect st
 		res["b64"] = base64.StdEncoding.EncodeToString(b)
 	}
 	return res, nil
+}
+
+// decodeBody un-compresses a gzip/deflate answer when the transport did not do it for us.
+func decodeBody(b []byte, encoding string) []byte {
+	if len(b) < 2 {
+		return b
+	}
+	switch strings.ToLower(strings.TrimSpace(encoding)) {
+	case "gzip", "x-gzip":
+		if b[0] != 0x1f || b[1] != 0x8b {
+			return b
+		}
+		if r, err := gzip.NewReader(bytes.NewReader(b)); err == nil {
+			if out, err := io.ReadAll(io.LimitReader(r, 8<<20)); err == nil {
+				r.Close()
+				return out
+			}
+			r.Close()
+		}
+	case "deflate":
+		for _, mk := range []func(io.Reader) (io.ReadCloser, error){
+			func(r io.Reader) (io.ReadCloser, error) { return zlib.NewReader(r) },
+			func(r io.Reader) (io.ReadCloser, error) { return gzip.NewReader(r) },
+			func(r io.Reader) (io.ReadCloser, error) {
+				if len(b) < 2 || b[0] != 0x78 {
+					return nil, errors.New("not zlib")
+				}
+				return zlib.NewReader(r)
+			},
+		} {
+			if r, err := mk(bytes.NewReader(b)); err == nil {
+				if out, err := io.ReadAll(io.LimitReader(r, 8<<20)); err == nil {
+					r.Close()
+					return out
+				}
+				r.Close()
+			}
+		}
+	}
+	return b
 }
 
 func (e *Engine) Load(key, code string) error {

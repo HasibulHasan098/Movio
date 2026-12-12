@@ -22,10 +22,14 @@ import java.util.concurrent.ConcurrentHashMap
 
 /** Finds streams: loads the provider repositories (Nuvio format), runs every provider and normalises what they return. */
 object Scraper {
-    // The same repositories the desktop uses. The phone used to ship only the first three, so it searched a smaller set of
-    // providers than the PC for the same title (Michat88 alone is 30 providers and the biggest single source of direct links).
+    /** The app's own curated manifest. Every entry in it is tested against a movie and a TV episode, so it is the only
+     *  repository switched on by default; anything else can be added in Settings. */
+    const val MOVIO_REPO = "https://raw.githubusercontent.com/HasibulHasan098/Movio/refs/heads/main/manifest.json"
+
+    // Only the verified manifest ships enabled. The other built-in repositories stay in the known list (switched off)
+    // so anyone who wants extra providers can turn them back on in Settings without pasting a URL.
     val defaultRepos = listOf(
-        "https://raw.githubusercontent.com/HasibulHasan098/Movio/main/manifest.json",
+        MOVIO_REPO,
         "https://raw.githubusercontent.com/yoruix/nuvio-providers/refs/heads/main/manifest.json",
         "https://raw.githubusercontent.com/D3adlyRocket/All-in-One-Nuvio/refs/heads/main/manifest.json",
         "https://raw.githubusercontent.com/TheARCreactorGUY/Plugins/main/manifest.json",
@@ -36,15 +40,10 @@ object Scraper {
     )
 
     /**
-     * On by default: the nuvio-providers repository (yoruix), DeadlyRocket's All-in-One and the AR creator's plugins. The other built-in repositories start switched off
-     * (Settings > Sources), so a search loads far fewer providers; the person turns back on the ones they want.
+     * On by default: only the verified manifest. Every other built-in repository starts switched off (Settings >
+     * Sources), so a search loads only providers that are known to return streams.
      */
-    val defaultOn = listOf(
-        "https://raw.githubusercontent.com/HasibulHasan098/Movio/main/manifest.json",
-        "https://raw.githubusercontent.com/yoruix/nuvio-providers/refs/heads/main/manifest.json",
-        "https://raw.githubusercontent.com/D3adlyRocket/All-in-One-Nuvio/refs/heads/main/manifest.json",
-        "https://raw.githubusercontent.com/TheARCreactorGUY/Plugins/main/manifest.json",
-    )
+    val defaultOn = listOf(MOVIO_REPO)
     val defaultOff: Set<String> get() = defaultRepos.filter { it !in defaultOn }.toSet()
 
     private class Scr(val id: String, val name: String, val filename: String, val types: List<String>)
@@ -55,6 +54,36 @@ object Scraper {
     private val blocked = listOf("aoneroom")
     private fun isBlocked(vararg v: String) = v.any { s -> val n = s.lowercase().replace(Regex("[^a-z0-9]+"), ""); n.isNotEmpty() && blocked.any { n.contains(it) } }
     private fun providerLabel(id: String, name: String) = if (id.equals("freekz", true)) "MovieBox" else name
+
+    /** Resolves a manifest entry's file against its repo. An absolute URL is used as-is, so a manifest can point at a
+     *  script hosted elsewhere instead of always being joined onto the repo base. */
+    private fun providerUrl(base: String, filename: String): String {
+        val f = filename.trim()
+        return if (f.startsWith("https://") || f.startsWith("http://")) f else base + "/" + f.trimStart('/')
+    }
+
+    /** One provider id per search, shared across repos: the first copy runs, and a later copy takes over only when the
+     *  first comes back empty (see [claim]). */
+    private class Claim(val done: kotlinx.coroutines.CompletableDeferred<Boolean> = kotlinx.coroutines.CompletableDeferred())
+
+    /** Returns a claim when this coroutine should run the provider for [key], or null when another copy already found
+     *  streams (or the wait ran out). A copy that finishes empty releases the id so the next repo's copy can try. */
+    private suspend fun claim(claims: ConcurrentHashMap<String, Claim>, key: String, timeoutMs: Long): Claim? {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (true) {
+            val existing = claims[key]
+            if (existing == null) {
+                val c = Claim()
+                if (claims.putIfAbsent(key, c) == null) return c
+                continue
+            }
+            val remain = deadline - System.currentTimeMillis()
+            if (remain <= 0) return null
+            val ok = kotlinx.coroutines.withTimeoutOrNull(remain) { existing.done.await() } ?: return null
+            if (ok) return null
+            claims.remove(key, existing)
+        }
+    }
 
     private suspend fun manifest(url: String): Manifest? = withContext(Dispatchers.IO) {
         if (!url.startsWith("https://")) return@withContext null
@@ -109,7 +138,7 @@ object Scraper {
                     if (mf == null) continue
                     val base = repo.replace(Regex("/manifest\\.json.*$"), "").trimEnd('/')
                     for (sc in mf.scrapers) {
-                        urls.add(base + "/" + sc.filename.trimStart('/'))
+                        urls.add(providerUrl(base, sc.filename))
                         val key = sc.id.lowercase()
                         if (!isBlocked(sc.id, sc.name) && seen.add(key)) {
                             cachedProviders.add(sc.id to providerLabel(sc.id, sc.name.ifEmpty { sc.id }))
@@ -144,8 +173,21 @@ object Scraper {
 
     private fun isAd(u: String) = u.lowercase().contains("aoneroom.com/other/")
 
-    /** Provider id → display name, filled by warmUp. Settings reads this for the Manage Providers UI. */
+    /** Provider id -> display name, filled by warmUp. Settings reads this for the Manage Providers UI. */
     val cachedProviders = java.util.concurrent.CopyOnWriteArrayList<Pair<String, String>>() // id to label
+    /** Providers belonging to each repo URL (manifest). Lets Settings show the providers inside a plugin. */
+    val cachedRepoProviders = ConcurrentHashMap<String, List<Pair<String, String>>>()
+
+    /** Providers for one repo manifest (cached, or fetched on demand). */
+    suspend fun providersForRepo(repo: String): List<Pair<String, String>> {
+        cachedRepoProviders[repo]?.let { return it }
+        val mf = manifest(repo) ?: return emptyList()
+        val list = mf.scrapers.filter { !isBlocked(it.id, it.name) }.map { it.id to providerLabel(it.id, it.name.ifEmpty { it.id }) }
+        cachedRepoProviders[repo] = list
+        val seen = cachedProviders.map { it.first.lowercase() }.toHashSet()
+        for ((id, label) in list) if (seen.add(id.lowercase())) cachedProviders.add(id to label)
+        return list
+    }
 
     /**
      * Runs every enabled provider of every repo for one title and calls [onBatch] with each provider's streams as they arrive.
@@ -165,7 +207,7 @@ object Scraper {
                 for (sc in mf.scrapers) {
                     val okType = sc.types.any { it == pt || it == "anime" }
                     if (okType && !isBlocked(sc.id, sc.name) && (only.isEmpty() || providerLabel(sc.id, sc.name.ifEmpty { sc.id }) == only))
-                        entries.add(Entry(sc, mf.name, base + "/" + sc.filename.trimStart('/')))
+                        entries.add(Entry(sc, mf.name, providerUrl(base, sc.filename)))
                 }
             }
             if (entries.isEmpty()) return
@@ -216,46 +258,57 @@ object Scraper {
             // each provider gets an engine of its own: a script that leaves a promise rejected (which the desktop engine shrugs off)
             // aborts only its own engine, never the others
             val gate = kotlinx.coroutines.sync.Semaphore(16) // one engine each, so more at once means more memory: 16 fits a 6-8 GB phone
+            // One scope for the whole search: a provider id that several repos list runs once. If that copy returns
+            // nothing, the next repo's copy takes over instead of the id being skipped as a duplicate.
+            val claims = ConcurrentHashMap<String, Claim>()
             coroutineScope {
                 entries.map { e ->
                     async(Dispatchers.Default) {
-                        val code = script(ctx, e.url)
-                        if (code == null) { Log.i("Scraper", "${e.sc.id}: script download failed"); record(e.sc.id, false); return@async }
-                        gate.acquire()
-                        val t0 = System.currentTimeMillis()
-                        val engine = JsEngine.Pool.take(ctx)
+                        val key = e.sc.id.lowercase() + "|" + pt
+                        val claim = claim(claims, key, 30_000L) ?: return@async
+                        var found = false
                         try {
-                            engine.start()
-                            engine.load(e.url, patch(ctx, code))
-                            engine.runAll(listOf(JsEngine.Job(e.url, tmdb, pt, season, episode, if (degraded(e.sc.id)) 9000 else 15000))) { _, ok, payload ->
-                                if (!ok) { Log.i("Scraper", "${e.sc.id}: FAILED ${System.currentTimeMillis() - t0}ms $payload"); record(e.sc.id, false); return@runAll } // a timeout says nothing about how useful a provider is: it keeps its place
-                                val list = ArrayList<Src>()
-                                try {
-                                    val arr = JSONArray(payload)
-                                    for (i in 0 until arr.length()) {
-                                        val o = arr.optJSONObject(i) ?: continue
-                                        val uu = str(o.opt("url"))
-                                        if (uu.isEmpty() || isAd(uu) || isBlocked(str(o.opt("name")), str(o.opt("provider")), str(o.opt("source")), str(o.opt("title")))) continue
-                                        list.add(normalize(o, e.sc, e.repoName, season, episode))
-                                    }
-                                } catch (_: Throwable) {}
-                                Log.i("Scraper", "${e.sc.id}: ${list.size} streams ${System.currentTimeMillis() - t0}ms")
-                                record(e.sc.id, true)
-                                // What counts is how many usable streams came back and how fast: direct links first, and torrents
-                                // only with a swarm the phone can actually start (it plays them through the embedded engine).
-                                // A provider that takes seconds holds a slot others wait for, so time is subtracted.
-                                val direct = list.count { !it.torrent && it.infoHash.isEmpty() }
-                                val seeded = list.count { it.torrent && it.infoHash.isNotEmpty() && it.seeders >= 10 }
-                                val worth = minOf(direct, 30) * 0.5f + minOf(seeded, 15) * 0.2f - (System.currentTimeMillis() - t0) / 15000f
-                                stats.edit().putFloat(e.sc.id, worth + stats.getFloat(e.sc.id, 0f) * 0.5f).apply()
-                                if (list.isNotEmpty()) onBatch(list)
+                            val code = script(ctx, e.url)
+                            if (code == null) { Log.i("Scraper", "${e.sc.id}: script download failed"); record(e.sc.id, false); return@async }
+                            gate.acquire()
+                            val t0 = System.currentTimeMillis()
+                            val engine = JsEngine.Pool.take(ctx)
+                            try {
+                                engine.start()
+                                engine.load(e.url, patch(ctx, code))
+                                engine.runAll(listOf(JsEngine.Job(e.url, tmdb, pt, season, episode, if (degraded(e.sc.id)) 9000 else 15000))) { _, ok, payload ->
+                                    if (!ok) { Log.i("Scraper", "${e.sc.id}: FAILED ${System.currentTimeMillis() - t0}ms $payload"); record(e.sc.id, false); return@runAll } // a timeout says nothing about how useful a provider is: it keeps its place
+                                    val list = ArrayList<Src>()
+                                    try {
+                                        val arr = JSONArray(payload)
+                                        for (i in 0 until arr.length()) {
+                                            val o = arr.optJSONObject(i) ?: continue
+                                            val uu = str(o.opt("url"))
+                                            if (uu.isEmpty() || isAd(uu) || isBlocked(str(o.opt("name")), str(o.opt("provider")), str(o.opt("source")), str(o.opt("title")))) continue
+                                            list.add(normalize(o, e.sc, e.repoName, season, episode))
+                                        }
+                                    } catch (_: Throwable) {}
+                                    Log.i("Scraper", "${e.sc.id}: ${list.size} streams ${System.currentTimeMillis() - t0}ms")
+                                    record(e.sc.id, true)
+                                    // What counts is how many usable streams came back and how fast: direct links first, and torrents
+                                    // only with a swarm the phone can actually start (it plays them through the embedded engine).
+                                    // A provider that takes seconds holds a slot others wait for, so time is subtracted.
+                                    val direct = list.count { !it.torrent && it.infoHash.isEmpty() }
+                                    val seeded = list.count { it.torrent && it.infoHash.isNotEmpty() && it.seeders >= 10 }
+                                    val worth = minOf(direct, 30) * 0.5f + minOf(seeded, 15) * 0.2f - (System.currentTimeMillis() - t0) / 15000f
+                                    stats.edit().putFloat(e.sc.id, worth + stats.getFloat(e.sc.id, 0f) * 0.5f).apply()
+                                    if (list.isNotEmpty()) { found = true; onBatch(list) }
+                                }
+                            } catch (t: kotlinx.coroutines.CancellationException) {
+                                throw t
+                            } catch (t: Throwable) {
+                                Log.i("Scraper", "${e.sc.id}: ERROR ${t.message}"); record(e.sc.id, false)
+                            } finally {
+                                engine.close(); gate.release()
                             }
-                        } catch (t: kotlinx.coroutines.CancellationException) {
-                            throw t
-                        } catch (t: Throwable) {
-                            Log.i("Scraper", "${e.sc.id}: ERROR ${t.message}"); record(e.sc.id, false)
                         } finally {
-                            engine.close(); gate.release()
+                            claim.done.complete(found)
+                            if (!found) claims.remove(key, claim)
                         }
                     }
                 }.awaitAll()

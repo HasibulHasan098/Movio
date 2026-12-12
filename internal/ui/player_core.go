@@ -150,6 +150,9 @@ func (a *App) searchSources(pl *PlayerState, only string) {
 
 // searchSourcesTo is searchSources with the results handed to feed (the next-episode prefetch collects them).
 func (a *App) searchSourcesTo(pl *PlayerState, only string, feed func([]*sources.Src)) {
+	// One scope for the whole search: a provider that several repos list runs once (falling back to another
+	// repo's copy only when the first returns nothing), instead of every copy racing the others.
+	scope := sources.NewProviderScope()
 	var wg sync.WaitGroup
 	for _, ad := range catalog.DB.AddonList() {
 		ad := ad
@@ -164,7 +167,7 @@ func (a *App) searchSourcesTo(pl *PlayerState, only string, feed func([]*sources
 				if pl.r.season > 0 {
 					s, e = fmt.Sprint(pl.r.season), fmt.Sprint(pl.r.episode)
 				}
-				sources.ScrapeNuvioOnly(ad.URL, pl.r.typ, pl.r.id, s, e, only, feed)
+				scope.ScrapeNuvioOnly(ad.URL, pl.r.typ, pl.r.id, s, e, only, feed)
 				return
 			}
 			feed(FetchStremio(ad, pl.r.typ, pl.stremioID()))

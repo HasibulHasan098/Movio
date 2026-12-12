@@ -1,12 +1,12 @@
 package catalog
 
 import (
-	"strconv"
 	"encoding/json"
 	"movio/internal/util"
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -48,12 +48,14 @@ type Addon struct {
 	Kind string `json:"kind,omitempty"` // "nuvio" or "" (Stremio)
 }
 
-// Default sources: the Nuvio provider repositories.
+// MovioRepo is the app's own curated provider manifest. Every entry in it is tested against a movie and a TV episode,
+// so it is the only repository switched on by default. Other repositories can still be added in Settings.
+const MovioRepo = "https://raw.githubusercontent.com/HasibulHasan098/Movio/refs/heads/main/manifest.json"
+
+// Default sources: one curated manifest, whose entries are all verified to return streams. Other repositories can be
+// added by hand in Settings, but they are not enabled by default.
 var defaultSources = []Addon{
-	{"Movio Goated Providers", "https://raw.githubusercontent.com/HasibulHasan098/Movio/main/manifest.json", "nuvio"},
-	{"Yoru's Repo", "https://raw.githubusercontent.com/yoruix/nuvio-providers/refs/heads/main/manifest.json", "nuvio"},
-	{"All-in-One-Nuvio", "https://raw.githubusercontent.com/D3adlyRocket/All-in-One-Nuvio/refs/heads/main/manifest.json", "nuvio"},
-	{"Euthopiar Providers", EuthopiarRepo, "nuvio"},
+	{"Movio Verified Providers", MovioRepo, "nuvio"},
 }
 
 // EuthopiarRepo is the official provider repository of the Euthopiar app (Movy, Bingr, 4KHDHub, Net77 and more).
@@ -72,13 +74,13 @@ type ProfileData struct {
 	Langs     []string `json:"langs,omitempty"`     // original-language codes of the countries they like (empty = anywhere)
 	Onboarded bool     `json:"onboarded,omitempty"` // the welcome questions were answered or skipped
 	// tracking: each profile has its own Trakt / Simkl connection so switching profiles is like a fresh app
-	Trakt   Link   `json:"trakt,omitempty"`
-	Simkl   Link   `json:"simkl,omitempty"`
-	NoMark  bool   `json:"noMark,omitempty"` // do not send watched titles
-	NoList  bool   `json:"noList,omitempty"` // do not sync My List
-	LastSync int64 `json:"lastSync,omitempty"`
-	Acts    map[string]string `json:"acts,omitempty"`
-	Synced  map[string]int64  `json:"synced,omitempty"`
+	Trakt    Link              `json:"trakt,omitempty"`
+	Simkl    Link              `json:"simkl,omitempty"`
+	NoMark   bool              `json:"noMark,omitempty"` // do not send watched titles
+	NoList   bool              `json:"noList,omitempty"` // do not sync My List
+	LastSync int64             `json:"lastSync,omitempty"`
+	Acts     map[string]string `json:"acts,omitempty"`
+	Synced   map[string]int64  `json:"synced,omitempty"`
 }
 
 // Taste is a read-only copy of a profile's welcome answers.
@@ -107,37 +109,37 @@ func (s *Store) TasteOf(profile string) Taste {
 
 type Store struct {
 	Mu                sync.Mutex
-	Profiles          []string                `json:"profiles"`
-	Profile           string                  `json:"profile"`
-	Size              string                  `json:"size"` // compact | balanced | flagship
-	Quality           string                  `json:"quality"`
-	LastSource        string                  `json:"lastSource"` // provider of the source picked by hand last
-	LastLang          string                  `json:"lastLang"`   // and its audio-language tag ("" = English / original)
-	SourceHits        map[string]int          `json:"sourceHits"` // how many times each provider played: the top one is tried first
-	TMDB              string                  `json:"tmdbKey"`
-	Setup             bool                    `json:"setup"`
-	OldName           string                  `json:"name,omitempty"` // legacy (v2.3.x builds): moved into the active profile on load
-	OldLikes          []string                `json:"likes,omitempty"`
-	OldKinds          []string                `json:"kinds,omitempty"`
-	OldLangs          []string                `json:"langs,omitempty"`
-	OldOnboarded      bool                    `json:"onboarded,omitempty"`
-	SourcesCustomised bool                    `json:"sourcesCustomised"`
-	Migrated          int                     `json:"migrated"`
-	Addons            []Addon                 `json:"addons"`
+	Profiles          []string       `json:"profiles"`
+	Profile           string         `json:"profile"`
+	Size              string         `json:"size"` // compact | balanced | flagship
+	Quality           string         `json:"quality"`
+	LastSource        string         `json:"lastSource"` // provider of the source picked by hand last
+	LastLang          string         `json:"lastLang"`   // and its audio-language tag ("" = English / original)
+	SourceHits        map[string]int `json:"sourceHits"` // how many times each provider played: the top one is tried first
+	TMDB              string         `json:"tmdbKey"`
+	Setup             bool           `json:"setup"`
+	OldName           string         `json:"name,omitempty"` // legacy (v2.3.x builds): moved into the active profile on load
+	OldLikes          []string       `json:"likes,omitempty"`
+	OldKinds          []string       `json:"kinds,omitempty"`
+	OldLangs          []string       `json:"langs,omitempty"`
+	OldOnboarded      bool           `json:"onboarded,omitempty"`
+	SourcesCustomised bool           `json:"sourcesCustomised"`
+	Migrated          int            `json:"migrated"`
+	Addons            []Addon        `json:"addons"`
 	// ProviderOrder is the user's custom provider priority list (provider IDs, first = highest priority).
 	// Empty means use the built-in rank.go order.
-	ProviderOrder    []string            `json:"providerOrder,omitempty"`
+	ProviderOrder []string `json:"providerOrder,omitempty"`
 	// ProviderDisabled is the set of provider IDs the user has switched off.
-	ProviderDisabled map[string]bool     `json:"providerDisabled,omitempty"`
-	Data              map[string]*ProfileData `json:"data"`
+	ProviderDisabled map[string]bool         `json:"providerDisabled,omitempty"`
+	Data             map[string]*ProfileData `json:"data"`
 	// Legacy top-level tracking fields (v3.3.5 and earlier) — migrated into the active profile on load.
 	Trakt       Link              `json:"trakt,omitempty"`
 	Simkl       Link              `json:"simkl,omitempty"`
 	TraktID     string            `json:"traktId,omitempty"` // app keys pasted in Settings (a release build can carry its own)
 	TraktSecret string            `json:"traktSecret,omitempty"`
 	SimklID     string            `json:"simklId,omitempty"`
-	NoMark      bool              `json:"noMark,omitempty"` // legacy
-	NoList      bool              `json:"noList,omitempty"` // legacy
+	NoMark      bool              `json:"noMark,omitempty"`   // legacy
+	NoList      bool              `json:"noList,omitempty"`   // legacy
 	LastSync    int64             `json:"lastSync,omitempty"` // legacy
 	Acts        map[string]string `json:"acts,omitempty"`     // legacy
 	Synced      map[string]int64  `json:"synced,omitempty"`   // legacy
@@ -185,19 +187,6 @@ func (s *Store) Load() {
 		}
 		s.Addons = keep
 	}
-	// one time: existing installs also get the Euthopiar repository (they can remove it again in Settings)
-	if s.Migrated < 1 {
-		s.Migrated = 1
-		have := false
-		for _, ad := range s.Addons {
-			if ad.URL == EuthopiarRepo {
-				have = true
-			}
-		}
-		if !have {
-			s.Addons = append(s.Addons, defaultSources[len(defaultSources)-1])
-		}
-	}
 	// migrate legacy top-level tracking fields (set before v3.3.6) into the active profile
 	if s.Migrated < 2 {
 		s.Migrated = 2
@@ -232,6 +221,15 @@ func (s *Store) Load() {
 		}
 		if !found && !s.SourcesCustomised {
 			s.Addons = append(s.Addons, d)
+		}
+	}
+	// one time: the app's own verified manifest becomes the only default repository. Installs that never edited their
+	// sources are moved over to it, so a stale default list (old Nuvio repositories, or the removed Goated manifest)
+	// cannot keep running dead providers. Anyone with a hand-edited list keeps it.
+	if s.Migrated < 4 {
+		s.Migrated = 4
+		if !s.SourcesCustomised {
+			s.Addons = append([]Addon(nil), defaultSources...)
 		}
 	}
 }

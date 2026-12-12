@@ -17,9 +17,9 @@ import (
 	"time"
 )
 
-	// Only the old ad-serving provider (aoneroom.com /other/) is blocked.
-	// Real MovieBox providers from community repos (cloud-mb.xyz backend) are allowed.
-	var blockedProviders = []string{"aoneroom"}
+// Only the old ad-serving provider (aoneroom.com /other/) is blocked.
+// Real MovieBox providers from community repos (cloud-mb.xyz backend) are allowed.
+var blockedProviders = []string{"aoneroom"}
 
 func isBlocked(vals ...string) bool {
 	for _, v := range vals {
@@ -146,6 +146,16 @@ func fetchScript(u string, maxAge time.Duration) (string, error) {
 	return "", lastErr
 }
 
+// providerURL resolves a manifest entry's filename against its repo. An absolute URL is used as-is, so a manifest
+// can point at a script hosted elsewhere instead of always being joined onto the repo base.
+func providerURL(base, filename string) string {
+	f := strings.TrimSpace(filename)
+	if strings.HasPrefix(f, "https://") || strings.HasPrefix(f, "http://") {
+		return f
+	}
+	return base + "/" + strings.TrimPrefix(f, "/")
+}
+
 func loadProvider(u string) error {
 	nmu.Lock()
 	if provCache[u] {
@@ -197,7 +207,7 @@ func RefreshManifests() {
 						if sc.Enabled != nil && !*sc.Enabled || isBlocked(sc.ID, sc.Name) {
 							continue
 						}
-						fetchScript(base+"/"+strings.TrimPrefix(sc.Filename, "/"), 12*time.Hour)
+						fetchScript(providerURL(base, sc.Filename), 12*time.Hour)
 					}
 				}()
 			}

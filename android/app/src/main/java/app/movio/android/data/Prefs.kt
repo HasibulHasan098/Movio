@@ -9,15 +9,46 @@ object Prefs {
     private fun sp(c: Context) = c.getSharedPreferences("prefs", Context.MODE_PRIVATE)
     fun quality(c: Context) = sp(c).getString("quality", "Auto") ?: "Auto"
     fun setQuality(c: Context, v: String) = sp(c).edit().putString("quality", v).apply()
+
+    /**
+     * One time: older installs switch over to the verified manifest. It becomes the only repository switched on; the
+     * other known repositories stay in the list (switched off) so they can be turned back on in Settings. This matches
+     * what a fresh install gets, and it stops stale default repositories from running providers that no longer work.
+     */
+    private fun migrateRepos(c: Context) {
+        val p = sp(c)
+        if (p.getBoolean("verifiedOnlyRepos", false)) return
+        p.edit().putBoolean("verifiedOnlyRepos", true).apply()
+        val stored = p.getString("repos", null) ?: return
+        var list = runCatching { JSONArray(stored).let { a -> List(a.length()) { a.getString(it) } } }.getOrDefault(Scraper.defaultRepos)
+        for (r in Scraper.defaultRepos) if (r !in list) list = list + r
+        if (Scraper.MOVIO_REPO !in list) list = listOf(Scraper.MOVIO_REPO) + list
+        setRepos(c, list)
+        setOffRepos(c, list.filter { it != Scraper.MOVIO_REPO }.toSet())
+    }
+
     /** Every repository the person knows about (the built-in ones plus those they added), in order. */
     fun allRepos(c: Context): List<String> {
+        migrateRepos(c)
         val s = sp(c).getString("repos", null) ?: return Scraper.defaultRepos
         return runCatching { JSONArray(s).let { a -> List(a.length()) { a.getString(it) } } }.getOrDefault(Scraper.defaultRepos).ifEmpty { Scraper.defaultRepos }
     }
-    /** Repositories switched off: until the person decides, the built-in ones that are not on by default. */
+    /** Repositories switched off: every built-in one except the verified manifest, until the person says otherwise. */
     fun offRepos(c: Context): Set<String> {
-        val s = sp(c).getString("reposOff", null) ?: return Scraper.defaultOff
-        return runCatching { JSONArray(s).let { a -> List(a.length()) { a.getString(it) }.toSet() } }.getOrDefault(Scraper.defaultOff)
+        migrateRepos(c)
+        val s = sp(c).getString("reposOff", null)
+        var off = if (s == null) Scraper.defaultOff else runCatching { JSONArray(s).let { a -> List(a.length()) { a.getString(it) }.toSet() } }.getOrDefault(Scraper.defaultOff)
+        // One time: an older build left every built-in repository switched off once its own manifest was pruned, so no
+        // provider ever ran and the player said "No playable sources". Bring the current defaults back once; the person
+        // can switch them off again in Settings, which is respected from then on.
+        if (!sp(c).getBoolean("defaultsRepaired", false)) {
+            sp(c).edit().putBoolean("defaultsRepaired", true).apply()
+            if (off.containsAll(Scraper.defaultOn)) {
+                off = off - Scraper.defaultOn.toSet()
+                setOffRepos(c, off)
+            }
+        }
+        return off
     }
     fun setOffRepos(c: Context, off: Set<String>) = sp(c).edit().putString("reposOff", JSONArray(off.toList()).toString()).apply()
     /** The repositories that are searched: only the ones switched on. */
