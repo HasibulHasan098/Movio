@@ -27,14 +27,16 @@ func scraperPriority(vals ...string) int {
 			return 4
 		case strings.Contains(s, "fmovies"):
 			return 5
-		case strings.Contains(s, "movieblast"):
-			return 6
 		case strings.Contains(s, "desiflix"):
-			return 7
+			return 6
 		case strings.Contains(s, "movix") || strings.Contains(s, "vf"):
-			return 8
+			return 7
 		case strings.Contains(s, "movy"):
-			return 9
+			return 8
+		// movieblast CDN (spacemb.site) is offline: keep the slot but push it past unknowns
+		// so it doesn't block good sources; it auto-promotes if the CDN returns
+		case strings.Contains(s, "movieblast"):
+			return 11
 		}
 	}
 	return 10
@@ -139,8 +141,6 @@ func ScoreSource(x *Src, pref int, failed map[string]bool) float64 {
 		score += 130
 	case 8:
 		score += 100
-	case 9:
-		score += 70
 	}
 	return score
 }

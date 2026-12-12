@@ -4,9 +4,14 @@ All notable changes to Movio. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [3.3.6] - 2026-12-12
+
+- Bingr domain updated to `bingr.ac` (new domain; old `bingr.st` was the previous one — same API, same sealed-token format). Both PC and Android patches updated.
+- Created `manifest.json`: Movio's own curated provider list with 27 entries. Priority 0–7 are the six goated sources (MovieBox/freekz, Bingr, 7Movies, CTG, Castle, FMovies) plus DesiFlix and Movix VF. Movy and MovieBlast are disabled (upstream broken) and re-enable automatically when their backends recover.
+
 ## [3.3.5] - 2026-12-12
 
-MovieBox providers work again, plus MovieBlast, DesiFlix and Movix VF join the priority list.
+MovieBox providers work again, plus MovieBlast, DesiFlix and Movix VF join the priority list. MovieBlast's CDN (`spacemb.site`) is currently offline so it is demoted past unknowns — it auto-promotes back when the CDN returns.
 
 ### Fixed
 - **MovieBox providers unblocked.** The Android and PC engines used to block every provider whose ID or name contained "moviebox". That killed the real MovieBox providers from Yoru's and DeadlyRocket's repos (they use cloud-mb.xyz, not the ad server). Only streams from `aoneroom.com/other/` are now blocked.

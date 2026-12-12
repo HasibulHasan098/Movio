@@ -70,6 +70,14 @@ type ProfileData struct {
 	Kinds     []string `json:"kinds,omitempty"`     // movie | series | anime
 	Langs     []string `json:"langs,omitempty"`     // original-language codes of the countries they like (empty = anywhere)
 	Onboarded bool     `json:"onboarded,omitempty"` // the welcome questions were answered or skipped
+	// tracking: each profile has its own Trakt / Simkl connection so switching profiles is like a fresh app
+	Trakt   Link   `json:"trakt,omitempty"`
+	Simkl   Link   `json:"simkl,omitempty"`
+	NoMark  bool   `json:"noMark,omitempty"` // do not send watched titles
+	NoList  bool   `json:"noList,omitempty"` // do not sync My List
+	LastSync int64 `json:"lastSync,omitempty"`
+	Acts    map[string]string `json:"acts,omitempty"`
+	Synced  map[string]int64  `json:"synced,omitempty"`
 }
 
 // Taste is a read-only copy of a profile's welcome answers.
@@ -115,17 +123,23 @@ type Store struct {
 	SourcesCustomised bool                    `json:"sourcesCustomised"`
 	Migrated          int                     `json:"migrated"`
 	Addons            []Addon                 `json:"addons"`
+	// ProviderOrder is the user's custom provider priority list (provider IDs, first = highest priority).
+	// Empty means use the built-in rank.go order.
+	ProviderOrder    []string            `json:"providerOrder,omitempty"`
+	// ProviderDisabled is the set of provider IDs the user has switched off.
+	ProviderDisabled map[string]bool     `json:"providerDisabled,omitempty"`
 	Data              map[string]*ProfileData `json:"data"`
-	Trakt             Link                    `json:"trakt"`
-	Simkl             Link                    `json:"simkl"`
-	TraktID           string                  `json:"traktId,omitempty"` // app keys pasted in Settings (a release build can carry its own)
-	TraktSecret       string                  `json:"traktSecret,omitempty"`
-	SimklID           string                  `json:"simklId,omitempty"`
-	NoMark            bool                    `json:"noMark,omitempty"` // switches: do not send watched titles / My List changes
-	NoList            bool                    `json:"noList,omitempty"`
-	LastSync          int64                   `json:"lastSync,omitempty"`
-	Acts              map[string]string       `json:"acts,omitempty"`   // each service's "last activity" stamp from the previous sync: nothing is downloaded again while it has not moved
-	Synced            map[string]int64        `json:"synced,omitempty"` // what was already sent to each service ("T|key" / "S|key" -> time), so nothing is sent twice
+	// Legacy top-level tracking fields (v3.3.5 and earlier) — migrated into the active profile on load.
+	Trakt       Link              `json:"trakt,omitempty"`
+	Simkl       Link              `json:"simkl,omitempty"`
+	TraktID     string            `json:"traktId,omitempty"` // app keys pasted in Settings (a release build can carry its own)
+	TraktSecret string            `json:"traktSecret,omitempty"`
+	SimklID     string            `json:"simklId,omitempty"`
+	NoMark      bool              `json:"noMark,omitempty"` // legacy
+	NoList      bool              `json:"noList,omitempty"` // legacy
+	LastSync    int64             `json:"lastSync,omitempty"` // legacy
+	Acts        map[string]string `json:"acts,omitempty"`     // legacy
+	Synced      map[string]int64  `json:"synced,omitempty"`   // legacy
 }
 
 var DB = &Store{
@@ -181,6 +195,29 @@ func (s *Store) Load() {
 		}
 		if !have {
 			s.Addons = append(s.Addons, defaultSources[len(defaultSources)-1])
+		}
+	}
+	// migrate legacy top-level tracking fields (set before v3.3.6) into the active profile
+	if s.Migrated < 2 {
+		s.Migrated = 2
+		if s.Trakt.Access != "" || s.Simkl.Access != "" {
+			d := s.Pd()
+			if d.Trakt.Access == "" {
+				d.Trakt = s.Trakt
+			}
+			if d.Simkl.Access == "" {
+				d.Simkl = s.Simkl
+			}
+			d.NoMark = s.NoMark
+			d.NoList = s.NoList
+			d.LastSync = s.LastSync
+			d.Acts = s.Acts
+			d.Synced = s.Synced
+			// clear the top-level copies so they are not read again
+			s.Trakt, s.Simkl = Link{}, Link{}
+			s.NoMark, s.NoList = false, false
+			s.LastSync = 0
+			s.Acts, s.Synced = nil, nil
 		}
 	}
 	// like the web: make sure the default sources exist
@@ -546,4 +583,72 @@ func (s *Store) WatchedTotals() (movies, episodes, minutes int) {
 		}
 	}
 	return movies, episodes, int(secs / 60)
+}
+
+// ---- per-profile tracking helpers (replaces the old top-level Trakt/Simkl/NoMark/NoList fields) ----
+
+// ProfileSynced returns the Synced map for the active profile (caller must NOT hold Mu).
+func (s *Store) ProfileSynced() map[string]int64 {
+	s.Mu.Lock()
+	defer s.Mu.Unlock()
+	d := s.Pd()
+	if d.Synced == nil {
+		d.Synced = map[string]int64{}
+	}
+	return d.Synced
+}
+
+// ProfileAct returns the last-activity stamp for a service on the active profile.
+func (s *Store) ProfileAct(svc string) string {
+	s.Mu.Lock()
+	defer s.Mu.Unlock()
+	return s.Pd().Acts[svc]
+}
+
+// SetProfileAct updates the last-activity stamp for a service on the active profile.
+func (s *Store) SetProfileAct(svc, v string) {
+	s.Set(func() {
+		d := s.Pd()
+		if d.Acts == nil {
+			d.Acts = map[string]string{}
+		}
+		d.Acts[svc] = v
+	})
+}
+
+// ---- provider order / disabled helpers ----
+
+// IsProviderDisabled returns true if the user has switched a provider off.
+func (s *Store) IsProviderDisabled(id string) bool {
+	s.Mu.Lock()
+	defer s.Mu.Unlock()
+	return s.ProviderDisabled[strings.ToLower(id)]
+}
+
+// SetProviderDisabled enables or disables a provider by ID.
+func (s *Store) SetProviderDisabled(id string, off bool) {
+	s.Set(func() {
+		if s.ProviderDisabled == nil {
+			s.ProviderDisabled = map[string]bool{}
+		}
+		if off {
+			s.ProviderDisabled[strings.ToLower(id)] = true
+		} else {
+			delete(s.ProviderDisabled, strings.ToLower(id))
+		}
+	})
+}
+
+// ProviderRank returns the user-defined rank of a provider ID (lower = higher priority).
+// Returns -1 if not in the custom order (use the built-in rank).
+func (s *Store) ProviderRank(id string) int {
+	s.Mu.Lock()
+	defer s.Mu.Unlock()
+	id = strings.ToLower(id)
+	for i, v := range s.ProviderOrder {
+		if strings.ToLower(v) == id {
+			return i
+		}
+	}
+	return -1
 }

@@ -291,21 +291,21 @@ func (a *App) syncRows(text func(gtx C, t, sub string) D, side func(gtx C, t, su
 		func(gtx C) D {
 			c := a.clk("syncMark")
 			if c.Clicked(gtx) {
-				catalog.DB.Set(func() { catalog.DB.NoMark = !catalog.DB.NoMark })
+				catalog.DB.Set(func() { catalog.DB.Pd().NoMark = !catalog.DB.Pd().NoMark })
 			}
 			catalog.DB.Mu.Lock()
-			on := !catalog.DB.NoMark
+			on := !catalog.DB.Pd().NoMark
 			catalog.DB.Mu.Unlock()
 			return side(gtx, "Mark as watched", "Send finished films and episodes.", func(gtx C) D { return a.toggle(gtx, c, on) })
 		},
 		func(gtx C) D {
 			c := a.clk("syncList")
 			if c.Clicked(gtx) {
-				catalog.DB.Set(func() { catalog.DB.NoList = !catalog.DB.NoList })
+				catalog.DB.Set(func() { catalog.DB.Pd().NoList = !catalog.DB.Pd().NoList })
 			}
 			catalog.DB.Mu.Lock()
-			on := !catalog.DB.NoList
-			last := catalog.DB.LastSync
+			on := !catalog.DB.Pd().NoList
+			last := catalog.DB.Pd().LastSync
 			catalog.DB.Mu.Unlock()
 			return side(gtx, "Sync My List", "Same list everywhere. Last sync: "+ago(last)+".", func(gtx C) D { return a.toggle(gtx, c, on) })
 		},

@@ -41,7 +41,7 @@ func TestPrioritySourceOrder(t *testing.T) {
 	}
 	out := RankSources(in, 1080, h, map[string]bool{})
 	got := ids(out)
-	want := []string{"mb", "bg", "7m", "ctg", "ca", "fm", "mbl", "df", "mv", "other"}
+	want := []string{"mb", "bg", "7m", "ctg", "ca", "fm", "df", "mv", "other", "mbl"}
 	for i := range want {
 		if got[i] != want[i] {
 			t.Fatalf("expected order %v, got %v", want, got)

@@ -71,10 +71,13 @@ func Configured(s Service) bool {
 }
 
 func link(s Service) *catalog.Link {
+	catalog.DB.Mu.Lock()
+	pd := catalog.DB.Pd()
+	catalog.DB.Mu.Unlock()
 	if s == Simkl {
-		return &catalog.DB.Simkl
+		return &pd.Simkl
 	}
-	return &catalog.DB.Trakt
+	return &pd.Trakt
 }
 
 func Connected(s Service) bool {
@@ -392,7 +395,7 @@ func each(f func(Service)) {
 // MarkWatched tells the connected services that a film or an episode was finished.
 func MarkWatched(m catalog.Mini, season, episode int) {
 	catalog.DB.Mu.Lock()
-	off := catalog.DB.NoMark
+	off := catalog.DB.Pd().NoMark
 	catalog.DB.Mu.Unlock()
 	if off || !strings.HasPrefix(m.ID, "tt") {
 		return
@@ -413,7 +416,7 @@ func MarkWatched(m catalog.Mini, season, episode int) {
 // ListChanged mirrors adding or removing a title on My List.
 func ListChanged(m catalog.Mini, added bool) {
 	catalog.DB.Mu.Lock()
-	off := catalog.DB.NoList
+	off := catalog.DB.Pd().NoList
 	catalog.DB.Mu.Unlock()
 	if off || !strings.HasPrefix(m.ID, "tt") {
 		return
@@ -606,7 +609,7 @@ func pushRemovals() {
 // real action by the person (play, pause, close), never a timer.
 func Scrobble(action string, m catalog.Mini, season, episode int, pct float64) {
 	catalog.DB.Mu.Lock()
-	off := catalog.DB.NoMark
+	off := catalog.DB.Pd().NoMark
 	catalog.DB.Mu.Unlock()
 	if off || !strings.HasPrefix(m.ID, "tt") || pct < 0 || pct > 100 {
 		return

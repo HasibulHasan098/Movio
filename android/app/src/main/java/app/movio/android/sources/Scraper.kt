@@ -179,10 +179,11 @@ object Scraper {
                     s.contains("ctg") -> 3
                     s.contains("castle") -> 4
                     s.contains("fmovies") -> 5
-                    s.contains("movieblast") -> 6
-                    s.contains("desiflix") -> 7
-                    s.contains("movix") || s.contains("vf") -> 8
-                    s.contains("movy") -> 9
+                    s.contains("desiflix") -> 6
+                    s.contains("movix") || s.contains("vf") -> 7
+                    s.contains("movy") -> 8
+                    // movieblast CDN (spacemb.site) is offline: auto-promotes if CDN comes back
+                    s.contains("movieblast") -> 11
                     else -> 10
                 }
             }

@@ -193,7 +193,16 @@ func (a *App) pageSettings(gtx C) D {
 					return inset(gtx, 8, 0, 0, 0, func(gtx C) D { return a.capsule(gtx, a.clk("addsrc"), "Add source", cAcc, cInk, 38) })
 				}))
 		})
-		return tile(gtx, "sources", "Sources", "Where titles come from", fmt.Sprintf("%d added", len(addons)), len(addons) > 0, rows...)
+		return tile(gtx, "sources", "Sources", "Where titles come from", fmt.Sprintf("%d added", len(addons)), len(addons) > 0, append(rows, func(gtx C) D {
+			c := a.clk("provmgr")
+			if c.Clicked(gtx) {
+				st.tab = "providers"
+				a.page.Position = layout.Position{}
+			}
+			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+				layout.Flexed(1, func(gtx C) D { return text(gtx, "Manage providers", "Turn on/off and reorder individual providers.") }),
+				layout.Rigid(func(gtx C) D { return a.capsuleI(gtx, c, "arrow-right", "Open", cS3, cInk, 30) }))
+		})...)
 	}
 	// small tiles for the data actions
 	mini := func(gtx C, ic, title, desc string, btns layout.Widget) D {
@@ -510,7 +519,15 @@ func (a *App) pageSettings(gtx C) D {
 	case "sync":
 		items = []layout.Widget{heading("Sync", "Keep Trakt and Simkl in step with Movio."), one(syncTile)}
 	case "sources":
-		items = []layout.Widget{heading("Sources", "Where titles come from."), one(sourcesTile)}
+		items = []layout.Widget{heading("Sources", "Where titles come from."), one(sourcesTile), func(gtx C) D {
+			if a.clk("provmgr").Clicked(gtx) {
+				st.tab = "providers"
+				a.page.Position = layout.Position{}
+			}
+			return D{}
+		}}
+	case "providers":
+		items = []layout.Widget{heading("Providers", "Turn providers on or off, or drag them into the order you want."), a.providerManage}
 	case "data":
 		items = []layout.Widget{heading("Data and privacy", "Backups, clearing and what Movio keeps."), func(gtx C) D { return inset(gtx, 0, 0, 0, gap, dataTiles) }}
 	default:
@@ -708,10 +725,17 @@ func backupPath() string {
 
 func (a *App) exportBackup() {
 	catalog.DB.Mu.Lock()
-	t, s := catalog.DB.Trakt, catalog.DB.Simkl
-	catalog.DB.Trakt, catalog.DB.Simkl = catalog.Link{}, catalog.Link{} // the sign-ins never go into a backup file
+	// strip sign-ins from every profile before writing the backup file
+	type savedLink struct{ p string; t, s catalog.Link }
+	var saved []savedLink
+	for pname, pd := range catalog.DB.Data {
+		saved = append(saved, savedLink{pname, pd.Trakt, pd.Simkl})
+		pd.Trakt, pd.Simkl = catalog.Link{}, catalog.Link{}
+	}
 	b, _ := json.MarshalIndent(catalog.DB, "", "  ")
-	catalog.DB.Trakt, catalog.DB.Simkl = t, s
+	for _, sv := range saved {
+		catalog.DB.Data[sv.p].Trakt, catalog.DB.Data[sv.p].Simkl = sv.t, sv.s
+	}
 	catalog.DB.Mu.Unlock()
 	if err := os.WriteFile(backupPath(), b, 0o644); err != nil {
 		a.toast("Export failed: " + err.Error())
@@ -727,9 +751,18 @@ func (a *App) importBackup() {
 		return
 	}
 	catalog.DB.Mu.Lock()
-	t, s := catalog.DB.Trakt, catalog.DB.Simkl
+	// preserve current sign-ins; restore data from backup but keep whatever the person is logged into
+	type savedLink struct{ p string; t, s catalog.Link }
+	var curLinks []savedLink
+	for pname, pd := range catalog.DB.Data {
+		curLinks = append(curLinks, savedLink{pname, pd.Trakt, pd.Simkl})
+	}
 	err = json.Unmarshal(b, catalog.DB)
-	catalog.DB.Trakt, catalog.DB.Simkl = t, s // restoring a backup keeps the accounts you are signed in to
+	for _, sv := range curLinks {
+		if pd, ok := catalog.DB.Data[sv.p]; ok {
+			pd.Trakt, pd.Simkl = sv.t, sv.s
+		}
+	}
 	catalog.DB.Mu.Unlock()
 	if err != nil {
 		a.toast("Invalid backup file")

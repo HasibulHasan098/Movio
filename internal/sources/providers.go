@@ -206,3 +206,29 @@ func RefreshManifests() {
 		}
 	}()
 }
+
+// KnownProviders returns a map of provider id -> display name for every provider
+// that has been loaded into the manifest cache. Used by the Settings provider-manage page.
+func KnownProviders() map[string]string {
+	nmu.Lock()
+	defer nmu.Unlock()
+	out := map[string]string{}
+	for _, c := range mfCache {
+		for _, sc := range c.m.Scrapers {
+			if sc.ID == "" {
+				continue
+			}
+			id := strings.ToLower(sc.ID)
+			if _, exists := out[id]; !exists {
+				out[id] = providerLabel(sc.ID, strings.TrimSpace(util.FirstNonEmpty(sc.Name, sc.ID)))
+			}
+		}
+	}
+	return out
+}
+
+// BuiltinRank returns the built-in priority rank for a provider id (lower = higher priority).
+// Used to sort providers that have no custom order set by the user.
+func BuiltinRank(id string) int {
+	return scraperPriority(id)
+}

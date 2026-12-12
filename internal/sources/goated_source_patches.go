@@ -74,13 +74,13 @@ const freekzPatch = `
 })();
 `
 
-// Bingr's upstream script points at bingr.one (moved to bingr.st), vidbolt.xyz/api/resolve (returns 403),
-// and sub.vdrk.site (502). This patch resolves streams directly from bingr.st / vidly.pro (unsealing v1 payloads
+// Bingr's upstream script points at bingr.one (moved to bingr.ac), vidbolt.xyz/api/resolve (returns 403),
+// and sub.vdrk.site (502). This patch resolves streams directly from bingr.ac / vidly.pro (unsealing v1 payloads
 // and querying /api/sources) with required Referer/Origin headers.
 const bingrPatch = `
 ;(function () {
   var SEAL_KEY = 'vY7#qL2!mZ9@wK4$';
-  var ORIGINS = ['https://bingr.st', 'https://vidly.pro'];
+  var ORIGINS = ['https://bingr.ac', 'https://vidly.pro'];
 
   function b64UrlBytes(s) {
     var b64 = String(s).replace(/-/g, '+').replace(/_/g, '/');
@@ -127,7 +127,7 @@ const bingrPatch = `
 
   function buildWatchUrl(origin, tmdbId, mediaType, season, episode, extraArgs) {
     var s = season || 1, e = episode || 1;
-    if (origin.indexOf('bingr.st') >= 0) {
+    if (origin.indexOf('bingr.ac') >= 0) {
       return mediaType === 'movie'
         ? origin + '/watch/movie/' + encodeURIComponent(tmdbId)
         : origin + '/watch/tv/' + encodeURIComponent(tmdbId) + '/' + s + '/' + e;

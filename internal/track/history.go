@@ -236,7 +236,7 @@ func PushLocal(want func(Service) bool) (sent, pulled int, err error) {
 		keys[fmt.Sprintf("%s:%d:%d", p.Mini.ID, p.Season, p.Episode)] = k
 	}
 	synced := map[string]int64{}
-	for k, v := range catalog.DB.Synced {
+	for k, v := range catalog.DB.ProfileSynced() {
 		synced[k] = v
 	}
 	catalog.DB.Mu.Unlock()
@@ -344,11 +344,11 @@ func PushLocal(want func(Service) bool) (sent, pulled int, err error) {
 			call(Simkl, "POST", "/sync/add-to-list", map[string]any{"shows": watching}, nil)
 		}
 		catalog.DB.Mu.Lock()
-		if catalog.DB.Synced == nil {
-			catalog.DB.Synced = map[string]int64{}
+		if catalog.DB.Pd().Synced == nil {
+			catalog.DB.Pd().Synced = map[string]int64{}
 		}
 		for _, k := range done {
-			catalog.DB.Synced[k] = time.Now().Unix()
+			catalog.DB.Pd().Synced[k] = time.Now().Unix()
 		}
 		catalog.DB.Save()
 		catalog.DB.Mu.Unlock()
@@ -408,7 +408,7 @@ func SyncAll(force bool) (list, watched int, err error) {
 		}
 	}
 	catalog.DB.Mu.Lock()
-	catalog.DB.LastSync = time.Now().Unix()
+	catalog.DB.Pd().LastSync = time.Now().Unix()
 	catalog.DB.Save()
 	catalog.DB.Mu.Unlock()
 	return
@@ -432,19 +432,14 @@ func activities(s Service) string {
 func savedStamp(s Service) string {
 	catalog.DB.Mu.Lock()
 	defer catalog.DB.Mu.Unlock()
-	return catalog.DB.Acts[s.Name()]
+	return catalog.DB.ProfileAct(s.Name())
 }
 
 func saveStamp(s Service, v string) {
 	if v == "" {
 		return
 	}
-	catalog.DB.Set(func() {
-		if catalog.DB.Acts == nil {
-			catalog.DB.Acts = map[string]string{}
-		}
-		catalog.DB.Acts[s.Name()] = v
-	})
+	catalog.DB.SetProfileAct(s.Name(), v)
 }
 
 // pending says whether something watched here was not sent to this service yet.

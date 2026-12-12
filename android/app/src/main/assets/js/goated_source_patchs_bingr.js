@@ -1,6 +1,6 @@
 ;(function () {
   var SEAL_KEY = 'vY7#qL2!mZ9@wK4$';
-  var ORIGINS = ['https://bingr.st', 'https://vidly.pro'];
+  var ORIGINS = ['https://bingr.ac', 'https://vidly.pro'];
 
   function b64UrlBytes(s) {
     var b64 = String(s).replace(/-/g, '+').replace(/_/g, '/');
@@ -47,7 +47,7 @@
 
   function buildWatchUrl(origin, tmdbId, mediaType, season, episode, extraArgs) {
     var s = season || 1, e = episode || 1;
-    if (origin.indexOf('bingr.st') >= 0) {
+    if (origin.indexOf('bingr.ac') >= 0) {
       return mediaType === 'movie'
         ? origin + '/watch/movie/' + encodeURIComponent(tmdbId)
         : origin + '/watch/tv/' + encodeURIComponent(tmdbId) + '/' + s + '/' + e;
