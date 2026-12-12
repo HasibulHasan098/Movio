@@ -70,10 +70,9 @@ func Configured(s Service) bool {
 	return id != "" // a Trakt app made with PKCE has no secret; an older one adds it in Settings
 }
 
+// link returns the active profile's link for s. The caller must hold catalog.DB.Mu.
 func link(s Service) *catalog.Link {
-	catalog.DB.Mu.Lock()
 	pd := catalog.DB.Pd()
-	catalog.DB.Mu.Unlock()
 	if s == Simkl {
 		return &pd.Simkl
 	}
@@ -260,7 +259,7 @@ func Poll(s Service, d *Device) (done bool, err error) {
 			if !strings.Contains(r.Scope, "media:write") { // a token that cannot write would fail silently later
 				return false, fmt.Errorf("Simkl gave read-only access (scope %q)", r.Scope)
 			}
-			catalog.DB.Set(func() { catalog.DB.Simkl = catalog.Link{Access: r.Token} })
+			catalog.DB.Set(func() { l := link(Simkl); *l = catalog.Link{Access: r.Token, User: l.User} })
 			who(Simkl)
 			return true, nil
 		}
@@ -282,7 +281,7 @@ func Poll(s Service, d *Device) (done bool, err error) {
 		if r.Token == "" {
 			return false, nil
 		}
-		catalog.DB.Set(func() { catalog.DB.Simkl = catalog.Link{Access: r.Token} })
+		catalog.DB.Set(func() { l := link(Simkl); *l = catalog.Link{Access: r.Token, User: l.User} })
 		who(Simkl)
 		return true, nil
 	}
@@ -324,8 +323,8 @@ type tokenResp struct {
 
 func saveTrakt(r tokenResp) {
 	catalog.DB.Set(func() {
-		u := catalog.DB.Trakt.User
-		catalog.DB.Trakt = catalog.Link{Access: r.Access, Refresh: r.Refresh, Expires: r.Created + r.Expires, User: u}
+		l := link(Trakt)
+		*l = catalog.Link{Access: r.Access, Refresh: r.Refresh, Expires: r.Created + r.Expires, User: l.User}
 	})
 }
 
@@ -336,7 +335,7 @@ func refresh() {
 	refreshMu.Lock()
 	defer refreshMu.Unlock()
 	catalog.DB.Mu.Lock()
-	l := catalog.DB.Trakt
+	l := *link(Trakt)
 	catalog.DB.Mu.Unlock()
 	if l.Refresh == "" || l.Expires == 0 || time.Until(time.Unix(l.Expires, 0)) > 7*24*time.Hour {
 		return

@@ -171,7 +171,7 @@ func srcTest(arg string) {
 	start := time.Now()
 	for _, ad := range catalog.DB.AddonList() {
 		ad := ad
-		if ad.Kind != "nuvio" {
+		if ad.Off || ad.Kind != "nuvio" {
 			continue
 		}
 		wg.Add(1)

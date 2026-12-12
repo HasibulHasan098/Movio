@@ -56,10 +56,12 @@ type libState struct{}
 
 type settingsState struct {
 	addon, tmdb, profile widget.Editor
+	srcAddon             widget.Editor // the addon link field on the Sources page
 	tmdbInit             bool
 	pname                widget.Editor // the name field in the profile card
 	pnameFor             string        // which profile the name field currently shows
 	tab                  string        // the section picked in the sidebar
+	srcTab               int           // Sources: 0 plugins, 1 addons, 2 priority
 }
 
 func (a *App) go_(r route) {

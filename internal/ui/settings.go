@@ -18,7 +18,6 @@ import (
 
 func (a *App) pageSettings(gtx C) D {
 	a.page.Axis = layout.Vertical
-	addons := catalog.DB.AddonList()
 	st := &a.setting
 	const gap = 16
 	hair := func(gtx C) D {
@@ -155,54 +154,6 @@ func (a *App) pageSettings(gtx C) D {
 			status = fmt.Sprintf("%d connected", n)
 		}
 		return tile(gtx, "link", "Sync", "Trakt and Simkl", status, n > 0, a.syncRows(text, side)...)
-	}
-	sourcesTile := func(gtx C) D {
-		rows := []layout.Widget{func(gtx C) D {
-			return text(gtx, "Movio hosts no media", "Add Nuvio repos or Stremio addons you have the right to use.")
-		}}
-		for k, ad := range addons {
-			k, ad := k, ad
-			rows = append(rows, func(gtx C) D {
-				c := a.clk(fmt.Sprint("rma", k))
-				if c.Clicked(gtx) {
-					catalog.DB.Set(func() {
-						if k < len(catalog.DB.Addons) {
-							catalog.DB.Addons = append(catalog.DB.Addons[:k], catalog.DB.Addons[k+1:]...)
-							catalog.DB.SourcesCustomised = true
-						}
-					})
-				}
-				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-					layout.Flexed(1, func(gtx C) D {
-						return inset(gtx, 0, 0, 12, 0, func(gtx C) D {
-							return a.label(gtx, 15, cInk, ad.Name, true, 1)
-						})
-					}),
-					layout.Rigid(func(gtx C) D { return a.capsule(gtx, c, "Remove", cS3, cInk, 30) }))
-			})
-		}
-		rows = append(rows, func(gtx C) D {
-			if a.clk("addsrc").Clicked(gtx) || submitted(gtx, &st.addon) {
-				u := strings.TrimSpace(st.addon.Text())
-				go a.addSource(u)
-				st.addon.SetText("")
-			}
-			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-				layout.Flexed(1, func(gtx C) D { return a.field(gtx, &st.addon, "https://example.com/manifest.json", 38) }),
-				layout.Rigid(func(gtx C) D {
-					return inset(gtx, 8, 0, 0, 0, func(gtx C) D { return a.capsule(gtx, a.clk("addsrc"), "Add source", cAcc, cInk, 38) })
-				}))
-		})
-		return tile(gtx, "sources", "Sources", "Where titles come from", fmt.Sprintf("%d added", len(addons)), len(addons) > 0, append(rows, func(gtx C) D {
-			c := a.clk("provmgr")
-			if c.Clicked(gtx) {
-				st.tab = "providers"
-				a.page.Position = layout.Position{}
-			}
-			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-				layout.Flexed(1, func(gtx C) D { return text(gtx, "Manage providers", "Turn on/off and reorder individual providers.") }),
-				layout.Rigid(func(gtx C) D { return a.capsuleI(gtx, c, "arrow-right", "Open", cS3, cInk, 30) }))
-		})...)
 	}
 	// small tiles for the data actions
 	mini := func(gtx C, ic, title, desc string, btns layout.Widget) D {
@@ -412,7 +363,9 @@ func (a *App) pageSettings(gtx C) D {
 								return inset(gtx, 16, 0, 12, 0, func(gtx C) D {
 									return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 										layout.Rigid(func(gtx C) D { return a.label(gtx, 18, cInk, shown(t, p), true, 1) }),
-										layout.Rigid(func(gtx C) D { return inset(gtx, 0, 2, 0, 0, func(gtx C) D { return a.label(gtx, 13, cMut, summary(t), false, 1) }) }))
+										layout.Rigid(func(gtx C) D {
+											return inset(gtx, 0, 2, 0, 0, func(gtx C) D { return a.label(gtx, 13, cMut, summary(t), false, 1) })
+										}))
 								})
 							}),
 							layout.Rigid(func(gtx C) D {
@@ -440,7 +393,9 @@ func (a *App) pageSettings(gtx C) D {
 				gtx.Constraints.Min.X = gtx.Constraints.Max.X
 				return inset(gtx, 18, 16, 18, 16, func(gtx C) D {
 					return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-						layout.Rigid(func(gtx C) D { return text(gtx, "Add a profile", "Opens a short welcome so it gets its own recommendations.") }),
+						layout.Rigid(func(gtx C) D {
+							return text(gtx, "Add a profile", "Opens a short welcome so it gets its own recommendations.")
+						}),
 						layout.Rigid(func(gtx C) D {
 							return inset(gtx, 0, 12, 0, 0, func(gtx C) D {
 								return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
@@ -519,15 +474,7 @@ func (a *App) pageSettings(gtx C) D {
 	case "sync":
 		items = []layout.Widget{heading("Sync", "Keep Trakt and Simkl in step with Movio."), one(syncTile)}
 	case "sources":
-		items = []layout.Widget{heading("Sources", "Where titles come from."), one(sourcesTile), func(gtx C) D {
-			if a.clk("provmgr").Clicked(gtx) {
-				st.tab = "providers"
-				a.page.Position = layout.Position{}
-			}
-			return D{}
-		}}
-	case "providers":
-		items = []layout.Widget{heading("Providers", "Turn providers on or off, or drag them into the order you want."), a.providerManage}
+		items = []layout.Widget{heading("Sources", "Where titles come from."), a.sourcesPage}
 	case "data":
 		items = []layout.Widget{heading("Data and privacy", "Backups, clearing and what Movio keeps."), func(gtx C) D { return inset(gtx, 0, 0, 0, gap, dataTiles) }}
 	default:
@@ -668,6 +615,73 @@ func (a *App) pageSettings(gtx C) D {
 		layout.Flexed(1, list))
 }
 
+// addPlugin adds a Nuvio provider repository from the Plugins tab.
+func (a *App) addPlugin(u string) {
+	u = strings.TrimSpace(u)
+	if !strings.HasPrefix(u, "http") {
+		a.toast("Paste a manifest URL")
+		return
+	}
+	for _, ad := range catalog.DB.AddonList() {
+		if ad.URL == u {
+			a.toast("Source already added")
+			return
+		}
+	}
+	var nm sources.NuvioManifest
+	if catalog.GetJSON(u, &nm, 0) != nil || len(nm.Scrapers) == 0 {
+		a.toast("Not a Nuvio provider manifest")
+		return
+	}
+	name := util.FirstNonEmpty(nm.Name, "Nuvio repo")
+	catalog.DB.Set(func() {
+		catalog.DB.Addons = append(catalog.DB.Addons, catalog.Addon{Name: name, URL: u, Kind: "nuvio"})
+		catalog.DB.SourcesCustomised = true
+	})
+	a.toast("Plugin added")
+}
+
+// addAddonSource adds a Stremio addon from the Addons tab.
+func (a *App) addAddonSource(u string) {
+	u = strings.TrimSpace(strings.Replace(u, "stremio://", "https://", 1))
+	if !strings.HasPrefix(u, "http") {
+		a.toast("Paste an addon link")
+		return
+	}
+	for _, ad := range catalog.DB.AddonList() {
+		if ad.URL == u {
+			a.toast("Source already added")
+			return
+		}
+	}
+	mf := u
+	if !strings.HasSuffix(mf, ".json") {
+		mf = strings.TrimSuffix(mf, "/") + "/manifest.json"
+	}
+	var m struct {
+		ID        string `json:"id"`
+		Name      string `json:"name"`
+		Resources []any  `json:"resources"`
+	}
+	c := *util.HttpClient
+	c.Timeout = 12 * time.Second
+	r, err := c.Get(mf)
+	if err == nil {
+		defer r.Body.Close()
+		err = json.NewDecoder(r.Body).Decode(&m)
+	}
+	if err != nil || m.ID == "" || len(m.Resources) == 0 {
+		a.toast("Not a valid addon")
+		return
+	}
+	name := util.FirstNonEmpty(m.Name, m.ID)
+	catalog.DB.Set(func() {
+		catalog.DB.Addons = append(catalog.DB.Addons, catalog.Addon{Name: name, URL: u})
+		catalog.DB.SourcesCustomised = true
+	})
+	a.toast("Addon added")
+}
+
 func (a *App) addSource(u string) {
 	if !strings.HasPrefix(u, "http") {
 		a.toast("Enter a valid addon URL")
@@ -726,7 +740,10 @@ func backupPath() string {
 func (a *App) exportBackup() {
 	catalog.DB.Mu.Lock()
 	// strip sign-ins from every profile before writing the backup file
-	type savedLink struct{ p string; t, s catalog.Link }
+	type savedLink struct {
+		p    string
+		t, s catalog.Link
+	}
 	var saved []savedLink
 	for pname, pd := range catalog.DB.Data {
 		saved = append(saved, savedLink{pname, pd.Trakt, pd.Simkl})
@@ -752,7 +769,10 @@ func (a *App) importBackup() {
 	}
 	catalog.DB.Mu.Lock()
 	// preserve current sign-ins; restore data from backup but keep whatever the person is logged into
-	type savedLink struct{ p string; t, s catalog.Link }
+	type savedLink struct {
+		p    string
+		t, s catalog.Link
+	}
 	var curLinks []savedLink
 	for pname, pd := range catalog.DB.Data {
 		curLinks = append(curLinks, savedLink{pname, pd.Trakt, pd.Simkl})

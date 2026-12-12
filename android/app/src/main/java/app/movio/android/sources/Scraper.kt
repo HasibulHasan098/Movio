@@ -159,6 +159,12 @@ object Scraper {
         if (out.contains("VIDBOLT_BASE") && out.contains("queryVidbolt")) {
             out = out + "\n" + ctx.assets.open("js/goated_source_patchs_bingr.js").bufferedReader().use { it.readText() }
         }
+        if (out.contains("VIDLINK_API") && out.contains("processVidlinkResponse")) {
+            out = out + "\n" + ctx.assets.open("js/goated_source_patchs_vidlink.js").bufferedReader().use { it.readText() }
+        }
+        if (out.contains("STREAMFLIX_API_BASE") && out.contains("processTVStreams")) {
+            out = out + "\n" + ctx.assets.open("js/goated_source_patchs_streamflix.js").bufferedReader().use { it.readText() }
+        }
         return out
     }
 
@@ -210,6 +216,7 @@ object Scraper {
                         entries.add(Entry(sc, mf.name, providerUrl(base, sc.filename)))
                 }
             }
+            Log.i("Scraper", "search $pt $imdb s=$season e=$episode only='$only': ${entries.size} ${entries.map { it.sc.id }}")
             if (entries.isEmpty()) return
             // Providers that produced direct streams before go first (learned from past runs, kept on the phone): the engine
             // slots are limited, so a provider that always comes back empty must not make the ones that work wait for it.
@@ -238,12 +245,13 @@ object Scraper {
                     s.contains("moviebox") || s.contains("freekz") -> 0
                     s.contains("bingr") -> 1
                     s.contains("7movies") -> 2
-                    s.contains("ctg") -> 3
-                    s.contains("castle") -> 4
-                    s.contains("fmovies") -> 5
-                    s.contains("desiflix") -> 6
-                    s.contains("movix") || s.contains("vf") -> 7
-                    s.contains("movy") -> 8
+                    s.contains("vidbolt") -> 3
+                    s.contains("ctg") -> 4
+                    s.contains("castle") -> 5
+                    s.contains("fmovies") -> 6
+                    s.contains("desiflix") -> 7
+                    s.contains("movix") || s.contains("vf") -> 8
+                    s.contains("movy") -> 9
                     s.contains("movieblast") -> 11 // CDN offline; auto-recovers
                     else -> 10
                 }
@@ -265,7 +273,8 @@ object Scraper {
                 entries.map { e ->
                     async(Dispatchers.Default) {
                         val key = e.sc.id.lowercase() + "|" + pt
-                        val claim = claim(claims, key, 30_000L) ?: return@async
+                        val claim = claim(claims, key, 30_000L)
+                        if (claim == null) { Log.i("Scraper", "${e.sc.id}: skipped (duplicate claim)"); return@async }
                         var found = false
                         try {
                             val code = script(ctx, e.url)
@@ -275,7 +284,9 @@ object Scraper {
                             val engine = JsEngine.Pool.take(ctx)
                             try {
                                 engine.start()
+                                Log.i("Scraper", "${e.sc.id}: engine ${System.currentTimeMillis() - t0}ms")
                                 engine.load(e.url, patch(ctx, code))
+                                Log.i("Scraper", "${e.sc.id}: loaded ${System.currentTimeMillis() - t0}ms")
                                 engine.runAll(listOf(JsEngine.Job(e.url, tmdb, pt, season, episode, if (degraded(e.sc.id)) 9000 else 15000))) { _, ok, payload ->
                                     if (!ok) { Log.i("Scraper", "${e.sc.id}: FAILED ${System.currentTimeMillis() - t0}ms $payload"); record(e.sc.id, false); return@runAll } // a timeout says nothing about how useful a provider is: it keeps its place
                                     val list = ArrayList<Src>()
@@ -300,9 +311,10 @@ object Scraper {
                                     if (list.isNotEmpty()) { found = true; onBatch(list) }
                                 }
                             } catch (t: kotlinx.coroutines.CancellationException) {
+                                Log.i("Scraper", "${e.sc.id}: cancelled ${System.currentTimeMillis() - t0}ms")
                                 throw t
                             } catch (t: Throwable) {
-                                Log.i("Scraper", "${e.sc.id}: ERROR ${t.message}"); record(e.sc.id, false)
+                                Log.i("Scraper", "${e.sc.id}: ERROR ${t.message}", t); record(e.sc.id, false)
                             } finally {
                                 engine.close(); gate.release()
                             }
@@ -312,6 +324,7 @@ object Scraper {
                         }
                     }
                 }.awaitAll()
+                Log.i("Scraper", "search done")
                 JsEngine.Pool.prewarm(ctx, 10) // ready for the next search (next episode, another title)
             }
         }

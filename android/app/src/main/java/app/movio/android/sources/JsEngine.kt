@@ -1,6 +1,7 @@
 package app.movio.android.sources
 
 import android.content.Context
+import android.util.Log
 import app.movio.android.data.Net
 import com.dokar.quickjs.QuickJs
 import com.dokar.quickjs.binding.asyncFunction
@@ -99,7 +100,11 @@ class JsEngine(private val app: Context) {
         private val filling = java.util.concurrent.atomic.AtomicInteger(0)
 
         /** Engines already past their ~120 ms start-up (the 500 KB helper bundle is parsed once per engine): a search takes them instead of building 10 at a time. */
-        suspend fun take(app: Context): JsEngine = ready.poll() ?: JsEngine(app)
+        suspend fun take(app: Context): JsEngine {
+            val e = ready.poll()
+            Log.i("Scraper", "pool take: ${if (e != null) "warm" else "cold"} (ready=${ready.size})")
+            return e ?: JsEngine(app)
+        }
 
         /** Fills the pool up to [n] on background threads. Each engine is used once, so this is called again after a search. */
         fun prewarm(app: Context, n: Int) {

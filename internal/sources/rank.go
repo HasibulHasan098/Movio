@@ -21,18 +21,20 @@ func scraperPriority(vals ...string) int {
 			return 1
 		case strings.Contains(s, "7movies"):
 			return 2
-		case strings.Contains(s, "ctg"):
+		case strings.Contains(s, "vidbolt"):
 			return 3
-		case strings.Contains(s, "castle"):
+		case strings.Contains(s, "ctg"):
 			return 4
-		case strings.Contains(s, "fmovies"):
+		case strings.Contains(s, "castle"):
 			return 5
-		case strings.Contains(s, "desiflix"):
+		case strings.Contains(s, "fmovies"):
 			return 6
-		case strings.Contains(s, "movix") || strings.Contains(s, "vf"):
+		case strings.Contains(s, "desiflix"):
 			return 7
-		case strings.Contains(s, "movy"):
+		case strings.Contains(s, "movix") || strings.Contains(s, "vf"):
 			return 8
+		case strings.Contains(s, "movy"):
+			return 9
 		// movieblast CDN (spacemb.site) is offline: keep the slot but push it past unknowns
 		// so it doesn't block good sources; it auto-promotes if the CDN returns
 		case strings.Contains(s, "movieblast"):

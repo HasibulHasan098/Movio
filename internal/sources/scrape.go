@@ -2,6 +2,7 @@ package sources
 
 import (
 	"encoding/json"
+	"movio/internal/catalog"
 	"movio/internal/util"
 	"regexp"
 	"runtime/debug"
@@ -110,7 +111,7 @@ func (ps *ProviderScope) ScrapeNuvioOnly(source, typ, imdb, s, e, only string, o
 				okType = true
 			}
 		}
-		if okType && !isBlocked(sc.ID, sc.Name) && (only == "" || providerLabel(sc.ID, util.FirstNonEmpty(sc.Name, sc.ID)) == only) {
+		if okType && !isBlocked(sc.ID, sc.Name) && !catalog.DB.IsProviderDisabled(sc.ID) && (only == "" || providerLabel(sc.ID, util.FirstNonEmpty(sc.Name, sc.ID)) == only) {
 			scs = append(scs, sc)
 		}
 	}
@@ -122,9 +123,14 @@ func (ps *ProviderScope) ScrapeNuvioOnly(source, typ, imdb, s, e, only string, o
 		util.Dbg("nuvio tmdb: " + err.Error())
 		return
 	}
-	sort.SliceStable(scs, func(i, j int) bool {
-		return scraperPriority(scs[i].ID, scs[i].Name) < scraperPriority(scs[j].ID, scs[j].Name)
-	})
+	// The user's order from Settings comes first; providers not in it keep the built-in rank.
+	rank := func(sc nuvioScraper) int {
+		if r := catalog.DB.ProviderRank(sc.ID); r >= 0 {
+			return r
+		}
+		return 1000 + scraperPriority(sc.ID, sc.Name)
+	}
+	sort.SliceStable(scs, func(i, j int) bool { return rank(scs[i]) < rank(scs[j]) })
 	base := strings.TrimRight(regexp.MustCompile(`/manifest\.json.*$`).ReplaceAllString(source, ""), "/")
 	sem := make(chan struct{}, 16)
 	var wg sync.WaitGroup

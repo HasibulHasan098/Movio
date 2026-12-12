@@ -46,16 +46,36 @@ type Addon struct {
 	Name string `json:"name"`
 	URL  string `json:"url"`
 	Kind string `json:"kind,omitempty"` // "nuvio" or "" (Stremio)
+	Off  bool   `json:"off,omitempty"`  // switched off in Settings: it stays in the list but is not searched
 }
 
 // MovioRepo is the app's own curated provider manifest. Every entry in it is tested against a movie and a TV episode,
 // so it is the only repository switched on by default. Other repositories can still be added in Settings.
 const MovioRepo = "https://raw.githubusercontent.com/HasibulHasan098/Movio/refs/heads/main/manifest.json"
 
-// Default sources: one curated manifest, whose entries are all verified to return streams. Other repositories can be
-// added by hand in Settings, but they are not enabled by default.
+// Default sources: the curated manifest is on, the same community repositories as on Android are listed but off.
 var defaultSources = []Addon{
-	{"Movio Verified Providers", MovioRepo, "nuvio"},
+	{Name: "Movio Verified Providers", URL: MovioRepo, Kind: "nuvio"},
+	{Name: "Yoru's Repo", URL: "https://raw.githubusercontent.com/yoruix/nuvio-providers/refs/heads/main/manifest.json", Kind: "nuvio", Off: true},
+	{Name: "All-in-One-Nuvio", URL: "https://raw.githubusercontent.com/D3adlyRocket/All-in-One-Nuvio/refs/heads/main/manifest.json", Kind: "nuvio", Off: true},
+	{Name: "Euthopiar Providers", URL: "https://raw.githubusercontent.com/TheARCreactorGUY/Plugins/main/manifest.json", Kind: "nuvio", Off: true},
+	{Name: "Michat88 Repo", URL: "https://raw.githubusercontent.com/michat88/nuvio-providers/refs/heads/main/manifest.json", Kind: "nuvio", Off: true},
+	{Name: "Spidey's Providers", URL: "https://raw.githubusercontent.com/Abinanthankv/NuvioRepo/refs/heads/master/manifest.json", Kind: "nuvio", Off: true},
+	{Name: "Latino Providers", URL: "https://raw.githubusercontent.com/KennethJYS/Nuvio-Providers-Latino/refs/heads/main/manifest.json", Kind: "nuvio", Off: true},
+	{Name: "Saimuel Repo", URL: "https://raw.githubusercontent.com/saimuelbr/saimuel-nuvio-repo/refs/heads/main/manifest.json", Kind: "nuvio", Off: true},
+}
+
+// DefaultSources returns a copy of the built-in source list.
+func DefaultSources() []Addon { return append([]Addon(nil), defaultSources...) }
+
+// IsBuiltInRepo says whether the URL is one of the built-in repositories.
+func IsBuiltInRepo(u string) bool {
+	for _, d := range defaultSources {
+		if d.URL == u {
+			return true
+		}
+	}
+	return false
 }
 
 // EuthopiarRepo is the official provider repository of the Euthopiar app (Movy, Bingr, 4KHDHub, Net77 and more).
@@ -154,6 +174,7 @@ var DB = &Store{
 func storePath() string { return filepath.Join(util.DataDir(), "data.json") }
 
 func (s *Store) Load() {
+	s.Addons = nil // a field that is missing from an older file must not keep the pre-filled default
 	if b, err := os.ReadFile(storePath()); err == nil {
 		json.Unmarshal(b, s)
 	}
@@ -230,6 +251,48 @@ func (s *Store) Load() {
 		s.Migrated = 4
 		if !s.SourcesCustomised {
 			s.Addons = append([]Addon(nil), defaultSources...)
+		}
+	}
+	// the same default list as Android: one on, the community repositories listed and off
+	if s.Migrated < 5 {
+		s.Migrated = 5
+		if !s.SourcesCustomised {
+			s.Addons = append([]Addon(nil), defaultSources...)
+		}
+	}
+	// one plugin only: older installs could have every repository on, which made searches slow and unreliable
+	if s.Migrated < 6 {
+		s.Migrated = 6
+		kept := false
+		for i := range s.Addons {
+			if s.Addons[i].Kind != "nuvio" {
+				continue
+			}
+			if kept {
+				s.Addons[i].Off = true
+			} else {
+				s.Addons[i].Off = false
+				kept = true
+			}
+		}
+	}
+	// the app's own manifest is always in the list and is the one that starts on, as on Android
+	if s.Migrated < 7 {
+		s.Migrated = 7
+		found := false
+		for i := range s.Addons {
+			if s.Addons[i].URL == MovioRepo {
+				s.Addons[i].Kind = "nuvio"
+				found = true
+			}
+		}
+		if !found {
+			s.Addons = append([]Addon{{Name: "Movio Verified Providers", URL: MovioRepo, Kind: "nuvio"}}, s.Addons...)
+		}
+		for i := range s.Addons {
+			if s.Addons[i].Kind == "nuvio" {
+				s.Addons[i].Off = s.Addons[i].URL != MovioRepo
+			}
 		}
 	}
 }

@@ -192,6 +192,9 @@ func RefreshManifests() {
 			var wg sync.WaitGroup
 			for _, ad := range catalog.DB.AddonList() {
 				ad := ad
+				if ad.Off {
+					continue
+				}
 				wg.Add(1)
 				go func() {
 					defer wg.Done()
@@ -215,6 +218,33 @@ func RefreshManifests() {
 			time.Sleep(30 * time.Minute)
 		}
 	}()
+}
+
+// ProviderInfo is one provider of a plugin, for the Settings Sources page.
+type ProviderInfo struct {
+	ID   string
+	Name string
+}
+
+// ProvidersForRepo lists the enabled providers of one plugin manifest (in manifest order), so Settings can show
+// what a plugin contains and switch each provider on or off.
+func ProvidersForRepo(u string) []ProviderInfo {
+	mf, err := fetchManifest(u)
+	if err != nil {
+		util.Dbg("providers for repo " + u + ": " + err.Error())
+		return nil
+	}
+	out := make([]ProviderInfo, 0, len(mf.Scrapers))
+	for _, sc := range mf.Scrapers {
+		if sc.Enabled != nil && !*sc.Enabled {
+			continue
+		}
+		if isBlocked(sc.ID, sc.Name) {
+			continue
+		}
+		out = append(out, ProviderInfo{ID: strings.ToLower(sc.ID), Name: providerLabel(sc.ID, strings.TrimSpace(util.FirstNonEmpty(sc.Name, sc.ID)))})
+	}
+	return out
 }
 
 // KnownProviders returns a map of provider id -> display name for every provider

@@ -92,9 +92,13 @@ func (a *App) startPlayback(pl *PlayerState) {
 			pl.narrow = true
 			pl.searching = false
 		}
+		panelOpen := pl.panel == "sources"
 		pl.mu.Unlock()
 		if have {
 			sources.ResetEngine()
+			if panelOpen { // the list was opened during the quick search: run the full search now
+				go a.searchMore(pl)
+			}
 			a.inv()
 			return
 		}
@@ -156,6 +160,9 @@ func (a *App) searchSourcesTo(pl *PlayerState, only string, feed func([]*sources
 	var wg sync.WaitGroup
 	for _, ad := range catalog.DB.AddonList() {
 		ad := ad
+		if ad.Off {
+			continue
+		}
 		if only != "" && ad.Kind != "nuvio" {
 			continue
 		}

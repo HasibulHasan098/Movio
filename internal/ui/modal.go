@@ -18,6 +18,8 @@ type modalState struct {
 	opt     cardOpt // for the quick menu
 	text    string
 	onOK    func()
+	okLabel string
+	noLabel string
 	newName widget.Editor
 }
 
@@ -31,6 +33,14 @@ func (a *App) openModal(kind string, m catalog.Meta) {
 func (a *App) confirm(msg string, ok func()) {
 	a.mu.Lock()
 	a.modal = modalState{kind: "confirm", text: msg, onOK: ok}
+	a.mu.Unlock()
+	a.inv()
+}
+
+// confirmLabels is confirm with the two button names chosen by the caller.
+func (a *App) confirmLabels(msg, okLabel, noLabel string, ok func()) {
+	a.mu.Lock()
+	a.modal = modalState{kind: "confirm", text: msg, onOK: ok, okLabel: okLabel, noLabel: noLabel}
 	a.mu.Unlock()
 	a.inv()
 }
@@ -165,15 +175,22 @@ func (a *App) layoutModal(gtx C) {
 			if a.clk("cfno").Clicked(gtx) {
 				a.closeModal()
 			}
+			label, no := ms.okLabel, ms.noLabel
+			if label == "" {
+				label = "Delete"
+			}
+			if no == "" {
+				no = "Cancel"
+			}
 			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 				layout.Rigid(func(gtx C) D { return a.label(gtx, 18, cInk, ms.text, true, 3) }),
 				layout.Rigid(func(gtx C) D {
 					return inset(gtx, 0, 16, 0, 0, func(gtx C) D {
 						return layout.Flex{}.Layout(gtx,
 							layout.Rigid(func(gtx C) D {
-								return inset(gtx, 0, 0, 8, 0, func(gtx C) D { return a.capsule(gtx, a.clk("cfyes"), "Delete", cAcc, cInk, 40) })
+								return inset(gtx, 0, 0, 8, 0, func(gtx C) D { return a.capsule(gtx, a.clk("cfyes"), label, cAcc, cInk, 40) })
 							}),
-							layout.Rigid(func(gtx C) D { return a.capsule(gtx, a.clk("cfno"), "Cancel", cS3, cInk, 40) }))
+							layout.Rigid(func(gtx C) D { return a.capsule(gtx, a.clk("cfno"), no, cS3, cInk, 40) }))
 					})
 				}))
 		})

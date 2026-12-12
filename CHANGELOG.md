@@ -4,6 +4,23 @@ All notable changes to Movio. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [3.3.7] - 2026-12-12
+
+### Added
+- The PC Sources page matches Android: Plugins, Addons and Priority, with a switch for each plugin and each provider.
+- Movio's own verified manifest is the default source on PC, as on Android.
+
+### Changed
+- One plugin is on by default. More can be turned on; the app warns that it can be slow.
+- Only plugins and providers that are on are searched when a video starts.
+- The priority set in Settings now sets the provider search order.
+
+### Fixed
+- VidLink streams play again. Its video server rejects a Referer and a browser User-Agent; the app now sends neither.
+- StreamFlix no longer lists a made-up "(Fallback)" stream when its websocket fails.
+- The PC Sources list no longer lags when a plugin opens or closes.
+- A plugin added with an older save file could show every switch as off after a restart.
+
 ## [3.3.6] - 2026-12-12
 
 - Bingr domain updated to `bingr.ac` (new domain; old `bingr.st` was the previous one — same API, same sealed-token format). Both PC and Android patches updated.

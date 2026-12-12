@@ -236,7 +236,7 @@ func PushLocal(want func(Service) bool) (sent, pulled int, err error) {
 		keys[fmt.Sprintf("%s:%d:%d", p.Mini.ID, p.Season, p.Episode)] = k
 	}
 	synced := map[string]int64{}
-	for k, v := range catalog.DB.ProfileSynced() {
+	for k, v := range catalog.DB.Pd().Synced {
 		synced[k] = v
 	}
 	catalog.DB.Mu.Unlock()
@@ -432,7 +432,7 @@ func activities(s Service) string {
 func savedStamp(s Service) string {
 	catalog.DB.Mu.Lock()
 	defer catalog.DB.Mu.Unlock()
-	return catalog.DB.ProfileAct(s.Name())
+	return catalog.DB.Pd().Acts[s.Name()]
 }
 
 func saveStamp(s Service, v string) {

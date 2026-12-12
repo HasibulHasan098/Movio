@@ -297,6 +297,57 @@ const bingrPatch = `
 })();
 `
 
+// vidlinkPatch: VidLink's signed CDN links (bcdn.hakunaymatata.com) answer 206 to a plain request, but a Referer
+// gets 429 and a browser User-Agent gets 428. The local proxy sends the app's browser User-Agent when a stream has
+// none, so the headers are replaced: no Referer/Origin, and a plain curl User-Agent that the CDN accepts.
+const vidlinkPatch = `
+;(function () {
+  function clean(list) {
+    if (!Array.isArray(list)) return list;
+    for (var i = 0; i < list.length; i++) {
+      var s = list[i];
+      if (!s || !s.url) continue;
+      var h = s.headers && typeof s.headers === 'object' ? s.headers : {};
+      for (var k in h) {
+        var lk = String(k).toLowerCase();
+        if (lk === 'referer' || lk === 'origin' || lk === 'user-agent') delete h[k];
+      }
+      h['User-Agent'] = 'curl/8.12.1';
+      s.headers = h;
+    }
+    return list;
+  }
+  function wrap(o) {
+    return function () { return Promise.resolve(o.apply(this, arguments)).then(clean); };
+  }
+  if (typeof module !== 'undefined' && module.exports && module.exports.getStreams) module.exports.getStreams = wrap(module.exports.getStreams);
+  if (typeof globalThis !== 'undefined' && globalThis.getStreams) globalThis.getStreams = wrap(globalThis.getStreams);
+})();
+`
+
+// streamflixPatch: when its websocket fails, StreamFlix invents a link ("... (Fallback)") from the config base. That
+// file is not in the catalogue, so it never plays. Drop those made-up rows.
+const streamflixPatch = `
+;(function () {
+  function clean(list) {
+    if (!Array.isArray(list)) return list;
+    var out = [];
+    for (var i = 0; i < list.length; i++) {
+      var s = list[i];
+      if (!s) continue;
+      if (/\(fallback\)/i.test(String(s.title || ''))) continue;
+      out.push(s);
+    }
+    return out;
+  }
+  function wrap(o) {
+    return function () { return Promise.resolve(o.apply(this, arguments)).then(clean); };
+  }
+  if (typeof module !== 'undefined' && module.exports && module.exports.getStreams) module.exports.getStreams = wrap(module.exports.getStreams);
+  if (typeof globalThis !== 'undefined' && globalThis.getStreams) globalThis.getStreams = wrap(globalThis.getStreams);
+})();
+`
+
 // patchProvider appends fixes to known provider scripts.
 func patchProvider(code string) string {
 	if strings.Contains(code, "function selectNativeCandidates") && strings.Contains(code, "function fetchNativeStreams") {
@@ -304,6 +355,12 @@ func patchProvider(code string) string {
 	}
 	if strings.Contains(code, "VIDBOLT_BASE") && strings.Contains(code, "queryVidbolt") {
 		code = code + "\n" + bingrPatch
+	}
+	if strings.Contains(code, "VIDLINK_API") && strings.Contains(code, "processVidlinkResponse") {
+		code = code + "\n" + vidlinkPatch
+	}
+	if strings.Contains(code, "STREAMFLIX_API_BASE") && strings.Contains(code, "processTVStreams") {
+		code = code + "\n" + streamflixPatch
 	}
 	return code
 }

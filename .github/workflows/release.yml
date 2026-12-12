@@ -15,19 +15,15 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
-          go-version: '1.22'
+          go-version-file: go.mod
+          cache: true
 
-      - name: Build EXE
+      # build.ps1 stamps both the app and the installer with the version and copies the
+      # fresh Movio.exe into installer/payload, so the setup file always ships this build.
+      - name: Build EXE and installer
         run: |
           $version = "${{ github.ref_name }}".TrimStart('v')
-          go build -ldflags "-s -w -X main.version=$version" -o dist\Movio.exe .\cmd\movio
-        shell: pwsh
-
-      - name: Build installer
-        run: |
-          $version = "${{ github.ref_name }}".TrimStart('v')
-          go build -ldflags "-s -w -X main.version=$version" -o dist\installer.exe .\installer
-          .\dist\installer.exe --build --version $version --out dist\Movio-Setup-$version.exe
+          .\build.ps1 -Version $version
         shell: pwsh
 
       - name: Upload Windows artifacts
@@ -47,7 +43,8 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
-          go-version: '1.22'
+          go-version-file: go.mod
+          cache: true
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -58,15 +55,30 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
 
-      - name: Install gomobile
+      - name: Install NDK and gomobile
         run: |
+          yes | sdkmanager "ndk;28.2.13676358" > /dev/null
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> $GITHUB_ENV
           go install golang.org/x/mobile/cmd/gomobile@latest
+          echo "$(go env GOPATH)/bin" >> $GITHUB_PATH
           gomobile init
 
       - name: Build Android core (AAR)
         run: |
-          cd android/core
-          gomobile bind -target=android -androidapi 26 -ldflags="-s -w" -o ../app/libs/rankcore.aar .
+          # android/gocore/gomobile.mod carries x/mobile without touching the desktop's go.mod
+          cp go.mod /tmp/go.mod.orig
+          cp go.sum /tmp/go.sum.orig
+          cp android/gocore/gomobile.mod go.mod
+          cp android/gocore/gomobile.sum go.sum
+          mkdir -p android/app/libs
+          gomobile bind -target=android/arm64,android/arm -androidapi 26 -javapkg app.movio.core -ldflags="-s -w -checklinkname=0" -o android/app/libs/rankcore.aar ./mobilecore
+          cp /tmp/go.mod.orig go.mod
+          cp /tmp/go.sum.orig go.sum
+          # libc++_shared.so for both ABIs, as android/gocore/build.ps1 does on Windows
+          sys="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib"
+          mkdir -p android/app/src/main/jniLibs/arm64-v8a android/app/src/main/jniLibs/armeabi-v7a
+          cp "$sys/aarch64-linux-android/libc++_shared.so" android/app/src/main/jniLibs/arm64-v8a/
+          cp "$sys/arm-linux-androideabi/libc++_shared.so" android/app/src/main/jniLibs/armeabi-v7a/
 
       - name: Build APK
         run: |
