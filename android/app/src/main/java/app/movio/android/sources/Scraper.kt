@@ -25,6 +25,7 @@ object Scraper {
     // The same repositories the desktop uses. The phone used to ship only the first three, so it searched a smaller set of
     // providers than the PC for the same title (Michat88 alone is 30 providers and the biggest single source of direct links).
     val defaultRepos = listOf(
+        "https://raw.githubusercontent.com/HasibulHasan098/Movio/main/manifest.json",
         "https://raw.githubusercontent.com/yoruix/nuvio-providers/refs/heads/main/manifest.json",
         "https://raw.githubusercontent.com/D3adlyRocket/All-in-One-Nuvio/refs/heads/main/manifest.json",
         "https://raw.githubusercontent.com/TheARCreactorGUY/Plugins/main/manifest.json",
@@ -39,6 +40,7 @@ object Scraper {
      * (Settings > Sources), so a search loads far fewer providers; the person turns back on the ones they want.
      */
     val defaultOn = listOf(
+        "https://raw.githubusercontent.com/HasibulHasan098/Movio/main/manifest.json",
         "https://raw.githubusercontent.com/yoruix/nuvio-providers/refs/heads/main/manifest.json",
         "https://raw.githubusercontent.com/D3adlyRocket/All-in-One-Nuvio/refs/heads/main/manifest.json",
         "https://raw.githubusercontent.com/TheARCreactorGUY/Plugins/main/manifest.json",

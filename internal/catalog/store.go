@@ -50,6 +50,7 @@ type Addon struct {
 
 // Default sources: the Nuvio provider repositories.
 var defaultSources = []Addon{
+	{"Movio Goated Providers", "https://raw.githubusercontent.com/HasibulHasan098/Movio/main/manifest.json", "nuvio"},
 	{"Yoru's Repo", "https://raw.githubusercontent.com/yoruix/nuvio-providers/refs/heads/main/manifest.json", "nuvio"},
 	{"All-in-One-Nuvio", "https://raw.githubusercontent.com/D3adlyRocket/All-in-One-Nuvio/refs/heads/main/manifest.json", "nuvio"},
 	{"Euthopiar Providers", EuthopiarRepo, "nuvio"},
