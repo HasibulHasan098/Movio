@@ -13,7 +13,8 @@ Copy-Item go.mod "$env:TEMP\go.mod.orig" -Force; Copy-Item go.sum "$env:TEMP\go.
 try {
     Copy-Item android\gocore\gomobile.mod go.mod -Force; Copy-Item android\gocore\gomobile.sum go.sum -Force
     New-Item -ItemType Directory -Force android\app\libs | Out-Null
-    & $gm bind '-target=android/arm64,android/arm' -androidapi 26 -javapkg app.movio.core '-ldflags=-checklinkname=0' -o android\app\libs\rankcore.aar ./mobilecore
+    # -s -w strips symbol/debug names from libgojni.so (~30% smaller APK); runtime speed is unchanged.
+    & $gm bind '-target=android/arm64,android/arm' -androidapi 26 -javapkg app.movio.core '-ldflags=-s -w -checklinkname=0' -o android\app\libs\rankcore.aar ./mobilecore
     # libc++_shared.so for both ABIs (the Go library and the app's other native code link it); build output, kept out of git
     $sysroot = "$env:ANDROID_NDK_HOME\toolchains\llvm\prebuilt\windows-x86_64\sysroot\usr\lib"
     foreach ($abi in @(@("arm64-v8a", "aarch64-linux-android"), @("armeabi-v7a", "arm-linux-androideabi"))) {

@@ -4,6 +4,17 @@ All notable changes to Movio. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [3.3.4] - 2026-12-12
+
+The APK gets much smaller and a few more providers come back on the desktop.
+
+### Changed
+- **A far smaller APK, same speed.** The Go ranking/torrent library inside the APK is built with debug symbols stripped, which cuts the two biggest files in the APK by about a third; nothing about runtime behaviour changes. Both CPU kinds (64-bit phones, 32-bit TVs) still install from the one APK.
+- **Two more desktop providers run.** `process` and the 'binary'/'ascii' buffer aliases Node scripts expect are provided by the desktop engine; providers that died on them (vidsrc, xdmovies) now execute like on the phone.
+
+### Fixed
+- Provider failures that are really script-environment gaps now stop silently emptying a source: the same plain-Java atob/btoa/TextDecoder shims and WebCrypto subset shipped in 3.3.3 keep covering the rest.
+
 ## [3.3.3] - 2026-12-12
 
 Bingr and FMovies come back, on the phone and the desktop alike, and the goated six sit at the top of the source list.

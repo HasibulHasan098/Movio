@@ -29,6 +29,10 @@
     return __httpFetch(url,method,hs.m,body==null?'':String(body),init.redirect||'follow').then(r=>new Response(r));
   };
   g.__quiet={log(){},info(){},debug(){},warn(){},error(){}};
+  // Providers written for Node expect `process` and the 'binary'/'ascii' buffer aliases; goja's buffer rejects them,
+  // which used to kill providers like vidsrc and xdmovies outright.
+  g.process=Object.assign(g.process||{},{env:{NODE_ENV:'production'},platform:'win32',version:'v22.0.0',nextTick:function(f){Promise.resolve().then(f)}});
+  try{var _bt=g.Buffer&&g.Buffer.prototype&&g.Buffer.prototype.toString;if(_bt&&!_bt.__aliased){var orig=_bt;g.Buffer.prototype.toString=function(enc){var e=String(enc==null?'utf8':enc).toLowerCase();if(e==='binary'||e==='ascii')return orig.call(this,'latin1',arguments[1],arguments[2]);return orig.apply(this,arguments)};g.Buffer.prototype.toString.__aliased=1;}}catch(e){}
   g.__mods={};
   g.__require=function(n){
     if(n==='cheerio-without-node-native'||n==='cheerio')return __bundle['cheerio-without-node-native'];
