@@ -129,7 +129,7 @@ object Scraper {
     /** At start-up (the desktop's RefreshManifests): fetches the provider lists and every provider script into the disk cache, so a search never waits for them. */
     fun warmUp(ctx: Context, repos: List<String>) {
         CoroutineScope(Dispatchers.IO).launch {
-            kotlinx.coroutines.delay(12_000) // let Home draw and its pictures load first: nothing here is needed before Play
+            kotlinx.coroutines.delay(1_200) // Home is drawing by now: warm the providers while the person is browsing
             runCatching {
                 val mfs = repos.map { r -> async { r to manifest(r) } }.awaitAll()
                 val urls = ArrayList<String>()
@@ -147,23 +147,29 @@ object Scraper {
                 }
                 urls.map { u -> async { script(ctx, u) } }.awaitAll()
                 Log.i("Scraper", "warm-up: ${urls.size} provider scripts ready")
-                JsEngine.Pool.prewarm(ctx, 3)
+                JsEngine.Pool.prewarm(ctx, 10)
             }
         }
     }
+    // The patch assets are read from the APK once, not again for every provider on every search.
+    private val patchAssets = ConcurrentHashMap<String, String>()
+    private fun patchAsset(ctx: Context, name: String): String = patchAssets.getOrPut(name) {
+        ctx.assets.open("js/$name").bufferedReader().use { it.readText() }
+    }
+
     private fun patch(ctx: Context, code: String): String {
         var out = code
         if (out.contains("function selectNativeCandidates") && out.contains("function fetchNativeStreams")) {
-            out = out + "\n" + ctx.assets.open("js/goated_source_patchs_freekz.js").bufferedReader().use { it.readText() }
+            out = out + "\n" + patchAsset(ctx, "goated_source_patchs_freekz.js")
         }
         if (out.contains("VIDBOLT_BASE") && out.contains("queryVidbolt")) {
-            out = out + "\n" + ctx.assets.open("js/goated_source_patchs_bingr.js").bufferedReader().use { it.readText() }
+            out = out + "\n" + patchAsset(ctx, "goated_source_patchs_bingr.js")
         }
         if (out.contains("VIDLINK_API") && out.contains("processVidlinkResponse")) {
-            out = out + "\n" + ctx.assets.open("js/goated_source_patchs_vidlink.js").bufferedReader().use { it.readText() }
+            out = out + "\n" + patchAsset(ctx, "goated_source_patchs_vidlink.js")
         }
         if (out.contains("STREAMFLIX_API_BASE") && out.contains("processTVStreams")) {
-            out = out + "\n" + ctx.assets.open("js/goated_source_patchs_streamflix.js").bufferedReader().use { it.readText() }
+            out = out + "\n" + patchAsset(ctx, "goated_source_patchs_streamflix.js")
         }
         return out
     }

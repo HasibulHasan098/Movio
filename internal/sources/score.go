@@ -16,6 +16,24 @@ type scoreResult struct {
 	reason   string
 }
 
+// The patterns are compiled once: scoreStream used to compile about fifteen regexps for every stream, which made a
+// list of a hundred sources cost milliseconds of pure setup on both the desktop and the phone.
+var (
+	scResSeg      = regexp.MustCompile(`(?i)1080p|2160p`)
+	scPureEmbed   = regexp.MustCompile(`(?i)vidmoly|streamtape|filemoon|doodstream|server 1|server 2|^(auto|hls|default)$`)
+	scRange1      = regexp.MustCompile(`(?i)\bS(\d{1,2})[\s._-]*E(\d{1,3})\s*[-~]\s*E?(\d{1,3})\b`)
+	scRange2      = regexp.MustCompile(`(?i)\bE(?:pisode)?[\s._-]*(\d{1,3})\s*[-~]\s*E?(\d{1,3})\b`)
+	scRange3      = regexp.MustCompile(`(?:\b|\[)(\d{1,3})\s*[-~]\s*(\d{1,3})(?:\b|\])`)
+	scComplete    = regexp.MustCompile(`(?i)complete series|complete season|season complete|\b(?:complete|batch|full\s*season|all\s*episodes)\b`)
+	scSeasonOnly  = regexp.MustCompile(`(?i)\bS(?:eason)?\s*(\d{1,2})\b`)
+	scExplicitEp  = regexp.MustCompile(`(?i)\bE(\d{1,3})\b|\b(?:ep|episode)\s*(\d{1,3})\b`)
+	scEpNum       = regexp.MustCompile(`(?i)\b(?:ep|episode|e)[\s._-]*(\d{1,3})\b`)
+	scBracketNum  = regexp.MustCompile(`\[(\d{1,3})\]`)
+	scDashNum     = regexp.MustCompile(`\s-\s+(\d{1,3})\b`)
+	scSeasonWord  = regexp.MustCompile(`(?i)\bSeason\s*\d+\b`)
+	scEpCut       = regexp.MustCompile(`(?i)\bS\d{1,2}[\s._-]*E\d{1,3}\b|\b(?:ep|episode|e)[\s._-]*\d{1,3}\b|\s-\s+\d{1,3}\b|\[\d{1,3}\]`)
+)
+
 func Atoi(s string) int { n, _ := strconv.Atoi(s); return n }
 
 func scoreStream(h *Hints, x *Src) scoreResult {
@@ -66,7 +84,7 @@ func scoreStream(h *Hints, x *Src) scoreResult {
 	if filename == "" && x.Key != "" && !strings.HasPrefix(strings.ToLower(x.Key), "magnet:") {
 		if u, err := url.Parse(x.Key); err == nil {
 			seg := u.Path[strings.LastIndex(u.Path, "/")+1:]
-			if seg != "" && (reMedia1.MatchString(seg) || regexp.MustCompile(`(?i)1080p|2160p`).MatchString(seg)) {
+			if seg != "" && (reMedia1.MatchString(seg) || scResSeg.MatchString(seg)) {
 				filename, _ = url.PathUnescape(seg)
 			}
 		}
@@ -92,7 +110,7 @@ func scoreStream(h *Hints, x *Src) scoreResult {
 				return scoreResult{0, false, fmt.Sprintf("Episode mismatch E%d", en)}
 			}
 		}
-		pure := regexp.MustCompile(`(?i)vidmoly|streamtape|filemoon|doodstream|server 1|server 2|^(auto|hls|default)$`).MatchString(streamTitle)
+		pure := scPureEmbed.MatchString(streamTitle)
 		if pure {
 			return scoreResult{0.65, true, "Generic embed pass-through"}
 		}
@@ -115,9 +133,7 @@ func scoreStream(h *Hints, x *Src) scoreResult {
 		}
 	}
 
-	rangeRe1 := regexp.MustCompile(`(?i)\bS(\d{1,2})[\s._-]*E(\d{1,3})\s*[-~]\s*E?(\d{1,3})\b`)
-	rangeRe2 := regexp.MustCompile(`(?i)\bE(?:pisode)?[\s._-]*(\d{1,3})\s*[-~]\s*E?(\d{1,3})\b`)
-	rangeRe3 := regexp.MustCompile(`(?:\b|\[)(\d{1,3})\s*[-~]\s*(\d{1,3})(?:\b|\])`)
+	rangeRe1, rangeRe2, rangeRe3 := scRange1, scRange2, scRange3
 	isRange := false
 	if !isMovie {
 		var season, start, end int
@@ -133,13 +149,13 @@ func scoreStream(h *Hints, x *Src) scoreResult {
 			isRange = true
 		}
 	}
-	isComplete := regexp.MustCompile(`(?i)complete series|complete season|season complete|\b(?:complete|batch|full\s*season|all\s*episodes)\b`).MatchString(rel)
-	seasonOnly := regexp.MustCompile(`(?i)\bS(?:eason)?\s*(\d{1,2})\b`).FindStringSubmatch(rel)
+	isComplete := scComplete.MatchString(rel)
+	seasonOnly := scSeasonOnly.FindStringSubmatch(rel)
 	streamSeasonOnly := 0
 	if seasonOnly != nil {
 		streamSeasonOnly = Atoi(seasonOnly[1])
 	}
-	hasExplicitEp := regexp.MustCompile(`(?i)\bE(\d{1,3})\b|\b(?:ep|episode)\s*(\d{1,3})\b`).MatchString(rel)
+	hasExplicitEp := scExplicitEp.MatchString(rel)
 	isSeasonPack := !isMovie && (isComplete || (streamSeasonOnly > 0 && !hasExplicitEp)) && (h.Season == 0 || streamSeasonOnly == 0 || streamSeasonOnly == h.Season)
 
 	var streamSeason, streamEpisode int
@@ -152,15 +168,15 @@ func scoreStream(h *Hints, x *Src) scoreResult {
 	} else {
 		streamSeason = streamSeasonOnly
 		codec := map[int]bool{240: true, 360: true, 480: true, 576: true, 720: true, 1080: true, 1440: true, 2160: true, 264: true, 265: true}
-		if m := regexp.MustCompile(`(?i)\b(?:ep|episode|e)[\s._-]*(\d{1,3})\b`).FindStringSubmatch(rel); m != nil {
+		if m := scEpNum.FindStringSubmatch(rel); m != nil {
 			streamEpisode = Atoi(m[1])
-		} else if m := regexp.MustCompile(`\[(\d{1,3})\]`).FindStringSubmatch(rel); m != nil && !codec[Atoi(m[1])] && Atoi(m[1]) > 0 {
+		} else if m := scBracketNum.FindStringSubmatch(rel); m != nil && !codec[Atoi(m[1])] && Atoi(m[1]) > 0 {
 			streamEpisode = Atoi(m[1])
-		} else if m := regexp.MustCompile(`\s-\s+(\d{1,3})\b`).FindStringSubmatch(rel); m != nil {
+		} else if m := scDashNum.FindStringSubmatch(rel); m != nil {
 			streamEpisode = Atoi(m[1])
 		}
 	}
-	if isMovie && (reSE.MatchString(rel) || regexp.MustCompile(`(?i)\bSeason\s*\d+\b`).MatchString(rel) || isComplete) {
+	if isMovie && (reSE.MatchString(rel) || scSeasonWord.MatchString(rel) || isComplete) {
 		return scoreResult{0, false, "TV markers on movie"}
 	}
 	episodeBonus := 0.0
@@ -185,7 +201,7 @@ func scoreStream(h *Hints, x *Src) scoreResult {
 		}
 	}
 	rawRel := rel
-	epCut := regexp.MustCompile(`(?i)\bS\d{1,2}[\s._-]*E\d{1,3}\b|\b(?:ep|episode|e)[\s._-]*\d{1,3}\b|\s-\s+\d{1,3}\b|\[\d{1,3}\]`).FindStringIndex(rawRel)
+	epCut := scEpCut.FindStringIndex(rawRel)
 	if epCut != nil && epCut[0] > 1 {
 		rawRel = rawRel[:epCut[0]]
 	} else {

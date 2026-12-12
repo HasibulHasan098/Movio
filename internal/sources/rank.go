@@ -2,11 +2,13 @@ package sources
 
 import (
 	"fmt"
+	"movio/internal/catalog"
 	"movio/internal/proxy"
 	"movio/internal/util"
 	"regexp"
 	"sort"
 	"strings"
+	"sync"
 )
 
 // scraperPriority orders preferred providers first.
@@ -50,6 +52,62 @@ func sourcePriority(x *Src) int {
 	}
 	return scraperPriority(x.AddonNames...)
 }
+
+// userPriorityMap returns the user's priority list (provider id or shown name -> position, 0 = first).
+// The map is cached until the list changes, so ranking does not copy it for every source.
+var prioCache = struct {
+	sync.Mutex
+	key string
+	m   map[string]int
+}{}
+
+func userPriorityMap() map[string]int {
+	catalog.DB.Mu.Lock()
+	order := catalog.DB.ProviderOrder
+	key := strings.Join(order, ",")
+	catalog.DB.Mu.Unlock()
+	prioCache.Lock()
+	defer prioCache.Unlock()
+	if prioCache.key == key && prioCache.m != nil {
+		return prioCache.m
+	}
+	m := make(map[string]int, len(order)*2)
+	for i, id := range order {
+		id = strings.ToLower(strings.TrimSpace(id))
+		if id == "" {
+			continue
+		}
+		if _, seen := m[id]; !seen {
+			m[id] = i
+		}
+		if label := strings.ToLower(providerLabel(id, id)); label != id { // freekz is shown as MovieBox
+			if _, seen := m[label]; !seen {
+				m[label] = i
+			}
+		}
+	}
+	prioCache.key, prioCache.m = key, m
+	return m
+}
+
+// providerPriority is the user's position for this source, else 1000 + the built-in rank, so a provider the person
+// moved up always comes before one they did not list.
+func providerPriority(x *Src, ord map[string]int) int {
+	if len(ord) > 0 {
+		for _, v := range append([]string{x.Source}, x.AddonNames...) {
+			if i, ok := ord[strings.ToLower(strings.TrimSpace(v))]; ok {
+				return i
+			}
+		}
+		return 1000 + sourcePriority(x)
+	}
+	return sourcePriority(x)
+}
+
+var (
+	dvRe      = regexp.MustCompile(`(?i)(dovi|\bdv\b|dolby vision)`)
+	releaseDv = regexp.MustCompile(`(?i)dovi|dolby vision|\bdv\b`)
+)
 
 func ScoreSource(x *Src, pref int, failed map[string]bool) float64 {
 	score := 0.0
@@ -96,7 +154,7 @@ func ScoreSource(x *Src, pref int, failed map[string]bool) float64 {
 	h := x.QualityPx()
 	combined := strings.ToLower(x.Name + " " + x.Title)
 	remux := strings.Contains(combined, "remux")
-	dvOnly := regexp.MustCompile(`(dovi|\bdv\b|dolby vision)`).MatchString(combined) && !strings.Contains(combined, "hdr")
+	dvOnly := dvRe.MatchString(combined) && !strings.Contains(combined, "hdr")
 	gb := ParseSizeGB(x.Name, x.Title)
 	if remux && (gb > 20 || gb == 0) {
 		score -= 40
@@ -124,25 +182,27 @@ func ScoreSource(x *Src, pref int, failed map[string]bool) float64 {
 	} else {
 		score += 50
 	}
-	switch sourcePriority(x) {
-	case 0:
-		score += 350
-	case 1:
-		score += 310
-	case 2:
-		score += 280
-	case 3:
-		score += 250
-	case 4:
-		score += 220
-	case 5:
-		score += 190
-	case 6:
-		score += 160
-	case 7:
+	switch p := providerPriority(x, userPriorityMap()); {
+	case p < 9: // the user put this provider near the top: follow their order
+		score += 200 - float64(p)*15
+	case sourcePriority(x) == 0:
+		score += 150
+	case sourcePriority(x) == 1:
 		score += 130
-	case 8:
+	case sourcePriority(x) == 2:
+		score += 115
+	case sourcePriority(x) == 3:
 		score += 100
+	case sourcePriority(x) == 4:
+		score += 90
+	case sourcePriority(x) == 5:
+		score += 80
+	case sourcePriority(x) == 6:
+		score += 70
+	case sourcePriority(x) == 7:
+		score += 60
+	case sourcePriority(x) == 8:
+		score += 50
 	}
 	return score
 }
@@ -178,7 +238,7 @@ func releaseTier(t string) int {
 	switch {
 	case strings.Contains(s, "remux"):
 		return 0
-	case regexp.MustCompile(`dovi|dolby vision|\bdv\b`).MatchString(s):
+	case releaseDv.MatchString(s):
 		return 1
 	case strings.Contains(s, "hdr"):
 		return 2
@@ -324,52 +384,79 @@ func RankSources(in []*Src, pref int, hints *Hints, failed map[string]bool) []*S
 		return 3
 	}
 	isDead := func(x *Src) bool { return x.Health == "UNWATCHABLE" || failed[x.ID] }
-	sort.SliceStable(list, func(i, j int) bool {
-		a, b := list[i], list[j]
+	// Every tier is worked out once per source: the old compare function recomputed all of them (with string
+	// lower-casing and regex work) on each of the ~n·log(n) comparisons.
+	type key struct {
+		x      *Src
+		match  int
+		direct bool
+		dead   bool
+		res    float64
+		lang   int
+		pri    int
+		rel    int
+		score  float64
+		mscore float64
+		seed   int
+		name   string
+	}
+	ord := userPriorityMap()
+	keys := make([]key, len(list))
+	for i, x := range list {
+		keys[i] = key{x, matchTier(x), !x.IsTorrent(), isDead(x), resTier(x), LangTier(x),
+			providerPriority(x, ord), releaseTier(x.Name + " " + x.Title), x.score, x.MatchScore, x.Seeders, x.Name}
+	}
+	sort.SliceStable(keys, func(i, j int) bool {
+		a, b := keys[i], keys[j]
 		// 1. titles that really match come before ones that do not
-		if (matchTier(a) == 3) != (matchTier(b) == 3) {
-			return matchTier(a) != 3
+		if (a.match == 3) != (b.match == 3) {
+			return a.match != 3
 		}
 		// 2. direct links always come before torrents (a torrent needs time to find peers and buffer), however good
 		//    the torrent's match is; torrents form the bottom of the list, best-seeded first
-		if a.IsTorrent() != b.IsTorrent() {
-			return !a.IsTorrent()
+		if a.direct != b.direct {
+			return a.direct
 		}
 		// 3. working sources before dead/failed ones so failover skips broken links
-		if isDead(a) != isDead(b) {
-			return !isDead(a)
+		if a.dead != b.dead {
+			return !a.dead
 		}
-		// 4. preferred source priority: MovieBox -> Bingr -> 7Movies -> CTG -> Castle -> FMovies -> MovieBlast -> DesiFlix -> MovixVF -> Movy -> all others
-		if d := sourcePriority(a) - sourcePriority(b); d != 0 {
+		if a.match != b.match {
+			return a.match < b.match
+		}
+		if d := torrentTier(a.x) - torrentTier(b.x); d != 0 {
 			return d < 0
 		}
-		if d := matchTier(a) - matchTier(b); d != 0 {
-			return d < 0
+		// 4. picture quality first: a 360p link from a favoured provider must not sit above a 1080p link from another
+		//    provider (that is what made the list look worse from 3.3.2 on). The provider order decides inside a quality.
+		if a.res != b.res {
+			return a.res < b.res
 		}
-		if d := torrentTier(a) - torrentTier(b); d != 0 {
-			return d < 0
+		if a.lang != b.lang { // same picture quality: English or untagged audio before other dubs
+			return a.lang < b.lang
 		}
-		if d := resTier(a) - resTier(b); d != 0 {
-			return d < 0
+		if a.pri != b.pri {
+			return a.pri < b.pri
 		}
-		if d := LangTier(a) - LangTier(b); d != 0 { // same picture quality: English or untagged audio before other dubs
-			return d < 0
-		}
-		if d := releaseTier(a.Name+" "+a.Title) - releaseTier(b.Name+" "+b.Title); d != 0 {
-			return d < 0
+		if a.rel != b.rel {
+			return a.rel < b.rel
 		}
 		if a.score != b.score {
 			return a.score > b.score
 		}
-		if a.MatchScore != b.MatchScore {
-			return a.MatchScore > b.MatchScore
+		if a.mscore != b.mscore {
+			return a.mscore > b.mscore
 		}
-		if a.Seeders != b.Seeders {
-			return a.Seeders > b.Seeders
+		if a.seed != b.seed {
+			return a.seed > b.seed
 		}
-		return a.Name < b.Name
+		return a.name < b.name
 	})
-	return list
+	out := make([]*Src, len(keys))
+	for i, k := range keys {
+		out[i] = k.x
+	}
+	return out
 }
 
 // probeSrc range-probes one source (torrents use the seed count, like the web).

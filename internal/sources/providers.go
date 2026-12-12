@@ -21,9 +21,11 @@ import (
 // Real MovieBox providers from community repos (cloud-mb.xyz backend) are allowed.
 var blockedProviders = []string{"aoneroom"}
 
+var nonAlnum = regexp.MustCompile(`[^a-z0-9]+`)
+
 func isBlocked(vals ...string) bool {
 	for _, v := range vals {
-		s := strings.ToLower(regexp.MustCompile(`[^a-z0-9]+`).ReplaceAllString(v, ""))
+		s := strings.ToLower(nonAlnum.ReplaceAllString(v, ""))
 		for _, b := range blockedProviders {
 			if s != "" && strings.Contains(s, b) {
 				return true
@@ -183,38 +185,61 @@ func loadProvider(u string) error {
 	return nil
 }
 
-// RefreshManifests re-downloads every configured provider manifest in the background (they can change
-// between releases) at start and then every 30 minutes, so searches never wait for the manifest.
+// RefreshManifests downloads every enabled provider manifest and every provider script at start (and again every
+// 30 minutes), then parses them into the JS engine. This warm-up is what makes the first Play fast: the search finds
+// the lists, the scripts and the patched provider code already ready instead of downloading and parsing them.
 func RefreshManifests() {
 	go func() {
-		time.Sleep(2 * time.Second) // let the first screen load first
+		time.Sleep(300 * time.Millisecond) // let the first screen draw
 		for {
-			var wg sync.WaitGroup
+			var repos []catalog.Addon
 			for _, ad := range catalog.DB.AddonList() {
-				ad := ad
-				if ad.Off {
+				if ad.Off || ad.Kind != "nuvio" {
 					continue
 				}
+				repos = append(repos, ad)
+			}
+			var mu sync.Mutex
+			var scripts []string
+			var wg sync.WaitGroup
+			for _, r := range repos {
+				r := r
 				wg.Add(1)
 				go func() {
 					defer wg.Done()
-					mf, err := fetchManifestOpt(ad.URL, true)
+					mf, err := fetchManifestOpt(r.URL, true)
 					if err != nil {
-						util.Dbg("manifest refresh " + ad.Name + ": " + err.Error())
+						util.Dbg("manifest refresh " + r.Name + ": " + err.Error())
 						return
 					}
-					util.Dbg("manifest refreshed: " + ad.Name)
-					base := strings.TrimRight(regexp.MustCompile(`/manifest\.json.*$`).ReplaceAllString(ad.URL, ""), "/")
-					time.Sleep(8 * time.Second)
-					for _, sc := range mf.Scrapers { // fetch the provider scripts ahead of time, one at a time
+					util.Dbg("manifest refreshed: " + r.Name)
+					base := strings.TrimRight(mfPathRe.ReplaceAllString(r.URL, ""), "/")
+					var mine []string
+					for _, sc := range mf.Scrapers {
 						if sc.Enabled != nil && !*sc.Enabled || isBlocked(sc.ID, sc.Name) {
 							continue
 						}
-						fetchScript(providerURL(base, sc.Filename), 12*time.Hour)
+						mine = append(mine, providerURL(base, sc.Filename))
 					}
+					mu.Lock()
+					scripts = append(scripts, mine...)
+					mu.Unlock()
 				}()
 			}
 			wg.Wait()
+			// Download them together (the disk copy from the last run is used when it is fresh), then load each
+			// script into the engine now, so pressing Play does not wait for any of this.
+			for _, u := range scripts {
+				u := u
+				wg.Add(1)
+				go func() { defer wg.Done(); fetchScript(u, 12*time.Hour) }()
+			}
+			wg.Wait()
+			for _, u := range scripts {
+				if err := loadProvider(u); err != nil {
+					util.Dbg("provider warm-up " + u + ": " + err.Error())
+				}
+			}
 			time.Sleep(30 * time.Minute)
 		}
 	}()
@@ -245,6 +270,26 @@ func ProvidersForRepo(u string) []ProviderInfo {
 		out = append(out, ProviderInfo{ID: strings.ToLower(sc.ID), Name: providerLabel(sc.ID, strings.TrimSpace(util.FirstNonEmpty(sc.Name, sc.ID)))})
 	}
 	return out
+}
+
+// LoadAllProviders downloads every plugin manifest (switched on or off) once, so the Priority list can show every
+// provider the person knows about even before the first search. A manifest already in the cache is not fetched again.
+func LoadAllProviders() {
+	var wg sync.WaitGroup
+	for _, ad := range catalog.DB.AddonList() {
+		ad := ad
+		if ad.Kind != "nuvio" {
+			continue
+		}
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if _, err := fetchManifest(ad.URL); err != nil {
+				util.Dbg("providers for " + ad.Name + ": " + err.Error())
+			}
+		}()
+	}
+	wg.Wait()
 }
 
 // KnownProviders returns a map of provider id -> display name for every provider

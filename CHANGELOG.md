@@ -4,6 +4,18 @@ All notable changes to Movio. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [3.3.8] - 2026-12-13
+
+### Fixed
+- The source list is ordered by picture quality again. From 3.3.2 on, a 360p link from a favoured provider sat above a 1080p link from another provider. The provider order now decides between links of the same quality.
+- The priority order you set now changes the source list and the stream the player picks, not only the search order. Before, the saved list was ignored when the results were ordered.
+- The Priority tab shows every provider of every plugin when it opens. MovieBox (the freekz script) and others were missing until a search had already run.
+- Old provider IDs (for example "moviebox" and "adimoviebox") are dropped from your saved order, so only real providers are listed.
+
+### Changed
+- Providers and their scripts load in full at start, and the JS engine stays warm between searches. Second and later searches reuse the parsed providers instead of downloading and parsing them again.
+- Phone: the warm-up starts after 1.2 s instead of 12 s, and 10 JS engines stay ready instead of 3.
+- Removed the debug scripts (check_bingr.js, check_bingr2.js, check_sources.js, file) from the repository.
 ## [3.3.7] - 2026-12-12
 
 ### Added

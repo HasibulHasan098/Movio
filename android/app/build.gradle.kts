@@ -11,8 +11,8 @@ android {
         applicationId = "app.movio.android"
         minSdk = 26
         targetSdk = 35
-        versionCode = 30307
-        versionName = "3.3.7"
+        versionCode = 30308
+        versionName = "3.3.8"
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") } // 64-bit phones and 32-bit TVs both install from the one APK
     }
     buildTypes {

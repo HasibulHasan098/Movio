@@ -41,7 +41,9 @@ func TestPrioritySourceOrder(t *testing.T) {
 	}
 	out := RankSources(in, 1080, h, map[string]bool{})
 	got := ids(out)
-	want := []string{"mb", "bg", "7m", "ctg", "ca", "fm", "df", "mv", "other", "mbl"}
+	// Picture quality comes first (a 720p MovieBox link sits below every 1080p link); the priority order decides
+	// inside one quality, so Bingr still heads the 1080p rows.
+	want := []string{"bg", "7m", "ctg", "ca", "df", "mv", "mbl", "other", "mb", "fm"}
 	for i := range want {
 		if got[i] != want[i] {
 			t.Fatalf("expected order %v, got %v", want, got)

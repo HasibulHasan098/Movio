@@ -36,10 +36,14 @@ var (
 	engine     *Engine
 	engineOnce sync.Once
 	engineErr  error
+	engineAt   time.Time // when the warm engine was built (see ResetEngine)
 )
 
 func getEngine() (*Engine, error) {
-	engineOnce.Do(func() { engine, engineErr = newEngine() })
+	engineOnce.Do(func() {
+		engine, engineErr = newEngine()
+		engineAt = time.Now()
+	})
 	return engine, engineErr
 }
 

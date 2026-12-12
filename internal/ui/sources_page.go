@@ -18,7 +18,36 @@ var srcViews = struct {
 	expanded map[string]bool
 	provs    map[string][]sources.ProviderInfo
 	busy     map[string]bool
+	prioBusy bool
 }{expanded: map[string]bool{}, provs: map[string][]sources.ProviderInfo{}, busy: map[string]bool{}}
+
+// srcLoadAllProviders fills the provider list of every plugin (also the plugins that are switched off), so the
+// Priority tab lists every provider — including MovieBox, which is the freekz script — right after a restart.
+func (a *App) srcLoadAllProviders() {
+	srcViews.mu.Lock()
+	if srcViews.prioBusy {
+		srcViews.mu.Unlock()
+		return
+	}
+	srcViews.prioBusy = true
+	srcViews.mu.Unlock()
+	go func() {
+		sources.LoadAllProviders()
+		for _, ad := range catalog.DB.AddonList() {
+			if ad.Kind != "nuvio" {
+				continue
+			}
+			list := sources.ProvidersForRepo(ad.URL)
+			srcViews.mu.Lock()
+			srcViews.provs[ad.URL] = list
+			srcViews.mu.Unlock()
+		}
+		srcViews.mu.Lock()
+		srcViews.prioBusy = false
+		srcViews.mu.Unlock()
+		a.inv()
+	}()
+}
 
 func srcOpen(url string) bool {
 	srcViews.mu.Lock()
@@ -370,7 +399,8 @@ func (a *App) sourcesPage(gtx C) D {
 	priorityPanel := func(gtx C) D {
 		known := sources.KnownProviders()
 		if len(known) == 0 {
-			return note(gtx, "No providers loaded yet. Open a plugin above (or search for a title) to load them.")
+			a.srcLoadAllProviders()
+			return note(gtx, "Loading providers…")
 		}
 		catalog.DB.Mu.Lock()
 		order := append([]string(nil), catalog.DB.ProviderOrder...)

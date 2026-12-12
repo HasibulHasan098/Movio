@@ -403,17 +403,27 @@ private fun Sub(m: AppModel, p: Page, bottomPad: Dp, onBack: () -> Unit) {
                         }
                         // ---- Priority tab (merged; no separate settings page) ----
                         2 -> {
-                            val allProviders = remember { Scraper.cachedProviders.toList() }
-                            val order = remember { mutableStateListOf<String>().also { list ->
+                            val allProviders = remember { mutableStateListOf<Pair<String, String>>() }
+                            val loadingAll = remember { mutableStateOf(true) }
+                            val order = remember { mutableStateListOf<String>() }
+                            LaunchedEffect(Unit) {
+                                // every known plugin, on or off: the list shows MovieBox and the rest before any search
+                                for (r in Prefs.allRepos(ctx)) runCatching { Scraper.providersForRepo(r) }
+                                val list = Scraper.cachedProviders.toList()
+                                allProviders.clear(); allProviders.addAll(list)
+                                loadingAll.value = false
+                            }
+                            LaunchedEffect(allProviders.size) {
+                                if (allProviders.isEmpty()) return@LaunchedEffect
                                 val saved = Prefs.providerOrder(ctx)
                                 val ids = allProviders.map { it.first }
-                                list.addAll(saved.filter { it in ids })
-                                ids.filter { it !in list }.forEach { list.add(it) }
-                            }}
+                                val next = saved.filter { it in ids } + ids.filter { it !in saved }
+                                if (next != order.toList()) { order.clear(); order.addAll(next) }
+                            }
                             fun saveOrder() { Prefs.setProviderOrder(ctx, order.toList()) }
                             Text("Use the arrows to set which provider runs first. #1 is tried first.", color = C.dim, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(horizontal = SIDE, vertical = 10.dp))
                             if (allProviders.isEmpty()) {
-                                Text("No providers loaded yet. Open a plugin above (or search for a title) to load them.", color = C.dim, fontSize = 14.sp, modifier = Modifier.padding(SIDE))
+                                Text(if (loadingAll.value) "Loading providers…" else "No providers found. Check your connection.", color = C.dim, fontSize = 14.sp, modifier = Modifier.padding(SIDE))
                             } else {
                                 for (pi in order.indices) {
                                     val id = order[pi]

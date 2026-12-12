@@ -124,14 +124,27 @@ func (ps *ProviderScope) ScrapeNuvioOnly(source, typ, imdb, s, e, only string, o
 		return
 	}
 	// The user's order from Settings comes first; providers not in it keep the built-in rank.
-	rank := func(sc nuvioScraper) int {
-		if r := catalog.DB.ProviderRank(sc.ID); r >= 0 {
-			return r
+	// The rank is read once per provider: asking the store (and taking its lock) inside the sort comparison was
+	// needless work on every search.
+	order := make([]int, len(scs))
+	for i, sc := range scs {
+		r := catalog.DB.ProviderRank(sc.ID)
+		if r < 0 {
+			r = 1000 + scraperPriority(sc.ID, sc.Name)
 		}
-		return 1000 + scraperPriority(sc.ID, sc.Name)
+		order[i] = r
 	}
-	sort.SliceStable(scs, func(i, j int) bool { return rank(scs[i]) < rank(scs[j]) })
-	base := strings.TrimRight(regexp.MustCompile(`/manifest\.json.*$`).ReplaceAllString(source, ""), "/")
+	idx := make([]int, len(scs))
+	for i := range idx {
+		idx[i] = i
+	}
+	sort.SliceStable(idx, func(a, b int) bool { return order[idx[a]] < order[idx[b]] })
+	sorted := make([]nuvioScraper, len(scs))
+	for i, k := range idx {
+		sorted[i] = scs[k]
+	}
+	scs = sorted
+	base := strings.TrimRight(mfPathRe.ReplaceAllString(source, ""), "/")
 	sem := make(chan struct{}, 16)
 	var wg sync.WaitGroup
 	// Healthy providers start at once; ones that timed out or failed recently wait a moment and get less time, so
@@ -192,11 +205,21 @@ func (ps *ProviderScope) ScrapeNuvioOnly(source, typ, imdb, s, e, only string, o
 		}()
 	}
 	wg.Wait()
-	debug.FreeOSMemory()
+	// Freeing the heap here used to run before the results reached the player, which added a visible pause to every
+	// search. It now happens in the background after the batch is handed over.
+	go debug.FreeOSMemory()
 }
 
-// resetEngine frees the JS interpreter (and all loaded provider scripts) once a search is finished.
+var mfPathRe = regexp.MustCompile(`/manifest\.json.*$`)
+
+// ResetEngine runs when a search ends. It used to close the JS interpreter, so the next search (the next episode,
+// another film, opening the sources panel) downloaded nothing but parsed every provider script again, which cost
+// seconds. The warm engine is now kept for the session and rebuilt only once it is old.
 func ResetEngine() {
+	if engine == nil || time.Since(engineAt) < 30*time.Minute {
+		go debug.FreeOSMemory()
+		return
+	}
 	engineOnce = sync.Once{}
 	if engine != nil {
 		engine.loop.Stop()
@@ -205,7 +228,7 @@ func ResetEngine() {
 	nmu.Lock()
 	provCache = map[string]bool{}
 	nmu.Unlock()
-	debug.FreeOSMemory()
+	go debug.FreeOSMemory()
 }
 
 // ---- provider health: a provider that keeps failing is tried later and given less time ----
