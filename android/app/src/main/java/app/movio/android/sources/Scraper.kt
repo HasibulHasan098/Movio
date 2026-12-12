@@ -48,7 +48,9 @@ object Scraper {
     private class Scr(val id: String, val name: String, val filename: String, val types: List<String>)
     private class Manifest(val name: String, val scrapers: List<Scr>)
 
-    private val blocked = listOf("moviebox")
+    // Only the old ad-serving "moviebox" provider (aoneroom.com) is blocked; the real MovieBox providers
+    // from other repos (id="moviebox" but pointing at cloud-mb.xyz, not aoneroom) are allowed through.
+    private val blocked = listOf("aoneroom")
     private fun isBlocked(vararg v: String) = v.any { s -> val n = s.lowercase().replace(Regex("[^a-z0-9]+"), ""); n.isNotEmpty() && blocked.any { n.contains(it) } }
     private fun providerLabel(id: String, name: String) = if (id.equals("freekz", true)) "MovieBox" else name
 
@@ -173,11 +175,15 @@ object Scraper {
                 return when {
                     s.contains("moviebox") || s.contains("freekz") -> 0
                     s.contains("bingr") -> 1
-                    s.contains("movy") -> 2
+                    s.contains("7movies") -> 2
                     s.contains("ctg") -> 3
                     s.contains("castle") -> 4
                     s.contains("fmovies") -> 5
-                    else -> 6
+                    s.contains("movieblast") -> 6
+                    s.contains("desiflix") -> 7
+                    s.contains("movix") || s.contains("vf") -> 8
+                    s.contains("movy") -> 9
+                    else -> 10
                 }
             }
             entries.sortWith(compareBy<Entry> { priority(it.sc.id, it.sc.name) }.thenBy { bucket(it.sc.id) }.thenByDescending { worth(it.sc.id) })

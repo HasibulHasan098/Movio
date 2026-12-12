@@ -9,7 +9,8 @@ import (
 	"strings"
 )
 
-// scraperPriority orders preferred providers first: MovieBox -> Bingr -> Movy -> CTG -> Castle -> FMovies -> others.
+// scraperPriority orders preferred providers first.
+// Movy is kept but pushed below the rest since its API blocks non-browser clients.
 func scraperPriority(vals ...string) int {
 	for _, v := range vals {
 		s := strings.ToLower(strings.TrimSpace(v))
@@ -18,7 +19,7 @@ func scraperPriority(vals ...string) int {
 			return 0
 		case strings.Contains(s, "bingr"):
 			return 1
-		case strings.Contains(s, "movy"):
+		case strings.Contains(s, "7movies"):
 			return 2
 		case strings.Contains(s, "ctg"):
 			return 3
@@ -26,9 +27,17 @@ func scraperPriority(vals ...string) int {
 			return 4
 		case strings.Contains(s, "fmovies"):
 			return 5
+		case strings.Contains(s, "movieblast"):
+			return 6
+		case strings.Contains(s, "desiflix"):
+			return 7
+		case strings.Contains(s, "movix") || strings.Contains(s, "vf"):
+			return 8
+		case strings.Contains(s, "movy"):
+			return 9
 		}
 	}
-	return 6
+	return 10
 }
 
 func sourcePriority(x *Src) int {
@@ -115,15 +124,23 @@ func ScoreSource(x *Src, pref int, failed map[string]bool) float64 {
 	case 0:
 		score += 350
 	case 1:
-		score += 300
+		score += 310
 	case 2:
-		score += 250
+		score += 280
 	case 3:
-		score += 200
+		score += 250
 	case 4:
-		score += 150
+		score += 220
 	case 5:
+		score += 190
+	case 6:
+		score += 160
+	case 7:
+		score += 130
+	case 8:
 		score += 100
+	case 9:
+		score += 70
 	}
 	return score
 }
@@ -320,7 +337,7 @@ func RankSources(in []*Src, pref int, hints *Hints, failed map[string]bool) []*S
 		if isDead(a) != isDead(b) {
 			return !isDead(a)
 		}
-		// 4. preferred source priority: MovieBox -> Bingr -> Movy -> CTG -> Castle -> FMovies -> all others
+		// 4. preferred source priority: MovieBox -> Bingr -> 7Movies -> CTG -> Castle -> FMovies -> MovieBlast -> DesiFlix -> MovixVF -> Movy -> all others
 		if d := sourcePriority(a) - sourcePriority(b); d != 0 {
 			return d < 0
 		}

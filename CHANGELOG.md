@@ -4,6 +4,16 @@ All notable changes to Movio. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [3.3.5] - 2026-12-12
+
+MovieBox providers work again, plus MovieBlast, DesiFlix and Movix VF join the priority list.
+
+### Fixed
+- **MovieBox providers unblocked.** The Android and PC engines used to block every provider whose ID or name contained "moviebox". That killed the real MovieBox providers from Yoru's and DeadlyRocket's repos (they use cloud-mb.xyz, not the ad server). Only streams from `aoneroom.com/other/` are now blocked.
+
+### Changed
+- **Expanded priority order.** MovieBlast (rank 6), DesiFlix (rank 7) and Movix VF (rank 8) now run before all unknown providers; Movy is kept at rank 9 so its slot applies the moment its upstream API unblocks. 7Movies moves to rank 2 (it shares Bingr's engine and returns streams consistently).
+
 ## [3.3.4] - 2026-12-12
 
 The APK gets much smaller and a few more providers come back on the desktop.

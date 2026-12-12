@@ -17,7 +17,9 @@ import (
 	"time"
 )
 
-var blockedProviders = []string{"moviebox"}
+	// Only the old ad-serving provider (aoneroom.com /other/) is blocked.
+	// Real MovieBox providers from community repos (cloud-mb.xyz backend) are allowed.
+	var blockedProviders = []string{"aoneroom"}
 
 func isBlocked(vals ...string) bool {
 	for _, v := range vals {

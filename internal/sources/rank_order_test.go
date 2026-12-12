@@ -34,11 +34,14 @@ func TestPrioritySourceOrder(t *testing.T) {
 		{ID: "ctg", Name: "Inception (2010) 1080p", Title: "Inception (2010) 1080p", Quality: "1080p", URL: "http://x/ctg.m3u8", Key: "http://x/ctg.m3u8", Source: "CTGMovies"},
 		{ID: "mv", Name: "Inception (2010) 1080p", Title: "Inception (2010) 1080p", Quality: "1080p", URL: "http://x/mv.m3u8", Key: "http://x/mv.m3u8", Source: "Movy"},
 		{ID: "bg", Name: "Inception (2010) 1080p", Title: "Inception (2010) 1080p", Quality: "1080p", URL: "http://x/bg.m3u8", Key: "http://x/bg.m3u8", Source: "Bingr"},
+		{ID: "7m", Name: "Inception (2010) 1080p", Title: "Inception (2010) 1080p", Quality: "1080p", URL: "http://x/7m.m3u8", Key: "http://x/7m.m3u8", Source: "7Movies"},
 		{ID: "mb", Name: "Inception (2010) 720p", Title: "Inception (2010) 720p", Quality: "720p", URL: "http://x/mb.mp4", Key: "http://x/mb.mp4", Source: "MovieBox"},
+		{ID: "mbl", Name: "Inception (2010) 1080p", Title: "Inception (2010) 1080p", Quality: "1080p", URL: "http://x/mbl.mp4", Key: "http://x/mbl.mp4", Source: "MovieBlast"},
+		{ID: "df", Name: "Inception (2010) 1080p", Title: "Inception (2010) 1080p", Quality: "1080p", URL: "http://x/df.mp4", Key: "http://x/df.mp4", Source: "DesiFlix"},
 	}
 	out := RankSources(in, 1080, h, map[string]bool{})
 	got := ids(out)
-	want := []string{"mb", "bg", "mv", "ctg", "ca", "fm", "other"}
+	want := []string{"mb", "bg", "7m", "ctg", "ca", "fm", "mbl", "df", "mv", "other"}
 	for i := range want {
 		if got[i] != want[i] {
 			t.Fatalf("expected order %v, got %v", want, got)
