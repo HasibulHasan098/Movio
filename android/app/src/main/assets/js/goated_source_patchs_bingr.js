@@ -158,7 +158,7 @@
         var watchUrl = buildWatchUrl(origin, tmdbId, mediaType, season, episode, extraArgs);
         var pageRes = await fetchWithTimeout(watchUrl, {
           headers: { 'User-Agent': ua, 'Accept': 'text/html,application/xhtml+xml' }
-        }, 4500);
+        }, 8000);
         if (!pageRes || !pageRes.ok) continue;
         var html = await pageRes.text();
         var tokens = extractWatchTokens(html);
@@ -180,7 +180,7 @@
           (function (srvId) {
             var srcUrl = buildSourcesUrl(origin, kind, tokens.token, srvId, tmdbId, season, episode, extraArgs);
             fetches.push(
-              fetchWithTimeout(srcUrl, { headers: reqHeaders }, 4200)
+              fetchWithTimeout(srcUrl, { headers: reqHeaders }, 7000)
                 .then(function (r) { return r && r.ok ? r.text() : null; })
                 .then(function (txt) {
                   if (!txt || txt.indexOf('v1.') !== 0) return null;

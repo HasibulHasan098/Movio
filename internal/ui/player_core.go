@@ -5,6 +5,7 @@ import (
 	"movio/internal/catalog"
 	"movio/internal/sources"
 	"movio/internal/util"
+	"movio/internal/winapi"
 	"strings"
 	"sync"
 	"time"
@@ -37,6 +38,7 @@ func (pl *PlayerState) cs() *coreState {
 }
 
 func (a *App) startPlayback(pl *PlayerState) {
+	winapi.PlaybackPower(true) // Efficiency mode off while a video plays: throttled decode reads as laggy playback
 	m, err := catalog.GetMeta(pl.r.typ, pl.r.id)
 	if err == nil {
 		pl.mu.Lock()

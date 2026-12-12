@@ -183,6 +183,7 @@ func (a *App) closePlayer() {
 	if pl.child != 0 {
 		winapi.DestroyChild(pl.child)
 	}
+	winapi.PlaybackPower(false)
 	if pl.full {
 		winapi.SetFullscreen(a.hwnd, false)
 	}

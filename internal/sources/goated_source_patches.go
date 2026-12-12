@@ -238,13 +238,14 @@ const bingrPatch = `
         var watchUrl = buildWatchUrl(origin, tmdbId, mediaType, season, episode, extraArgs);
         var pageRes = await fetchWithTimeout(watchUrl, {
           headers: { 'User-Agent': ua, 'Accept': 'text/html,application/xhtml+xml' }
-        }, 4500);
-        if (!pageRes || !pageRes.ok) continue;
+        }, 8000);
+        if (!pageRes || !pageRes.ok) { globalThis.__bingrDiag = 'page not ok ' + origin + ' ' + (pageRes && pageRes.status); continue; }
         var html = await pageRes.text();
         var tokens = extractWatchTokens(html);
-        if (!tokens) continue;
+        if (!tokens) { globalThis.__bingrDiag = 'no tokens in page ' + origin + ' len ' + html.length; continue; }
 
         var initial = unseal(tokens.sealed);
+        globalThis.__bingrDiag = 'unsealed ok ' + origin;
         var seenUrls = {};
         var allStreams = [];
         var subMap = {};
@@ -260,7 +261,7 @@ const bingrPatch = `
           (function (srvId) {
             var srcUrl = buildSourcesUrl(origin, kind, tokens.token, srvId, tmdbId, season, episode, extraArgs);
             fetches.push(
-              fetchWithTimeout(srcUrl, { headers: reqHeaders }, 4200)
+              fetchWithTimeout(srcUrl, { headers: reqHeaders }, 7000)
                 .then(function (r) { return r && r.ok ? r.text() : null; })
                 .then(function (txt) {
                   if (!txt || txt.indexOf('v1.') !== 0) return null;
@@ -282,8 +283,11 @@ const bingrPatch = `
           for (var k = 0; k < allStreams.length; k++) allStreams[k].subtitles = subsList;
         }
         if (allStreams.length > 0) return allStreams;
-      } catch (err) {}
+        globalThis.__bingrDiag = 'zero streams from ' + origin;
+      } catch (err) { globalThis.__bingrDiag = 'origin error ' + origin + ': ' + String(err && err.message || err); }
     }
+    var d = String(globalThis.__bingrDiag || '');
+    if (d && d.indexOf('zero streams') !== 0) throw new Error('bingr-patch: ' + d); // a real failure surfaces as a provider error
     return [];
   };
 

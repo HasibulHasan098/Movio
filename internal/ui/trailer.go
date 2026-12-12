@@ -108,6 +108,7 @@ func (a *App) openTrailer(ytID, title string) {
 		}
 		t.child, t.p = child, p
 		t.mu.Unlock()
+		winapi.PlaybackPower(true) // trailers decode with the same mpv path: full power while one plays
 		winapi.SetChildVisible(child, false)
 		// googlevideo answers 403 unless the request carries the same (Android) client identity: go through our proxy
 		ytUA := youtube.IOSClient.UserAgent
@@ -153,6 +154,7 @@ func (a *App) closeTrailer() {
 	t.mu.Unlock()
 	if p != nil {
 		p.Destroy()
+		winapi.PlaybackPower(false)
 	}
 	if child != 0 {
 		winapi.DestroyChild(child)

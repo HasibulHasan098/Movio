@@ -320,7 +320,7 @@ func RankSources(in []*Src, pref int, hints *Hints, failed map[string]bool) []*S
 		if isDead(a) != isDead(b) {
 			return !isDead(a)
 		}
-		// 4. preferred source priority: MovieBox -> Bingr -> FMovies -> all others
+		// 4. preferred source priority: MovieBox -> Bingr -> Movy -> CTG -> Castle -> FMovies -> all others
 		if d := sourcePriority(a) - sourcePriority(b); d != 0 {
 			return d < 0
 		}

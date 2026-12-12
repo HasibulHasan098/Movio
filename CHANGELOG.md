@@ -4,6 +4,22 @@ All notable changes to Movio. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [3.3.3] - 2026-12-12
+
+Bingr and FMovies come back, on the phone and the desktop alike, and the goated six sit at the top of the source list.
+
+### Fixed
+- **Bingr streams return again.** The desktop engine's `atob` shim used an encoding its buffer rejects ("Unknown encoding: binary"), so Bingr's payload unseal — and every provider touching that shim — silently returned nothing. The shim is now plain JavaScript. The Bingr patch also gets more time per request (8 s page, 7 s API), which the slower mobile network needs.
+- **FMovies streams return on the desktop.** Its Vidnest/Vidrock backends decrypt links with WebCrypto (`crypto.subtle`); the desktop engine had none, so the provider came back empty while the phone worked. The desktop prelude now carries the same SHA-256 / AES-GCM subset the phone ships.
+- **Slow provider CDNs no longer stall.** The scraper's HTTP client stopped forcing HTTP/2: vidly.pro, promox.vidnest.fun and api.videasy.net hang on h2 ("timeout awaiting response headers") while HTTP/1.1 answers, which is why Bingr and FMovies links vanished. A real Bingr patch failure now surfaces as a provider error instead of an empty list.
+- 7Movies (the same Vidbolt engine as Bingr) returns streams again for the same reasons.
+
+### Changed
+- **Smoother playback.** Windows stops forcing "Efficiency mode" (power throttling plus a below-normal priority) while a video or trailer plays; throttled decode is what made playback feel laggy, and the power saving returns as soon as the player closes. The Android player now renders through a SurfaceView instead of a TextureView even with the glass look on, so video frames are composited by the display hardware instead of the UI thread.
+
+### Known
+- Movy's own API (`api.wecollege.net/seed`) currently answers 403 to any non-browser client, so Movy returns no streams on both platforms until that upstream block lifts; its priority slot stays and applies the moment it answers.
+
 ## [3.3.2] - 2026-12-12
 
 The six proven-best sources are now tried and ranked before every other provider, on Windows and Android alike: MovieBox, Bingr, Movy, CTG, Castle and FMovies (in that order), so their links arrive first and head the source list.

@@ -37,6 +37,7 @@ func FocusWindow(hwnd uintptr)                      {}
 func SetFullscreen(hwnd uintptr, want bool)         {}
 func SetMaximized(hwnd uintptr, want bool)          {}
 func EnableEfficiencyMode()                         {}
+func PlaybackPower(on bool)                         {}
 func PipPlace(hwnd uintptr, margin int)             {}
 func PipSave(hwnd uintptr)                          {}
 func PipRestore(hwnd uintptr) (w, h int)            { return 0, 0 }

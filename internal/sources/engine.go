@@ -84,7 +84,8 @@ func newEngine() (*Engine, error) {
 var scrapeClient = &http.Client{Transport: &http.Transport{
 	Proxy:                 http.ProxyFromEnvironment,
 	DialContext:           util.DialContext,
-	ForceAttemptHTTP2:     true,
+	// No ForceAttemptHTTP2: several provider CDNs (vidly.pro, promox.vidnest.fun, api.videasy.net) stall on h2
+	// with "timeout awaiting response headers" while HTTP/1.1 answers fine, which emptied Bingr and FMovies.
 	TLSClientConfig:       &tls.Config{MinVersion: tls.VersionTLS12},
 	ResponseHeaderTimeout: 20 * time.Second,
 	MaxIdleConnsPerHost:   16,
