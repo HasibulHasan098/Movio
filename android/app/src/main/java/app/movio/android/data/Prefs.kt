@@ -45,4 +45,20 @@ object Prefs {
     fun setLast(c: Context, src: String, lang: String) = sp(c).edit().putString("lastSource", src).putString("lastLang", lang).apply()
     fun hits(c: Context): Map<String, Int> = runCatching { org.json.JSONObject(sp(c).getString("hits", "{}")).let { o -> o.keys().asSequence().associateWith { o.getInt(it) } } }.getOrDefault(emptyMap())
     fun addHit(c: Context, src: String, n: Int) { if (src.isEmpty()) return; val h = hits(c).toMutableMap(); h[src] = (h[src] ?: 0) + n; sp(c).edit().putString("hits", org.json.JSONObject(h as Map<*, *>).toString()).apply() }
+
+    // --- Provider management (per-provider on/off + user-defined priority order) ---
+
+    /** Provider IDs the user switched off. Empty = all on. */
+    fun offProviders(c: Context): Set<String> {
+        val s = sp(c).getString("provOff", null) ?: return emptySet()
+        return runCatching { JSONArray(s).let { a -> List(a.length()) { a.getString(it) }.toSet() } }.getOrDefault(emptySet())
+    }
+    fun setOffProviders(c: Context, off: Set<String>) = sp(c).edit().putString("provOff", JSONArray(off.toList()).toString()).apply()
+
+    /** User-defined order: a list of provider IDs from top priority to lowest. IDs not in the list get default priority. */
+    fun providerOrder(c: Context): List<String> {
+        val s = sp(c).getString("provOrder", null) ?: return emptyList()
+        return runCatching { JSONArray(s).let { a -> List(a.length()) { a.getString(it) } } }.getOrDefault(emptyList())
+    }
+    fun setProviderOrder(c: Context, order: List<String>) = sp(c).edit().putString("provOrder", JSONArray(order).toString()).apply()
 }

@@ -102,10 +102,17 @@ object Scraper {
             runCatching {
                 val mfs = repos.map { r -> async { r to manifest(r) } }.awaitAll()
                 val urls = ArrayList<String>()
+                val seen = HashSet<String>()
                 for ((repo, mf) in mfs) {
                     if (mf == null) continue
                     val base = repo.replace(Regex("/manifest\\.json.*$"), "").trimEnd('/')
-                    for (sc in mf.scrapers) urls.add(base + "/" + sc.filename.trimStart('/'))
+                    for (sc in mf.scrapers) {
+                        urls.add(base + "/" + sc.filename.trimStart('/'))
+                        val key = sc.id.lowercase()
+                        if (!isBlocked(sc.id, sc.name) && seen.add(key)) {
+                            cachedProviders.add(sc.id to providerLabel(sc.id, sc.name.ifEmpty { sc.id }))
+                        }
+                    }
                 }
                 urls.map { u -> async { script(ctx, u) } }.awaitAll()
                 Log.i("Scraper", "warm-up: ${urls.size} provider scripts ready")
@@ -134,6 +141,9 @@ object Scraper {
     private fun degraded(id: String): Boolean = fails[id]?.let { it.first >= 2 && System.currentTimeMillis() - it.second < 600_000 } ?: false
 
     private fun isAd(u: String) = u.lowercase().contains("aoneroom.com/other/")
+
+    /** Provider id → display name, filled by warmUp. Settings reads this for the Manage Providers UI. */
+    val cachedProviders = java.util.concurrent.CopyOnWriteArrayList<Pair<String, String>>() // id to label
 
     /**
      * Runs every enabled provider of every repo for one title and calls [onBatch] with each provider's streams as they arrive.
@@ -170,7 +180,15 @@ object Scraper {
                 worth(id) > 0f -> 0
                 else -> 2
             }
-            fun priority(id: String, name: String): Int {
+            val userOff = app.movio.android.data.Prefs.offProviders(ctx)
+            val userOrder = app.movio.android.data.Prefs.providerOrder(ctx).map { it.lowercase() }
+            // remove providers the user disabled
+            entries.removeAll { e ->
+                val key = e.sc.id.lowercase()
+                val lbl = providerLabel(e.sc.id, e.sc.name).lowercase()
+                userOff.any { it.lowercase() == key || it.lowercase() == lbl }
+            }
+            fun builtinPriority(id: String, name: String): Int {
                 val s = (id + " " + name).lowercase()
                 return when {
                     s.contains("moviebox") || s.contains("freekz") -> 0
@@ -182,10 +200,15 @@ object Scraper {
                     s.contains("desiflix") -> 6
                     s.contains("movix") || s.contains("vf") -> 7
                     s.contains("movy") -> 8
-                    // movieblast CDN (spacemb.site) is offline: auto-promotes if CDN comes back
-                    s.contains("movieblast") -> 11
+                    s.contains("movieblast") -> 11 // CDN offline; auto-recovers
                     else -> 10
                 }
+            }
+            fun priority(id: String, name: String): Int {
+                val key = id.lowercase()
+                val lbl = providerLabel(id, name).lowercase()
+                val ui = userOrder.indexOfFirst { it == key || it == lbl }
+                return if (ui >= 0) ui else userOrder.size + builtinPriority(id, name)
             }
             entries.sortWith(compareBy<Entry> { priority(it.sc.id, it.sc.name) }.thenBy { bucket(it.sc.id) }.thenByDescending { worth(it.sc.id) })
             // each provider gets an engine of its own: a script that leaves a promise rejected (which the desktop engine shrugs off)

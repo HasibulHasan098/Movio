@@ -29,6 +29,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -337,6 +338,54 @@ private fun Sub(m: AppModel, p: Page, bottomPad: Dp, onBack: () -> Unit) {
                         Pill("Add", true) {
                             val d = adDraft.trim().replace("stremio://", "https://")
                             if (d.startsWith("http") && addons.none { it.second == d }) adScope.launch(Dispatchers.Main) { val n = Scraper.addonName(d); addons.add(n to d); Prefs.setAddons(ctx, addons.toList()); adDraft = "" }
+                        }
+                    }
+                    // --- Manage Providers ---
+                    val allProviders = remember { Scraper.cachedProviders.toList() }
+                    if (allProviders.isNotEmpty()) {
+                        val offProv = remember { mutableStateListOf<String>().also { it.addAll(Prefs.offProviders(ctx)) } }
+                        val order = remember { mutableStateListOf<String>().also { list ->
+                            val saved = Prefs.providerOrder(ctx)
+                            val ids = allProviders.map { it.first }
+                            list.addAll(saved.filter { it in ids })
+                            ids.filter { it !in list }.forEach { list.add(it) }
+                        }}
+                        fun saveProv() {
+                            Prefs.setOffProviders(ctx, offProv.toSet())
+                            Prefs.setProviderOrder(ctx, order.toList())
+                        }
+                        Section("Providers")
+                        Text("Turn individual providers on or off. Drag ↑↓ to change which runs first.", color = C.dim, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(horizontal = SIDE, vertical = 6.dp))
+                        for (i in order.indices) {
+                            val id = order[i]
+                            val label = allProviders.firstOrNull { it.first == id }?.second ?: id
+                            val isOff = id in offProv
+                            Row(Modifier.fillMaxWidth().padding(horizontal = SIDE, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                                // rank badge
+                                Box(Modifier.size(28.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp)).background(if (isOff) C.surface2 else C.accent), contentAlignment = Alignment.Center) {
+                                    Text(if (isOff) "–" else "${i + 1}", color = C.ink, fontSize = 11.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                                }
+                                Spacer(Modifier.width(10.dp))
+                                Text(label, color = if (isOff) C.dim else C.ink, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                                // move up
+                                if (i > 0) {
+                                    Tap(Modifier.size(36.dp), { order.add(i - 1, order.removeAt(i)); saveProv() }) {
+                                        Box(Modifier.size(36.dp), contentAlignment = Alignment.Center) { Ico("arrow-up", 18.dp, C.dim) }
+                                    }
+                                } else { Spacer(Modifier.width(36.dp)) }
+                                // move down
+                                if (i < order.size - 1) {
+                                    Tap(Modifier.size(36.dp), { order.add(i + 1, order.removeAt(i)); saveProv() }) {
+                                        Box(Modifier.size(36.dp), contentAlignment = Alignment.Center) { Ico("arrow-down", 18.dp, C.dim) }
+                                    }
+                                } else { Spacer(Modifier.width(36.dp)) }
+                                // toggle
+                                androidx.compose.material3.Switch(checked = !isOff, onCheckedChange = { on ->
+                                    if (on) offProv.remove(id) else if (id !in offProv) offProv.add(id)
+                                    saveProv()
+                                }, modifier = Modifier.padding(start = 8.dp))
+                            }
+                            Hairline()
                         }
                     }
                 }
