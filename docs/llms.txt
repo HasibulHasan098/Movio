@@ -8,9 +8,9 @@ Key facts:
 - Install: Windows: one per-user installer (Movio-Setup), no administrator rights. Android: download the Movio APK from the latest release. The installer is not code-signed, so Windows SmartScreen may ask for confirmation.
 - Content: Movio hosts no media. It plays from sources the user enables: Nuvio provider repositories and Stremio addons. It is not affiliated with Stremio, Nuvio or Netflix.
 - Player: embedded libmpv with hardware decoding on Windows, Media3 ExoPlayer on Android; audio and subtitle tracks, OpenSubtitles, picture-in-picture, fullscreen.
-- Torrent cache: kept at or below 1 GB, oldest watched pieces deleted as you watch, removed when playback stops and when the app closes.
+- Torrent cache: on Windows kept at or below 1 GB (oldest watched pieces deleted as you watch), removed when playback stops and when the app closes; on Android a native engine downloads into the app cache (up to 3 GB).
 - Updates: checks GitHub releases at launch and offers a one-click update.
-- Windows app: Go with the Gio UI toolkit, about 35 MB of memory on the home page. Android app: Kotlin with Jetpack Compose, sharing the Go ranking and torrent code through gomobile.
+- Windows app: Go with the Gio UI toolkit, about 35 MB of memory on the home page. Android app: Kotlin with Jetpack Compose, ranking sources with the same rules as the desktop and playing torrents through a native engine.
 
 ## Pages
 - [Website](https://hasibulhasan098.github.io/Movio/): overview, screenshots, FAQ

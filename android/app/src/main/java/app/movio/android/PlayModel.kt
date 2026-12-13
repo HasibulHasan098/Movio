@@ -1,7 +1,5 @@
 package app.movio.android
 import app.movio.android.sources.ResponseFixDataSource
-import app.movio.core.mobilecore.Mobilecore
-import org.json.JSONObject
 
 import android.app.Application
 import android.os.SystemClock
@@ -224,17 +222,11 @@ class PlayModel(
         status = "Searching sources..."
         searching = true
         if (useEpCache()) return // the next-episode prefetch already found and tested this episode's sources
-        if (wantSrc.isNotEmpty()) { // the source that worked last time answers alone first: no need to search every server
-            searchSources(wantSrc)
-            if (ranked.any { it.source == wantSrc && !it.isTorrent }) { // a torrent cannot start a film quickly: without a direct stream the remembered provider is no shortcut
-                narrow = true; searching = false
-                // the remembered source answered alone so the film can start at once; every other provider is searched in the background, without waiting for the Sources panel
-                scope.launch { delay(2500); searchMore() }
-                return
-            }
-        }
-        // the remembered provider gave nothing direct (a torrent-only one like Torrentio cannot start a film quickly): do not hold the pick back waiting for it
-        wantSrc = ""; wantLang = ""
+        // Every provider is asked together. Asking the remembered provider alone first delayed the whole list by its
+        // own time before the others were even started: 7Movies takes 10 s and often comes back empty, so the sources
+        // panel sat at one provider for 10-25 s. The remembered provider still decides the first pick (wantSrc in
+        // tryFastStart), so a fast answer starts the film just as early, and the other providers arrive in the same
+        // seconds instead of much later.
         moreRan = true
         searchSources("")
         finishSearch()
@@ -315,7 +307,7 @@ class PlayModel(
         if (!started) {
             status = "Checking the fastest sources..."
             scope.launch { probeTop(top, 8, 6); probeRest(top) }
-            scope.launch { delay(1200); tryFastStart() }
+            scope.launch { delay(450); tryFastStart() } // short readiness window: start on the first prime source
             scope.launch { applyNetworkQuality() }
             return
         }
@@ -341,7 +333,7 @@ class PlayModel(
                     val start = playbackAt == 0L && !explicit && x.ok &&
                         (if (ranked.firstOrNull() === x) x.primeFirst else x.primeRest) && pool.any { it === x } &&
                         (langOK(pool, x) || (wantLang.isNotEmpty() && x.source == wantSrc && x.lang.equals(wantLang, true))) &&
-                        (wantSrc.isEmpty() || x.source == wantSrc || !searching || SystemClock.elapsedRealtime() - openedAt > 9000)
+                        (wantSrc.isEmpty() || x.source == wantSrc || !searching || SystemClock.elapsedRealtime() - openedAt > 4000)
                     if (start) beginPlayback(x)
                 }
             }.awaitAll()
@@ -379,9 +371,12 @@ class PlayModel(
         if (closed || playbackAt != 0L || explicit || ranked.isEmpty()) return
         val alive = autoPool()
         val confirmed = alive.filter { it.probed && it.ok }
-        // like the PC: start on a source that has answered a real test; only after 5 s settle for an untested one
-        if (confirmed.isEmpty() && searching && SystemClock.elapsedRealtime() - openedAt < 5000) { scope.launch { delay(300); tryFastStart() }; return }
-        var pool = if (confirmed.isNotEmpty()) confirmed else alive
+        // Fast start: a prime source starts at once, without waiting for its test (a 0 ms start).
+        // The background test keeps running; a bad link fails over. When no prime source exists, wait up to 5 s for a
+        // source that has answered a real test.
+        val prime = alive.filter { it.primeFirst && it.matchScore >= 0.65 }
+        if (confirmed.isEmpty() && prime.isEmpty() && searching && SystemClock.elapsedRealtime() - openedAt < 5000) { scope.launch { delay(300); tryFastStart() }; return }
+        var pool = when { confirmed.isNotEmpty() -> confirmed; prime.isNotEmpty() -> prime; else -> alive }
         if (wantSrc.isNotEmpty()) {
             val same = pool.filter { it.source == wantSrc }
             if (same.isNotEmpty()) {
@@ -390,7 +385,7 @@ class PlayModel(
                     val lg = same.filter { it.lang.equals(wantLang, true) }
                     if (lg.isNotEmpty()) { pool = lg; langPicked = true }
                 }
-            } else if (searching && SystemClock.elapsedRealtime() - openedAt < 9000) {
+            } else if (searching && SystemClock.elapsedRealtime() - openedAt < 4000) {
                 // the provider of the previous episode has not answered yet: give it a moment instead of jumping elsewhere
                 scope.launch { delay(500); tryFastStart() }
                 return
@@ -435,27 +430,19 @@ class PlayModel(
         curID = x.id
         current = x
         status = "Opening ${x.name} - ${x.label()}"
-        if (x.isTorrent) { // the Go engine adds the magnet and serves the file over loopback HTTP; the player then plays that address
-            status = "Connecting to peers..."
-            val season0 = if (meta.type == "movie") 0 else season
-            watchJob?.cancel()
-            watchJob = scope.launch {
-                val stats = launch {
-                    while (true) {
-                        delay(1000)
-                        val s = withContext(Dispatchers.IO) { runCatching { Mobilecore.torrentStats() }.getOrDefault("") }
-                        if (s.isNotEmpty() && !closed && gen == g && status.isNotEmpty()) status = s
-                    }
+        if (x.isTorrent) {
+            // A torrent has no direct link: start it, then play the local address it serves.
+            status = "Starting the torrent..."
+            val magnet = x.magnet.ifEmpty { if (x.url.startsWith("magnet:")) x.url else "magnet:?xt=urn:btih:${x.infoHash}" }
+            scope.launch {
+                try {
+                    val url = TorrentEngine.start(app, magnet, x.fileIdx, x.title.ifEmpty { x.name })
+                    if (closed || gen != g) { TorrentEngine.stop(); return@launch }
+                    if (status == "Starting the torrent...") status = ""
+                    openUrl(x, url, atMs, g)
+                } catch (t: Throwable) {
+                    fail(x, g, "Torrent did not start: ${t.message ?: "no peers"}")
                 }
-                val res = withContext(Dispatchers.IO) {
-                    runCatching { JSONObject(Mobilecore.torrentStart(x.infoHash, (x.fileIdx ?: -1).toLong(), season0.toLong(), episode.toLong())) }
-                }
-                stats.cancel()
-                if (closed || gen != g) return@launch
-                val o = res.getOrNull()
-                val url = o?.optString("url").orEmpty()
-                if (url.isEmpty()) { fail(x, g, o?.optString("err")?.ifEmpty { null } ?: "The torrent could not be opened"); return@launch }
-                openUrl(x, url, atMs, g)
             }
             return
         }
@@ -666,7 +653,7 @@ class PlayModel(
         }
         closed = true
         progressJob?.cancel(); searchJob?.cancel(); watchJob?.cancel()
+        scope.launch { TorrentEngine.stop() }
         player.release()
-        if (current?.isTorrent == true || ranked.any { it.isTorrent }) Thread { runCatching { Mobilecore.torrentStop() } }.start() // drop the swarm and delete the downloaded data
     }
 }

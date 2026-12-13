@@ -225,7 +225,7 @@ var (
 	bigSem   = make(chan struct{}, 3) // banners get their own lane so a page of posters never holds them up
 )
 
-// PosterURL is the picture for a poster card. TMDB's own poster (what Euthopiar shows) is sharper than metahub's
+// PosterURL is the picture for a poster card. TMDB's own poster is sharper than metahub's
 // "small" one (a 23 KB webp), so it wins whenever the catalog knows it; otherwise metahub's "medium" JPEG is used.
 func PosterURL(id, fallback string) string {
 	if strings.Contains(fallback, "image.tmdb.org/t/p/") {
@@ -243,7 +243,7 @@ func PosterURL(id, fallback string) string {
 	return fallback
 }
 
-// PosterHD is the picture for the big poster cards: TMDB's w780 poster (what Euthopiar shows), or metahub's large JPEG
+// PosterHD is the picture for the big poster cards: TMDB's w780 poster, or metahub's large JPEG
 // when the catalog has no TMDB poster. Small uses (search rows, hero thumbnails) stay on PosterURL.
 func PosterHD(id, fallback string) string {
 	if strings.Contains(fallback, "image.tmdb.org/t/p/") {

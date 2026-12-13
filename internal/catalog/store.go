@@ -50,15 +50,22 @@ type Addon struct {
 }
 
 // MovioRepo is the app's own curated provider manifest. Every entry in it is tested against a movie and a TV episode,
-// so it is the only repository switched on by default. Other repositories can still be added in Settings.
+// so it starts switched on, together with the two large community packs below; every other repository is listed but
+// off. Other repositories can still be added in Settings.
 const MovioRepo = "https://raw.githubusercontent.com/HasibulHasan098/Movio/refs/heads/main/manifest.json"
 
-// Default sources: the curated manifest is on, the same community repositories as on Android are listed but off.
+// Community repositories that start on next to the curated manifest, matching the Android app.
+const (
+	YoruixRepo   = "https://raw.githubusercontent.com/yoruix/nuvio-providers/refs/heads/main/manifest.json"
+	AllInOneRepo = "https://raw.githubusercontent.com/D3adlyRocket/All-in-One-Nuvio/refs/heads/main/manifest.json"
+)
+
+// Default sources: the curated manifest and the two community packs are on; the rest are listed but off.
 var defaultSources = []Addon{
 	{Name: "Movio Verified Providers", URL: MovioRepo, Kind: "nuvio"},
-	{Name: "Yoru's Repo", URL: "https://raw.githubusercontent.com/yoruix/nuvio-providers/refs/heads/main/manifest.json", Kind: "nuvio", Off: true},
-	{Name: "All-in-One-Nuvio", URL: "https://raw.githubusercontent.com/D3adlyRocket/All-in-One-Nuvio/refs/heads/main/manifest.json", Kind: "nuvio", Off: true},
-	{Name: "Euthopiar Providers", URL: "https://raw.githubusercontent.com/TheARCreactorGUY/Plugins/main/manifest.json", Kind: "nuvio", Off: true},
+	{Name: "Yoru's Repo", URL: YoruixRepo, Kind: "nuvio"},
+	{Name: "All-in-One-Nuvio", URL: AllInOneRepo, Kind: "nuvio"},
+	{Name: "Providers", URL: "https://raw.githubusercontent.com/TheARCreactorGUY/Plugins/main/manifest.json", Kind: "nuvio", Off: true},
 	{Name: "Michat88 Repo", URL: "https://raw.githubusercontent.com/michat88/nuvio-providers/refs/heads/main/manifest.json", Kind: "nuvio", Off: true},
 	{Name: "Spidey's Providers", URL: "https://raw.githubusercontent.com/Abinanthankv/NuvioRepo/refs/heads/master/manifest.json", Kind: "nuvio", Off: true},
 	{Name: "Latino Providers", URL: "https://raw.githubusercontent.com/KennethJYS/Nuvio-Providers-Latino/refs/heads/main/manifest.json", Kind: "nuvio", Off: true},
@@ -78,8 +85,8 @@ func IsBuiltInRepo(u string) bool {
 	return false
 }
 
-// EuthopiarRepo is the official provider repository of the Euthopiar app (Movy, Bingr, 4KHDHub, Net77 and more).
-const EuthopiarRepo = "https://raw.githubusercontent.com/TheARCreactorGUY/Plugins/main/manifest.json"
+// PluginsRepo is the community provider repository by TheARCreactorGUY (Movy, Bingr, 4KHDHub, Net77 and more).
+const PluginsRepo = "https://raw.githubusercontent.com/TheARCreactorGUY/Plugins/main/manifest.json"
 
 // ProfileData is everything saved per profile (like the web's per-profile localStorage).
 type ProfileData struct {
@@ -292,6 +299,19 @@ func (s *Store) Load() {
 		for i := range s.Addons {
 			if s.Addons[i].Kind == "nuvio" {
 				s.Addons[i].Off = s.Addons[i].URL != MovioRepo
+			}
+		}
+	}
+	// the same three default repositories as Android: the curated manifest and the two large community packs. A list
+	// the person edited by hand is never touched.
+	if s.Migrated < 8 {
+		s.Migrated = 8
+		if !s.SourcesCustomised {
+			on := map[string]bool{MovioRepo: true, YoruixRepo: true, AllInOneRepo: true}
+			for i := range s.Addons {
+				if s.Addons[i].Kind == "nuvio" {
+					s.Addons[i].Off = !on[s.Addons[i].URL]
+				}
 			}
 		}
 	}

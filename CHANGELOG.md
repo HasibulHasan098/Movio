@@ -4,6 +4,19 @@ All notable changes to Movio. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [3.4.0] - 2026-12-13
+
+### Added
+- Torrent sources play on Android again. A native torrent engine (Nuvio Engine, GPL-3.0) downloads the file and serves it on a local address; the player opens it like any link. The Android app is now GPL-3.0 (see `android/LICENSE`).
+- Yoru's repo and All-in-One-Nuvio are on by default, next to the built-in verified manifest, on both Windows and Android. A fresh search now covers about 107 providers.
+
+### Changed
+- Faster start: the player starts the first good source after a 450 ms collection window, without waiting for its link test. The test keeps running and a bad link fails over.
+- Providers run ten at a time on low priority threads. Proven providers start at once, untried ones 150 ms later, known-empty ones 400 ms later. A provider that fails twice gets a shorter timeout.
+
+### Removed
+- The Go ranking bridge and all Go native code on Android. Ranking is Kotlin now, so the APK lost about 79 MB of native libraries.
+
 ## [3.3.8] - 2026-12-13
 
 ### Fixed
@@ -340,7 +353,7 @@ Movio is now on Android. The Windows app looks and works the same.
 
 ### Added
 - A Netflix-style look: a floating rounded banner with the artwork's colour glowing behind the page, a top bar that is transparent at the top and fills in as you scroll, wide 16:9 thumbnail rows with progress bars, and a featured banner on the Movies, Series and Anime pages.
-- The Euthopiar provider repository (Movy, Bingr, 4KHDHub, Net77 and more) is included by default; providers marked anime-capable also answer movie and series requests.
+- The community provider repository (Movy, Bingr, 4KHDHub, Net77 and more) is included by default; providers marked anime-capable also answer movie and series requests.
 - Emoji are drawn in colour in source names, titles and menus.
 - Streams offered in several languages (for example Castle [Hindi] or [Tamil]) show the language and stay as separate rows.
 - Posters missing from the main poster service are found through IMDb, TVmaze and the iTunes store; titles without art anywhere are listed last in search.

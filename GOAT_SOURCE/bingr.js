@@ -1,5 +1,5 @@
 /**
- * Bingr Provider Plugin for Euthopiar / Universal Streaming Architecture
+ * Bingr Provider Plugin
  *
  * High-speed parallel aggregator across active Bingr streaming backends
  * (Vidbolt: Orion, Callisto, Vega, Zephyr; Cinezo/Punkflix: Jennifer, Direct)

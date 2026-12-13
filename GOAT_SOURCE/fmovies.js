@@ -1,5 +1,5 @@
 /**
- * FMovies Provider Plugin for Euthopiar / Universal Streaming Architecture
+ * FMovies Provider Plugin
  *
  * Dual-backend parallel aggregator powering ww7-fmovies.com:
  *   1. Vidnest (OneHD, FlixHQ, YFlix, Rogflix, Vidzee, AllMovies) with WebCrypto AES-GCM decryption

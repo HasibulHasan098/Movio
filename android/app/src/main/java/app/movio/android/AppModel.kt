@@ -1,6 +1,5 @@
 package app.movio.android
 
-import app.movio.core.mobilecore.Mobilecore
 
 import app.movio.android.sources.JsEngine
 import android.app.Application
@@ -86,7 +85,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
 
     private var searchJob: Job? = null
 
-    init { app.let { Downloads.init(it) }; Profiles.init(app); store.switchProfile(Profiles.active); welcome = !Profiles.taste().onboarded; loadForYou(); Sync.init(app, store); Sync.onChanged = { listVersion++ }; Sync.auto(); UiPrefs.poster = UiPrefs.widthFor(Prefs.posterSize(app)); Glass.on = Glass.supported && Prefs.glass(app); Glass.player = Glass.supported && Prefs.glassPlayer(app); Net.init(app); Thread { runCatching { Mobilecore.torrentSetup(app.cacheDir.absolutePath) } }.start(); Scraper.warmUp(app, Prefs.repos(app)); loadHome() }
+    init { app.let { Downloads.init(it) }; Profiles.init(app); store.switchProfile(Profiles.active); welcome = !Profiles.taste().onboarded; loadForYou(); Sync.init(app, store); Sync.onChanged = { listVersion++ }; Sync.auto(); UiPrefs.poster = UiPrefs.widthFor(Prefs.posterSize(app)); Glass.on = Glass.supported && Prefs.glass(app); Glass.player = Glass.supported && Prefs.glassPlayer(app); Net.init(app); Scraper.warmUp(app, Prefs.repos(app)); loadHome() }
 
     fun go(r: Route) {
         if (stack.lastOrNull() is Route.Play) { playModel?.close(); playModel = null }

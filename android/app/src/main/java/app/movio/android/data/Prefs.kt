@@ -38,6 +38,13 @@ object Prefs {
         migrateRepos(c)
         val s = sp(c).getString("reposOff", null)
         var off = if (s == null) Scraper.defaultOff else runCatching { JSONArray(s).let { a -> List(a.length()) { a.getString(it) }.toSet() } }.getOrDefault(Scraper.defaultOff)
+        // One time: switch on the two community packs that are now on by default (Yoruix, All in One Nuvio), also for
+        // installs that already had their list repaired.
+        if (!sp(c).getBoolean("threeRepos", false)) {
+            sp(c).edit().putBoolean("threeRepos", true).apply()
+            off = off - Scraper.defaultOn.toSet()
+            setOffRepos(c, off)
+        }
         // One time: an older build left every built-in repository switched off once its own manifest was pruned, so no
         // provider ever ran and the player said "No playable sources". Bring the current defaults back once; the person
         // can switch them off again in Settings, which is respected from then on.

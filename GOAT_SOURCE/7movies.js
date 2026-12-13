@@ -1,5 +1,5 @@
 /**
- * 7Movies Provider Plugin for Euthopiar / Universal Streaming Architecture
+ * 7Movies Provider Plugin
  *
  * High-speed parallel aggregator for 7movies.ws combining direct multi-GB
  * Google CDN download endpoints (/api/downloads) with parallel adaptive HLS

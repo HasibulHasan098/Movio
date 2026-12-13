@@ -1,5 +1,5 @@
 /**
- * 4KHDHub Provider Plugin for Euthopiar / Universal Streaming Architecture
+ * 4KHDHub Provider Plugin
  *
  * Dedicated provider for 4KHDHub supporting Movies, TV Series, and Anime
  * across FSL R2, 10Gbps Pixel Cloud (Google CDN), ZipDisk, and Pixeldrain

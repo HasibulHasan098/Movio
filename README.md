@@ -37,7 +37,7 @@
 Movio is an app for browsing and watching movies, TV series and anime on **Windows** and, since 3.0, on **Android phones, tablets and Android TV**. It looks like the streaming apps you know (hero banner, Top 10, genre rows, continue watching) but it is a small native program, not a website in a wrapper.
 
 - **Windows:** the interface and backend are written in Go, video plays in an embedded [mpv](https://mpv.io) player with hardware decoding, and the whole app is one file of about 80 MB that uses roughly 35 MB of memory on the home page.
-- **Android and Android TV:** written in Kotlin with Jetpack Compose, playing with Media3 ExoPlayer. It follows the desktop layout and uses the desktop's own Go code for ranking sources and for torrents.
+- **Android and Android TV:** written in Kotlin with Jetpack Compose, playing with Media3 ExoPlayer. It follows the desktop layout, ranks sources with the same rules as the desktop and plays torrents through a native engine.
 
 It is built for people who want a clean, ad-free player with sensible defaults: Movio scores every available source against the title, checks which ones are healthy, and starts the best one automatically.
 
@@ -63,14 +63,14 @@ It is built for people who want a clean, ad-free player with sensible defaults: 
 **Sources, ranked for you**
 - [Nuvio](https://github.com/yoruix/nuvio-providers) provider repositories plus any Stremio addon you add. See [Providers](#providers) for a list of community repositories you can paste in.
 - Every result is scored against the title (season, episode, year, sequels), de-duplicated, health-probed and ranked. If the best one fails Movio switches to the next. See [docs/SOURCES.md](docs/SOURCES.md).
-- Torrent sources stream through a built-in engine. The cache stays under 1 GB (oldest watched pieces are deleted as you watch) and is removed when you stop or close the app.
+- Torrent sources stream through a built-in engine. On Windows the cache stays under 1 GB (oldest watched pieces are deleted as you watch) and is removed when you stop or close the app; on Android a native engine downloads into the app cache (up to 3 GB).
 - The next two episodes are searched and tested while the current one plays, so they start at once.
 
 **On Android and Android TV**
 - The same Home, Movies, Series, Anime, search, title pages, My List and profiles as the desktop app, laid out for a touch screen, and for a remote (D-pad) on Android TV.
 - Downloads for offline viewing, Trakt and Simkl sync, recommendations, a *Coming up* row, watch-time stats, and an in-app updater.
 - An optional liquid-glass look in Settings.
-- Source ranking, health checks and torrents are the same Go code as the desktop app, shared through gomobile.
+- Source ranking and title matching are Kotlin, with the same rules as the desktop app. Torrents play through a native torrent engine that serves the file on a local address.
 
 **Light and private**
 - About 35 MB of memory on the Windows home page, low CPU, GPU video decoding, Windows efficiency mode.
@@ -121,7 +121,7 @@ Requires Android 8.0 or newer on a 64-bit ARM device. The APK is not from Google
 
 Movio has no content of its own. It reads **provider repositories** (the [Nuvio](https://github.com/yoruix/nuvio-providers) plugin format) and **Stremio addons**, asks every enabled provider for the title you opened, then scores and tests what comes back.
 
-**Built in.** Three repositories are enabled on a fresh install: Yoru's repo, All-in-One-Nuvio and Euthopiar Providers (Movy, Bingr, 4KHDHub, Net77 and more).
+**Built in.** Three repositories are enabled on a fresh install: Yoru's repo, All-in-One-Nuvio and Movio's verified provider manifest (Movy, Bingr, 4KHDHub, MoviesDrive and more).
 
 **Add more.** Open *Settings → Sources*, paste a manifest link and save. The repositories below are community-made and listed in the [Nuvio Plugin Library](https://nuvioplugin.com) (checked on 2026-12-10). Some are general, some focus on one language. Repositories change and providers stop working from time to time; Movio skips the ones that fail.
 
@@ -129,7 +129,7 @@ Movio has no content of its own. It reads **provider repositories** (the [Nuvio]
 | --- | --- | --- | --- | --- |
 | Yoru *(built in)* | yoruix | Core multi-language provider: 4KHDHub, UHDMovies, MoviesMod, MovieBox, StreamFlix, VIDEASY, Vidlink, HDHub4u, anime sources and more | 26 | `https://raw.githubusercontent.com/yoruix/nuvio-providers/refs/heads/main/manifest.json` |
 | All-in-One-Nuvio *(built in)* | D3adlyRocket | Multi-language; the largest list: HiAnime, AnimeKai, MoviesDrive, Purstream, Kisskh, OnlyKDrama and more | 45 | `https://raw.githubusercontent.com/D3adlyRocket/All-in-One-Nuvio/refs/heads/main/manifest.json` |
-| Euthopiar Providers *(built in)* | TheARCreactorGUY | Movy, Bingr, 4KHDHub, Net77 and more | not listed | `https://raw.githubusercontent.com/TheARCreactorGUY/Plugins/main/manifest.json` |
+| Providers | TheARCreactorGUY | Movy, Bingr, 4KHDHub, Net77 and more | not listed | `https://raw.githubusercontent.com/TheARCreactorGUY/Plugins/main/manifest.json` |
 | Phisher | phisher98 | Multi-language: MoviesDrive, HiAnime, XDMovies | 3 | `https://raw.githubusercontent.com/phisher98/phisher-nuvio-providers/refs/heads/main/manifest.json` |
 | Michat88 | michat88 | Multi-language: Vidrock, Vidsrc, Xprime, Watch32, Hdrezka, Idlix and more | 30 | `https://raw.githubusercontent.com/michat88/nuvio-providers/refs/heads/main/manifest.json` |
 | Spidey | Abinanthankv | Tamil: TamilMV, Tamilblasters, Tamilian, Moviesda, Isaidub and more | 10 | `https://raw.githubusercontent.com/Abinanthankv/NuvioRepo/refs/heads/master/manifest.json` |
@@ -171,7 +171,7 @@ Click the video to play or pause, double-click for fullscreen. On Android TV use
 
 ## Build from source
 
-Windows: install the [Go toolchain](https://go.dev/dl/) and run `.\build.ps1`. Android: see the Android section of [docs/BUILDING.md](docs/BUILDING.md) (JDK 17, Android SDK and NDK, Go and gomobile).
+Windows: install the [Go toolchain](https://go.dev/dl/) and run `.\build.ps1`. Android: see the Android section of [docs/BUILDING.md](docs/BUILDING.md) (JDK 17, Android SDK).
 
 ## Credits
 

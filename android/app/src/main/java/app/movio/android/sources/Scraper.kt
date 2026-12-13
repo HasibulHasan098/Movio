@@ -40,10 +40,11 @@ object Scraper {
     )
 
     /**
-     * On by default: only the verified manifest. Every other built-in repository starts switched off (Settings >
+     * On by default: the verified manifest plus the two big community packs (Yoruix and All in One Nuvio). Every
+     * other built-in repository starts switched off (Settings >
      * Sources), so a search loads only providers that are known to return streams.
      */
-    val defaultOn = listOf(MOVIO_REPO)
+    val defaultOn = defaultRepos.take(3)
     val defaultOff: Set<String> get() = defaultRepos.filter { it !in defaultOn }.toSet()
 
     private class Scr(val id: String, val name: String, val filename: String, val types: List<String>)
@@ -207,6 +208,7 @@ object Scraper {
      */
     suspend fun search(ctx: Context, repos: List<String>, type: String, imdb: String, season: String?, episode: String?, only: String = "", onBatch: (List<Src>) -> Unit) {
         val pt = if (type == "series") "tv" else "movie"
+        Rank.order = app.movio.android.data.Prefs.providerOrder(ctx) // the list follows the user's Priority order
         JsEngine.Pool.prewarm(ctx, 10) // starts them now, while the manifests and the TMDB id are still being looked up
         val tmdb = Catalog.tmdbId(type, imdb) ?: return
         run {
@@ -271,7 +273,9 @@ object Scraper {
             entries.sortWith(compareBy<Entry> { priority(it.sc.id, it.sc.name) }.thenBy { bucket(it.sc.id) }.thenByDescending { worth(it.sc.id) })
             // each provider gets an engine of its own: a script that leaves a promise rejected (which the desktop engine shrugs off)
             // aborts only its own engine, never the others
-            val gate = kotlinx.coroutines.sync.Semaphore(16) // one engine each, so more at once means more memory: 16 fits a 6-8 GB phone
+            // Ten at a time in low priority worker threads. Twelve engines at once once starved the phone; ten keeps
+            // the UI smooth and still finishes the whole list quickly.
+            val gate = kotlinx.coroutines.sync.Semaphore(10)
             // One scope for the whole search: a provider id that several repos list runs once. If that copy returns
             // nothing, the next repo's copy takes over instead of the id being skipped as a duplicate.
             val claims = ConcurrentHashMap<String, Claim>()
@@ -283,6 +287,9 @@ object Scraper {
                         if (claim == null) { Log.i("Scraper", "${e.sc.id}: skipped (duplicate claim)"); return@async }
                         var found = false
                         try {
+                            // Tiers: proven providers start at once, untried ones a moment later, known-empty
+                            // ones last. The stagger stops 107 engines from starting in the same instant.
+                            when (bucket(e.sc.id)) { 0 -> {}; 1 -> kotlinx.coroutines.delay(150); else -> kotlinx.coroutines.delay(400) }
                             val code = script(ctx, e.url)
                             if (code == null) { Log.i("Scraper", "${e.sc.id}: script download failed"); record(e.sc.id, false); return@async }
                             gate.acquire()
@@ -293,7 +300,7 @@ object Scraper {
                                 Log.i("Scraper", "${e.sc.id}: engine ${System.currentTimeMillis() - t0}ms")
                                 engine.load(e.url, patch(ctx, code))
                                 Log.i("Scraper", "${e.sc.id}: loaded ${System.currentTimeMillis() - t0}ms")
-                                engine.runAll(listOf(JsEngine.Job(e.url, tmdb, pt, season, episode, if (degraded(e.sc.id)) 9000 else 15000))) { _, ok, payload ->
+                                engine.runAll(listOf(JsEngine.Job(e.url, tmdb, pt, season, episode, if (degraded(e.sc.id)) 12_000 else 20_000))) { _, ok, payload ->
                                     if (!ok) { Log.i("Scraper", "${e.sc.id}: FAILED ${System.currentTimeMillis() - t0}ms $payload"); record(e.sc.id, false); return@runAll } // a timeout says nothing about how useful a provider is: it keeps its place
                                     val list = ArrayList<Src>()
                                     try {
@@ -302,7 +309,8 @@ object Scraper {
                                             val o = arr.optJSONObject(i) ?: continue
                                             val uu = str(o.opt("url"))
                                             if (uu.isEmpty() || isAd(uu) || isBlocked(str(o.opt("name")), str(o.opt("provider")), str(o.opt("source")), str(o.opt("title")))) continue
-                                            list.add(normalize(o, e.sc, e.repoName, season, episode))
+                                            val x = normalize(o, e.sc, e.repoName, season, episode)
+                                            list.add(x) // torrents play too: TorrentEngine starts them
                                         }
                                     } catch (_: Throwable) {}
                                     Log.i("Scraper", "${e.sc.id}: ${list.size} streams ${System.currentTimeMillis() - t0}ms")

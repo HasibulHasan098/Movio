@@ -7,6 +7,7 @@ import com.dokar.quickjs.QuickJs
 import com.dokar.quickjs.binding.asyncFunction
 import com.dokar.quickjs.binding.function
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -43,7 +44,11 @@ class JsEngine(private val app: Context) {
     /** Creates the context and runs the helper scripts (polyfills, cheerio, crypto-js, fetch/Headers/Response). */
     suspend fun start() {
         if (qjs != null) return
-        val q = QuickJs.create(Dispatchers.Default)
+        // quickjs-kt keeps one process-wide JavaVM and an open-instance counter, and neither update is atomic. Two
+        // engines created (or closed) at the same moment drop that VM while other engines are still open; every call
+        // after that logs "Cannot get jni env because the vm is not cached" and silently fails, so those providers
+        // answer nothing. Create and close one at a time; evaluation stays outside the lock.
+        val q = synchronized(nativeLock) { QuickJs.create(jsDispatcher) }
         q.asyncFunction("__hostFetch") { a ->
             try { fetchShared(a[0] as String, a[1] as String, a[2] as String, a[3] as String, a[4] as String) }
             catch (e: kotlinx.coroutines.CancellationException) { throw e }
@@ -102,7 +107,7 @@ class JsEngine(private val app: Context) {
         /** Engines already past their ~120 ms start-up (the 500 KB helper bundle is parsed once per engine): a search takes them instead of building 10 at a time. */
         suspend fun take(app: Context): JsEngine {
             val e = ready.poll()
-            Log.i("Scraper", "pool take: ${if (e != null) "warm" else "cold"} (ready=${ready.size})")
+            Log.d("Scraper", "pool take: ${if (e != null) "warm" else "cold"} (ready=${ready.size})")
             return e ?: JsEngine(app)
         }
 
@@ -120,7 +125,7 @@ class JsEngine(private val app: Context) {
     }
 
     fun close() {
-        try { qjs?.close() } catch (_: Throwable) {}
+        synchronized(nativeLock) { try { qjs?.close() } catch (_: Throwable) {} }
         qjs = null; loaded.clear()
     }
 
@@ -208,6 +213,18 @@ class JsEngine(private val app: Context) {
         }
 
     companion object {
+        /** Serialises QuickJs.create and QuickJs.close across every engine in the app (see start()). */
+        private val nativeLock = Any()
+
+        /**
+         * A fixed pool of 10 low priority threads. The scripts and their JSON parsing never compete with the UI
+         * thread, and the pool size is the limit on how many run at once.
+         */
+        private val jsThreads = java.util.concurrent.Executors.newFixedThreadPool(10) { r ->
+            Thread({ android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND); r.run() }, "movio-js").apply { isDaemon = true }
+        }
+        private val jsDispatcher = jsThreads.asCoroutineDispatcher()
+
         /** What the providers see: the desktop's own browser identity. */
         const val FETCH_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/137.0.0.0 Safari/537.36"
         private val sharedHosts = listOf("api.themoviedb.org", "v3-cinemeta.strem.io", "api.jikan.moe", "kitsu.io", "api.tvmaze.com", "api.ani.zip", "anime-skip.com")

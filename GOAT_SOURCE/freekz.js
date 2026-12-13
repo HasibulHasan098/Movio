@@ -1,5 +1,5 @@
 /**
- * Freekz (StreamHub Native & Vidstuck Multi-Engine) Provider Plugin for Euthopiar
+ * Freekz (StreamHub Native & Vidstuck Multi-Engine) Provider Plugin
  *
  * Multi-Engine High-Speed Streaming Architecture:
  *  - Engine 1: Freekz StreamHub Native App Engine (Direct MP4 CDN + Fast-DL + Multi-Language Captions)

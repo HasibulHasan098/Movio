@@ -68,7 +68,7 @@ import kotlinx.coroutines.withContext
 private val QUALITIES = listOf("Auto", "4K", "2K", "1080p", "720p", "480p")
 private val LINE = Color(0xFF262626)
 
-/** The pages of Settings: a hub of grouped rows, each opening one focused page (the layout of Euthopiar's settings). */
+/** The pages of Settings: a hub of grouped rows, each opening one focused page. */
 private enum class Page(val title: String, val sub: String, val icon: String, val group: String, val words: String) {
     Playback("Playback", "Quality, poster size and subtitles", "play-circle", "General", "quality resolution 4k 1080p 720p subtitles captions language audio best source poster size compact flagship"),
     Appearance("Appearance", "Liquid glass look", "magic-star", "General", "appearance look style theme liquid glass blur frosted transparent ui design"),

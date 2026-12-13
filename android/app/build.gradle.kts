@@ -11,8 +11,8 @@ android {
         applicationId = "app.movio.android"
         minSdk = 26
         targetSdk = 35
-        versionCode = 30308
-        versionName = "3.3.8"
+        versionCode = 30400
+        versionName = "3.4.0"
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") } // 64-bit phones and 32-bit TVs both install from the one APK
     }
     buildTypes {
@@ -48,5 +48,5 @@ dependencies {
     implementation("androidx.media3:media3-datasource-okhttp:1.8.0")
     implementation("androidx.media3:media3-ui:1.8.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
-    implementation(files("libs/rankcore.aar")) // the desktop's own ranking code (internal/sources), built by android/gocore/build.ps1
+    implementation(files("libs/nuvio-engine-android-0.1.6.aar")) // torrents (GPL-3.0, see android/LICENSE)
 }

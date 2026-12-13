@@ -1,5 +1,5 @@
 /**
- * HDHub4u Provider Plugin for Euthopiar / Universal Streaming Architecture
+ * HDHub4u Provider Plugin
  *
  * Dedicated high-speed direct stream provider powered by dynamic Pingora domain
  * failover and Typesense indexing across FSL R2, 10Gbps Pixel Cloud (Google CDN),

@@ -18,6 +18,6 @@ android/app/build/
 android/local.properties
 *.apk
 android/.kotlin/
-# built by android/gocore/build.ps1 and the NDK (see docs/BUILDING.md)
+# Android native libraries: the torrent engine AAR is downloaded before a build (see docs/BUILDING.md)
 android/app/libs/
 android/app/src/main/jniLibs/

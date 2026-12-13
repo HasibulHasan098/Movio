@@ -15,7 +15,7 @@ import java.util.TreeMap
  * Sits between ExoPlayer and the network. Many CDNs and file hosts label a video as text/html, image/jpeg or application/octet-stream
  * (or disguise segments as .jpg/.js), which makes ExoPlayer pick the wrong parser or give up with "Source error". This fixes the
  * response's Content-Type (or drops it, so the player sniffs the real bytes) and repairs DASH manifests that have a bare '&'.
- * Ported from the Euthopiar app's ResponseHeaderOverridingDataSource, without its URL pinning.
+ * Corrects a wrong Content-Type (html, image or octet-stream on real video) so that ExoPlayer does not give up.
  */
 @OptIn(UnstableApi::class)
 class ResponseFixDataSource(private val upstream: DataSource) : DataSource {
